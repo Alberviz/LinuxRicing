@@ -1,0 +1,38 @@
+@tarn-theme { name: "Caelestia"; author: "LinuxRicing"; version: "{{ mode }}"; scheme: {{ mode }}; }
+:root {
+  --tarn-backdrop: #{{ surfaceContainerLowest.hex }};
+  --tarn-sidebar: #{{ background.hex }};
+  --tarn-sidebar-edge: #{{ outlineVariant.hex }};
+  --tarn-space-label: #{{ onSurfaceVariant.hex }};
+  --tarn-surface: #{{ surfaceContainer.hex }};
+  --tarn-surface-edge: #{{ outlineVariant.hex }};
+  --tarn-page: #{{ background.hex }};
+  --tarn-panel: #{{ surfaceContainerHigh.hex }};
+  --tarn-panel-nav: #{{ surfaceContainer.hex }};
+  --tarn-panel-row: #{{ surfaceContainerHighest.hex }};
+  --tarn-separator: #{{ outlineVariant.hex }};
+  --tarn-control: #{{ surfaceContainerHigh.hex }};
+  --tarn-raised: #{{ surfaceContainerHighest.hex }};
+  --tarn-group: #{{ surfaceContainerLow.hex }};
+  --tarn-hover: #{{ surfaceContainerHighest.hex }};
+  --tarn-pressed: #{{ surfaceBright.hex }};
+  --tarn-hairline: #{{ outlineVariant.hex }};
+  --tarn-text: #{{ onSurface.hex }};
+  --tarn-muted: #{{ onSurfaceVariant.hex }};
+  --tarn-faint: #{{ outline.hex }};
+  --tarn-accent: #{{ primary.hex }};
+  --tarn-fog-1: #{{ primaryContainer.hex }};
+  --tarn-fog-2: #{{ secondaryContainer.hex }};
+  --tarn-fog-3: #{{ surfaceBright.hex }};
+  --tarn-fog-4: #{{ surfaceContainerHigh.hex }};
+  --tarn-fog: still;
+  --tarn-radius-small: 8px;
+  --tarn-radius-row: 10px;
+  --tarn-radius-group: 14px;
+  --tarn-radius-tile: 14px;
+  --tarn-radius-panel: 18px;
+  --tarn-radius-card: 18px;
+  --tarn-shadow: 0.6;
+  --tarn-search-effect: none;
+}
+@tarn-site * { html { accent-color: #{{ primary.hex }}; caret-color: #{{ primary.hex }}; scrollbar-color: #{{ outline.hex }} transparent; } }

@@ -8,6 +8,7 @@
 #    configs/hypr/*                  -> ~/.config/hypr/
 #    configs/quickshell/caelestia/*  -> ~/.config/quickshell/caelestia/
 #    configs/caelestia/cli.json      -> ~/.config/caelestia/cli.json   (hook de tema)
+#    configs/caelestia/templates/*   -> ~/.config/caelestia/templates/ (plantillas de tema: tarn.css)
 #    configs/caelestia/shell.json    -> ~/.config/caelestia/shell.json (semilla)
 #    configs/caelestia/rgb-config.json -> ~/.config/caelestia/         (semilla)
 #    configs/spicetify/Themes/*      -> ~/.config/spicetify/Themes/
@@ -439,6 +440,11 @@ if [ "$SELECTED_RGB" = true ]; then
             cp "$BASE_DIR/configs/caelestia/$seed" "$HOME/.config/caelestia/$seed"
         fi
     done
+
+    if [ -d "$BASE_DIR/configs/caelestia/templates" ]; then
+        mkdir -p "$HOME/.config/caelestia/templates"
+        cp -u "$BASE_DIR/configs/caelestia/templates/"* "$HOME/.config/caelestia/templates/"
+    fi
 
     # 6b-bis. Paletas de sonido para las notificaciones de agentes
     if [ -d "$BASE_DIR/rgb/sounds" ]; then
