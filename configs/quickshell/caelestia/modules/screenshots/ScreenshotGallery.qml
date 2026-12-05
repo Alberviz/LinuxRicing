@@ -7,7 +7,6 @@ import Quickshell.Wayland
 import Caelestia.Config
 import qs.components
 import qs.components.containers
-import qs.components.controls
 import qs.services
 
 Scope {
@@ -15,6 +14,7 @@ Scope {
 
     property bool shown: Screenshots.galleryOpen
     property string filterMode: "all" // "all" | "temp" | "saved"
+    property int focusedIndex: 0
 
     readonly property var filteredItems: {
         const list = Screenshots.items || [];
@@ -25,8 +25,10 @@ Scope {
         return list;
     }
 
+    onFilterModeChanged: focusedIndex = 0
     onShownChanged: {
         if (shown) {
+            focusedIndex = 0;
             unloadTimer.stop();
             loader.activeAsync = true;
         } else {
@@ -36,7 +38,7 @@ Scope {
 
     Timer {
         id: unloadTimer
-        interval: 240
+        interval: 170
         onTriggered: {
             if (!scope.shown)
                 loader.activeAsync = false;
@@ -79,12 +81,12 @@ Scope {
                 // Dimmed backdrop
                 Rectangle {
                     anchors.fill: parent
-                    color: Qt.rgba(0, 0, 0, 0.55)
+                    color: Qt.rgba(0.03, 0.03, 0.03, 0.58)
                     opacity: scope.shown ? 1 : 0
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: 160
+                            duration: 130
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -95,40 +97,87 @@ Scope {
                     }
                 }
 
-                // Main centered dialog
+                // Main centered Contact Sheet dialog (< 130ms Raycast-snappy open, zero bounce)
                 StyledRect {
                     id: dialog
 
                     anchors.centerIn: parent
                     visible: win.isTargetMonitor
 
-                    width: Math.min(860, win.width - 80)
+                    width: Math.min(880, win.width - 80)
                     height: Math.min(640, win.height - 100)
-                    radius: Tokens.rounding.extraLarge
+                    radius: 20
                     color: Colours.palette.m3surfaceContainer
                     border.width: 1
                     border.color: Colours.palette.m3outlineVariant
 
                     opacity: scope.shown ? 1 : 0
-                    scale: scope.shown ? 1 : 0.94
+                    scale: scope.shown ? 1 : 0.97
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: 180
+                            duration: 130
                             easing.type: Easing.OutCubic
                         }
                     }
 
                     Behavior on scale {
                         NumberAnimation {
-                            duration: 200
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 1.08
+                            duration: 130
+                            easing.type: Easing.OutCubic
                         }
                     }
 
                     focus: true
+                    Component.onCompleted: forceActiveFocus()
+                    Connections {
+                        target: scope
+                        function onShownChanged(): void {
+                            if (scope.shown)
+                                dialog.forceActiveFocus();
+                        }
+                    }
+
                     Keys.onEscapePressed: Screenshots.closeGallery()
+                    Keys.onLeftPressed: {
+                        if (scope.filteredItems.length > 0)
+                            scope.focusedIndex = Math.max(0, scope.focusedIndex - 1);
+                    }
+                    Keys.onRightPressed: {
+                        if (scope.filteredItems.length > 0)
+                            scope.focusedIndex = Math.min(scope.filteredItems.length - 1, scope.focusedIndex + 1);
+                    }
+                    Keys.onUpPressed: {
+                        if (scope.filteredItems.length > 0)
+                            scope.focusedIndex = Math.max(0, scope.focusedIndex - 3);
+                    }
+                    Keys.onDownPressed: {
+                        if (scope.filteredItems.length > 0)
+                            scope.focusedIndex = Math.min(scope.filteredItems.length - 1, scope.focusedIndex + 3);
+                    }
+                    Keys.onReturnPressed: {
+                        const it = scope.filteredItems[scope.focusedIndex];
+                        if (it)
+                            Screenshots.copyItem(it.id);
+                    }
+                    Keys.onPressed: event => {
+                        const it = scope.filteredItems[scope.focusedIndex];
+                        if (!it)
+                            return;
+                        if (event.key === Qt.Key_Space) {
+                            Screenshots.openQuickLookById(it.id);
+                            event.accepted = true;
+                        } else if (event.key === Qt.Key_S) {
+                            Screenshots.saveItem(it.id);
+                            event.accepted = true;
+                        } else if (event.key === Qt.Key_C) {
+                            Screenshots.copyItem(it.id);
+                            event.accepted = true;
+                        } else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
+                            Screenshots.deleteItem(it.id);
+                            event.accepted = true;
+                        }
+                    }
 
                     // Swallow clicks inside dialog
                     MouseArea {
@@ -137,44 +186,31 @@ Scope {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: Tokens.padding.large
-                        spacing: Tokens.spacing.medium
+                        anchors.leftMargin: 28
+                        anchors.rightMargin: 28
+                        anchors.topMargin: 26
+                        anchors.bottomMargin: 22
+                        spacing: 18
 
-                        // Header
+                        // Pure typographic header — zero boxed icons
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: Tokens.spacing.medium
-
-                            StyledRect {
-                                Layout.preferredWidth: 44
-                                Layout.preferredHeight: 44
-                                radius: Tokens.rounding.medium
-                                color: Qt.alpha(Colours.palette.m3primary, 0.18)
-                                border.width: 1.5
-                                border.color: Colours.palette.m3primary
-
-                                MaterialIcon {
-                                    anchors.centerIn: parent
-                                    text: "photo_library"
-                                    fontStyle: Tokens.font.icon.builders.medium.scale(1.15).weight(Font.Bold).build()
-                                    color: Colours.palette.m3primary
-                                }
-                            }
+                            spacing: 12
 
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 2
+                                spacing: 3
 
                                 StyledText {
                                     Layout.fillWidth: true
-                                    text: qsTr("Capturas recientes")
-                                    font: Tokens.font.title.medium
+                                    text: qsTr("Capturas")
+                                    font: Tokens.font.title.large
                                     color: Colours.palette.m3onSurface
                                 }
 
                                 StyledText {
                                     Layout.fillWidth: true
-                                    text: qsTr("%1 temporales · %2 guardadas · caducan a las 72 h")
+                                    text: qsTr("%1 temporales · %2 guardadas · limpieza automática a las 72 h")
                                         .arg(Screenshots.tempCount)
                                         .arg(Screenshots.savedCount)
                                     font: Tokens.font.body.small
@@ -185,31 +221,28 @@ Scope {
 
                             // Open Capturas folder
                             StyledRect {
-                                implicitWidth: openDirRow.implicitWidth + 18
-                                implicitHeight: 34
-                                radius: Tokens.rounding.full
+                                implicitWidth: openDirTxt.implicitWidth + 20
+                                implicitHeight: 30
+                                radius: 8
+                                scale: openDirMouse.pressed ? 0.97 : 1
                                 color: openDirMouse.containsMouse
-                                    ? Colours.palette.m3surfaceContainerHighest
-                                    : Colours.palette.m3surfaceContainerHigh
+                                    ? Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                                    : Qt.alpha(Colours.palette.m3onSurface, 0.03)
                                 border.width: 1
-                                border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.7)
+                                border.color: openDirMouse.containsMouse
+                                    ? Colours.palette.m3outlineVariant
+                                    : Qt.alpha(Colours.palette.m3outlineVariant, 0.65)
 
-                                RowLayout {
-                                    id: openDirRow
+                                Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+
+                                StyledText {
+                                    id: openDirTxt
                                     anchors.centerIn: parent
-                                    spacing: 6
-
-                                    MaterialIcon {
-                                        text: "folder_open"
-                                        fontStyle: Tokens.font.icon.builders.small.build()
-                                        color: Colours.palette.m3onSurface
-                                    }
-
-                                    StyledText {
-                                        text: qsTr("Carpeta")
-                                        font: Tokens.font.label.medium
-                                        color: Colours.palette.m3onSurface
-                                    }
+                                    text: qsTr("Abrir carpeta")
+                                    font: Tokens.font.label.medium
+                                    color: openDirMouse.containsMouse
+                                        ? Colours.palette.m3onSurface
+                                        : Colours.palette.m3onSurfaceVariant
                                 }
 
                                 MouseArea {
@@ -224,41 +257,28 @@ Scope {
                             // Clear temporary captures
                             StyledRect {
                                 visible: Screenshots.tempCount > 0
-                                implicitWidth: clearRow.implicitWidth + 18
-                                implicitHeight: 34
-                                radius: Tokens.rounding.full
+                                implicitWidth: clearTxt.implicitWidth + 20
+                                implicitHeight: 30
+                                radius: 8
+                                scale: clearMouse.pressed ? 0.97 : 1
                                 color: clearMouse.containsMouse
-                                    ? Colours.palette.m3errorContainer
-                                    : Colours.palette.m3surfaceContainerHigh
+                                    ? Qt.alpha(Colours.palette.m3error, 0.14)
+                                    : "transparent"
                                 border.width: 1
                                 border.color: clearMouse.containsMouse
-                                    ? Qt.alpha(Colours.palette.m3error, 0.5)
-                                    : Qt.alpha(Colours.palette.m3outlineVariant, 0.7)
+                                    ? Qt.alpha(Colours.palette.m3error, 0.35)
+                                    : "transparent"
 
-                                Behavior on color {
-                                    CAnim {}
-                                }
+                                Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
 
-                                RowLayout {
-                                    id: clearRow
+                                StyledText {
+                                    id: clearTxt
                                     anchors.centerIn: parent
-                                    spacing: 6
-
-                                    MaterialIcon {
-                                        text: "delete_sweep"
-                                        fontStyle: Tokens.font.icon.builders.small.build()
-                                        color: clearMouse.containsMouse
-                                            ? Colours.palette.m3onErrorContainer
-                                            : Colours.palette.m3onSurfaceVariant
-                                    }
-
-                                    StyledText {
-                                        text: qsTr("Vaciar temporales")
-                                        font: Tokens.font.label.medium
-                                        color: clearMouse.containsMouse
-                                            ? Colours.palette.m3onErrorContainer
-                                            : Colours.palette.m3onSurfaceVariant
-                                    }
+                                    text: qsTr("Vaciar temporales")
+                                    font: Tokens.font.label.medium
+                                    color: clearMouse.containsMouse
+                                        ? Colours.palette.m3error
+                                        : Colours.palette.m3onSurfaceVariant
                                 }
 
                                 MouseArea {
@@ -270,20 +290,22 @@ Scope {
                                 }
                             }
 
-                            // Close button
+                            // Discreet close ×
                             StyledRect {
-                                width: 34
-                                height: 34
-                                radius: Tokens.rounding.full
+                                width: 28
+                                height: 28
+                                radius: 8
                                 color: closeBtnMouse.containsMouse
-                                    ? Colours.palette.m3surfaceContainerHighest
-                                    : Colours.palette.m3surfaceContainerHigh
+                                    ? Qt.alpha(Colours.palette.m3onSurface, 0.08)
+                                    : "transparent"
 
-                                MaterialIcon {
+                                StyledText {
                                     anchors.centerIn: parent
-                                    text: "close"
-                                    fontStyle: Tokens.font.icon.builders.small.build()
-                                    color: Colours.palette.m3onSurfaceVariant
+                                    text: "×"
+                                    font: Tokens.font.title.small
+                                    color: closeBtnMouse.containsMouse
+                                        ? Colours.palette.m3onSurface
+                                        : Colours.palette.m3onSurfaceVariant
                                 }
 
                                 MouseArea {
@@ -296,93 +318,103 @@ Scope {
                             }
                         }
 
-                        // Filter tabs + quick tip
-                        RowLayout {
+                        // Underline filter tabs + quiet keyboard hints
+                        Item {
                             Layout.fillWidth: true
-                            spacing: Tokens.spacing.small
+                            Layout.preferredHeight: 30
 
-                            Repeater {
-                                model: [
-                                    { key: "all", label: qsTr("Todas (%1)").arg(Screenshots.items.length) },
-                                    { key: "temp", label: qsTr("Temporales (%1)").arg(Screenshots.tempCount) },
-                                    { key: "saved", label: qsTr("Guardadas (%1)").arg(Screenshots.savedCount) }
-                                ]
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: 1
+                                color: Qt.alpha(Colours.palette.m3outlineVariant, 0.65)
+                            }
 
-                                delegate: StyledRect {
-                                    required property var modelData
-                                    readonly property bool active: scope.filterMode === modelData.key
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: 20
 
-                                    implicitWidth: tabTxt.implicitWidth + 24
-                                    implicitHeight: 32
-                                    radius: Tokens.rounding.full
-                                    color: active
-                                        ? Colours.palette.m3primaryContainer
-                                        : tabMouse.containsMouse
-                                            ? Colours.palette.m3surfaceContainerHighest
-                                            : Colours.palette.m3surfaceContainerHigh
-                                    border.width: active ? 1 : 0
-                                    border.color: Qt.alpha(Colours.palette.m3primary, 0.5)
+                                Repeater {
+                                    model: [
+                                        { key: "all", label: qsTr("Todas"), count: Screenshots.items.length },
+                                        { key: "temp", label: qsTr("Temporales"), count: Screenshots.tempCount },
+                                        { key: "saved", label: qsTr("Guardadas"), count: Screenshots.savedCount }
+                                    ]
 
-                                    Behavior on color {
-                                        CAnim {}
-                                    }
+                                    delegate: Item {
+                                        required property var modelData
+                                        readonly property bool active: scope.filterMode === modelData.key
 
-                                    StyledText {
-                                        id: tabTxt
-                                        anchors.centerIn: parent
-                                        text: modelData.label
-                                        font: Tokens.font.label.medium
-                                        color: active
-                                            ? Colours.palette.m3onPrimaryContainer
-                                            : Colours.palette.m3onSurfaceVariant
-                                    }
+                                        Layout.fillHeight: true
+                                        implicitWidth: tabRow.implicitWidth
 
-                                    MouseArea {
-                                        id: tabMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: scope.filterMode = modelData.key
+                                        RowLayout {
+                                            id: tabRow
+                                            anchors.top: parent.top
+                                            spacing: 5
+
+                                            StyledText {
+                                                text: modelData.label
+                                                font: Tokens.font.label.large
+                                                color: active
+                                                    ? Colours.palette.m3onSurface
+                                                    : tabMouse.containsMouse
+                                                        ? Colours.palette.m3onSurfaceVariant
+                                                        : Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.65)
+                                            }
+
+                                            StyledText {
+                                                text: String(modelData.count)
+                                                font: Tokens.font.label.small
+                                                color: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.6)
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.bottom: parent.bottom
+                                            height: 2
+                                            radius: 1
+                                            color: Colours.palette.m3primary
+                                            opacity: active ? 1 : 0
+
+                                            Behavior on opacity {
+                                                NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: tabMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: scope.filterMode = modelData.key
+                                        }
                                     }
                                 }
-                            }
 
-                            Item {
-                                Layout.fillWidth: true
-                            }
+                                Item { Layout.fillWidth: true }
 
-                            StyledText {
-                                text: qsTr("Clic en una captura para copiarla al portapapeles")
-                                font: Tokens.font.label.small
-                                color: Colours.palette.m3onSurfaceVariant
+                                StyledText {
+                                    text: qsTr("Clic copiar · Space ampliar · S guardar")
+                                    font: Tokens.font.label.small
+                                    color: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.65)
+                                }
                             }
                         }
 
-                        // Grid or Empty state
+                        // Contact Sheet 3-column grid or clean empty state
                         Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
 
-                            // Empty state
+                            // Quiet typographic empty state
                             ColumnLayout {
                                 anchors.centerIn: parent
                                 visible: scope.filteredItems.length === 0
-                                spacing: Tokens.spacing.small
-
-                                StyledRect {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    width: 64
-                                    height: 64
-                                    radius: Tokens.rounding.extraLarge
-                                    color: Colours.palette.m3surfaceContainerHigh
-
-                                    MaterialIcon {
-                                        anchors.centerIn: parent
-                                        text: "screenshot_region"
-                                        fontStyle: Tokens.font.icon.builders.large.scale(1.1).build()
-                                        color: Colours.palette.m3onSurfaceVariant
-                                    }
-                                }
+                                spacing: 6
 
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
@@ -395,13 +427,12 @@ Scope {
 
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: qsTr("Pulsa Super + Shift + S para capturar una zona y copiarla al instante")
+                                    text: qsTr("Pulsa Super + Shift + S para capturar y copiar al instante")
                                     font: Tokens.font.body.small
                                     color: Colours.palette.m3onSurfaceVariant
                                 }
                             }
 
-                            // Scrollable 3-column grid
                             Flickable {
                                 id: flick
                                 anchors.fill: parent
@@ -415,8 +446,8 @@ Scope {
                                     id: grid
                                     width: flick.width
                                     columns: 3
-                                    columnSpacing: Tokens.spacing.medium
-                                    rowSpacing: Tokens.spacing.medium
+                                    columnSpacing: 16
+                                    rowSpacing: 18
 
                                     readonly property real cardWidth: Math.floor((flick.width - columnSpacing * 2) / 3)
 
@@ -425,7 +456,9 @@ Scope {
 
                                         delegate: ScreenshotCard {
                                             required property var modelData
+                                            required property int index
                                             item: modelData
+                                            selected: index === scope.focusedIndex
                                             width: grid.cardWidth
                                         }
                                     }

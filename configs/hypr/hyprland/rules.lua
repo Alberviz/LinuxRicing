@@ -239,6 +239,6 @@ hl.layer_rule({ match = { namespace = "wayfreeze" }, animation = "fade" })      
 hl.layer_rule({ match = { namespace = "launcher" }, animation = "popin 80%", blur = true }) -- Fuzzel
 
 -- Shell
-hl.layer_rule({ match = { namespace = "caelestia-(border-exclusion|area-picker|screenshot-toast|screenshot-gallery)" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "caelestia-(border-exclusion|area-picker|screenshot-toast|screenshot-quicklook|screenshot-gallery)" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "caelestia-(drawers|background)" }, animation = "fade" })
 hl.layer_rule({ match = { namespace = "caelestia-laura" }, animation = "fade" })                -- overlay de voz: fade, sin slide desde arriba

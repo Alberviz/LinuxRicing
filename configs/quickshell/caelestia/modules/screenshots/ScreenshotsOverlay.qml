@@ -9,6 +9,7 @@ Scope {
     id: root
 
     ScreenshotToast {}
+    ScreenshotQuickLook {}
     ScreenshotGallery {}
 
     IpcHandler {
@@ -24,6 +25,12 @@ Scope {
 
         function close(): void {
             Screenshots.closeGallery();
+            Screenshots.closeQuickLook();
+            Screenshots.dismissToast();
+        }
+
+        function quicklook(): void {
+            Screenshots.openQuickLookAt(0);
         }
 
         function fullscreen(): void {

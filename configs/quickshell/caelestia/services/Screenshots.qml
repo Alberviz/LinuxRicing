@@ -16,7 +16,16 @@ Singleton {
     property bool toastVisible: false
     property int toastSeq: 0
     property bool galleryOpen: false
+    property bool quickLookOpen: false
+    property int quickLookIndex: 0
     property string lastCopiedId: ""
+
+    readonly property var currentQuickLookItem: {
+        if (!items || items.length === 0)
+            return null;
+        const idx = Math.max(0, Math.min(quickLookIndex, items.length - 1));
+        return items[idx] || null;
+    }
 
     readonly property int tempCount: {
         let n = 0;
@@ -74,6 +83,7 @@ Singleton {
             return;
         Quickshell.execDetached([root.helper, "edit", id]);
         dismissToast();
+        closeQuickLook();
         closeGallery();
     }
 
@@ -120,8 +130,48 @@ Singleton {
         root.toastVisible = false;
     }
 
+    function openQuickLookById(id: string): void {
+        dismissToast();
+        closeGallery();
+        reloadIndex();
+        let idx = 0;
+        if (id && items && items.length > 0) {
+            const found = items.findIndex(it => it.id === id);
+            if (found >= 0)
+                idx = found;
+        }
+        root.quickLookIndex = idx;
+        root.quickLookOpen = true;
+    }
+
+    function openQuickLookAt(index: int): void {
+        if (!items || items.length === 0)
+            return;
+        dismissToast();
+        closeGallery();
+        root.quickLookIndex = Math.max(0, Math.min(index, items.length - 1));
+        root.quickLookOpen = true;
+    }
+
+    function closeQuickLook(): void {
+        root.quickLookOpen = false;
+    }
+
+    function nextQuickLook(): void {
+        if (!items || items.length <= 1)
+            return;
+        root.quickLookIndex = (root.quickLookIndex + 1) % items.length;
+    }
+
+    function prevQuickLook(): void {
+        if (!items || items.length <= 1)
+            return;
+        root.quickLookIndex = (root.quickLookIndex - 1 + items.length) % items.length;
+    }
+
     function openGallery(): void {
         dismissToast();
+        closeQuickLook();
         reloadIndex();
         root.galleryOpen = true;
     }
@@ -135,6 +185,14 @@ Singleton {
             closeGallery();
         else
             openGallery();
+    }
+
+    function effectivePath(item: var): string {
+        if (!item)
+            return "";
+        if (item.saved && item.savedPath)
+            return item.savedPath;
+        return item.path || "";
     }
 
     function formatRelativeTime(epochSec: real): string {
@@ -151,17 +209,6 @@ Singleton {
         return days === 1 ? "ayer" : `hace ${days} d`;
     }
 
-    function formatRemainingTemp(epochSec: real): string {
-        if (!epochSec)
-            return "";
-        const total = 72 * 3600;
-        const left = Math.max(0, total - Math.floor(Date.now() / 1000 - epochSec));
-        const hours = Math.ceil(left / 3600);
-        if (hours <= 1)
-            return "< 1 h";
-        return `${hours} h`;
-    }
-
     Component.onCompleted: {
         reloadIndex();
         prune();
@@ -169,7 +216,7 @@ Singleton {
 
     Timer {
         id: copiedResetTimer
-        interval: 1400
+        interval: 1150
         onTriggered: root.lastCopiedId = ""
     }
 
@@ -196,6 +243,10 @@ Singleton {
                     if (updated)
                         root.activeToast = updated;
                 }
+                if (root.quickLookOpen && root.items.length === 0)
+                    root.quickLookOpen = false;
+                else if (root.quickLookIndex >= root.items.length)
+                    root.quickLookIndex = Math.max(0, root.items.length - 1);
             } catch (e) {
                 root.items = [];
             }
