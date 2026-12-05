@@ -122,7 +122,7 @@ return {
     kbScreenshot               = "Print",
     kbScreenshotFreeze         = "SUPER + SHIFT + S",
     kbScreenshotRegion         = "SUPER + SHIFT + ALT + S",
-    kbScreenshotsGallery       = "SUPER + ALT + S",
+    kbScreenshotsGallery       = "SUPER + SHIFT + V",
     kbRecord                   = "CTRL + ALT + R",
     kbRecordSound              = "SUPER + ALT + R",
     kbRecordRegion             = "SUPER + SHIFT + ALT + R",
