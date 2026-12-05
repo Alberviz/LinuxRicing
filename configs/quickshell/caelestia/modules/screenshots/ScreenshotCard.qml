@@ -25,22 +25,24 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        spacing: 8
+        spacing: 7
 
         // Clean photo frame — zero badges stamped on top
         StyledRect {
             id: frame
 
             Layout.fillWidth: true
-            Layout.preferredHeight: 150
+            Layout.preferredHeight: 156
             radius: 12
             color: Colours.palette.m3surfaceContainerLowest
             border.width: root.justCopied || root.selected ? 1.5 : 1
             border.color: root.justCopied
                 ? root.statusGreen
-                : (frameHover.hovered || root.selected)
-                    ? Qt.alpha(Colours.palette.m3primary, 0.45)
-                    : Qt.alpha(Colours.palette.m3outlineVariant, 0.65)
+                : frameHover.hovered
+                    ? Qt.alpha(Colours.palette.m3primary, 0.5)
+                    : root.selected
+                        ? Qt.alpha(Colours.palette.m3primary, 0.32)
+                        : Qt.alpha(Colours.palette.m3outlineVariant, 0.55)
 
             Behavior on border.color {
                 ColorAnimation { duration: 140; easing.type: Easing.OutCubic }
@@ -76,7 +78,7 @@ Item {
                 }
             }
 
-            // Clean "Copiada" pill at bottom center (no opaque veil over the screenshot)
+            // Clean "Copiada" pill at bottom center
             StyledRect {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
@@ -100,17 +102,17 @@ Item {
                 }
             }
 
-            // Discreet hover micro-actions at bottom-right
+            // Hover-only micro-actions at bottom-right (never stuck on multiple cards)
             RowLayout {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: 9
                 spacing: 5
-                opacity: (frameHover.hovered || root.selected) && !root.justCopied ? 1 : 0
+                opacity: frameHover.hovered && !root.justCopied ? 1 : 0
                 visible: opacity > 0.01
 
                 Behavior on opacity {
-                    NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
                 }
 
                 // Guardar (only if temporary)
@@ -247,7 +249,7 @@ Item {
                 visible: Boolean(root.item && root.item.width > 0)
                 text: root.item ? `${root.item.width}×${root.item.height}` : ""
                 font: Tokens.font.label.small
-                color: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.7)
+                color: Qt.alpha(Colours.palette.m3onSurfaceVariant, 0.65)
             }
         }
     }
