@@ -18,6 +18,7 @@
 #    configs/system/caelestia-server-mode-root  -> /usr/local/bin/        (sudo, helper acotado)
 #    configs/system/caelestia-server-mode.sudoers -> /etc/sudoers.d/caelestia-server-mode (0440)
 #    configs/system/caelestia-power-root{,.sudoers} -> /usr/local/bin/ + /etc/sudoers.d/caelestia-power-root (ahorro)
+#    configs/system/90-caelestia-wifi-powersave -> /etc/NetworkManager/dispatcher.d/ ; configs/system/wifi-powersave.conf -> /etc/NetworkManager/conf.d/
 #    widgets/{gtasks,tasks-index,gym-health,desktop-deck-helper,display-selector,display-mode,magichome-control,lenovo-battery-control,spotify-autoupdate} -> ~/.local/bin/
 #    configs/applications/lenovo-battery-control.desktop -> ~/.local/share/applications/
 #    configs/udev/99-lenovo-conservation.rules -> /etc/udev/rules.d/  (manual, con sudo)
@@ -256,6 +257,14 @@ if [ "$SELECTED_WIDGETS" = true ]; then
         else
             echo -e "  ${WARNING}ℹ No se pudo instalar caelestia-power-root (sin sudo). El ahorro extremo no aplicará tweaks de hardware.${RESET}"
         fi
+    fi
+
+    # 3d2. Wifi: NetworkManager no impone el ahorro (wifi.powersave=1) y un dispatcher lo fija al conectar según el modo ahorro.
+    if [ -f "$BASE_DIR/configs/system/90-caelestia-wifi-powersave" ] && [ -d /etc/NetworkManager ]; then
+        sudo install -D -m 0755 -o root -g root "$BASE_DIR/configs/system/90-caelestia-wifi-powersave" /etc/NetworkManager/dispatcher.d/90-caelestia-wifi-powersave
+        sudo install -D -m 0644 -o root -g root "$BASE_DIR/configs/system/wifi-powersave.conf" /etc/NetworkManager/conf.d/wifi-powersave.conf
+        sudo nmcli general reload conf
+        echo -e "  ${SUCCESS}✔ Dispatcher wifi + /etc/NetworkManager/conf.d/wifi-powersave.conf (powersave=1)${RESET}"
     fi
 
     # 3e. Aislamiento de WhatsApp (karere) para proteger la batería de la dGPU NVIDIA.

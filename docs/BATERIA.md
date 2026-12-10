@@ -42,6 +42,15 @@ Cada valor previo se guarda en `/run/caelestia-power/settings` (una línea `ruta
 `on` no pisa lo guardado. `off` escribe cada ruta con su valor original y borra el fichero, así que el estado vuelve exactamente
 a como estaba (también el turbo, el audio y el teclado, que antes se restauraban a valores fijos).
 
+## Wifi
+
+`/etc/NetworkManager/conf.d/wifi-powersave.conf` fijaba `wifi.powersave = 2` (desactivado) y NetworkManager lo reimponía en cada
+reconexión, pisando el `iw ... power_save on` del helper. Ahora la conf versionada (`configs/system/wifi-powersave.conf`) dice
+`wifi.powersave = 1` (NetworkManager no toca el ahorro) y el dispatcher `configs/system/90-caelestia-wifi-powersave`
+(`/etc/NetworkManager/dispatcher.d/`) lo fija en cada evento `up`: `on` si existe `/run/caelestia-power/active`, `off` si no.
+`caelestia-power-root on/off` crea o borra esa marca y vuelve a llamar al dispatcher para las interfaces wifi ya conectadas.
+La política vive solo en el dispatcher; el helper ya no lleva `iw` ni el nombre `wlan0`.
+
 ## Shell en reposo (qué puede despertar al shell)
 
 Regla: nada del shell corre en reposo en batería. Toda animación infinita, `FrameAnimation`, temporizador repetitivo o sondeo

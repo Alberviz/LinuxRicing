@@ -9,6 +9,8 @@ NO_TURBO="/sys/devices/system/cpu/intel_pstate/no_turbo"
 AUDIO_PS="/sys/module/snd_hda_intel/parameters/power_save"
 ASPM_POLICY="/sys/module/pcie_aspm/parameters/policy"
 RGB_USB_ID="048d:c996"
+ACTIVE_MARK="$STATE_DIR/active"
+WIFI_HOOK="/etc/NetworkManager/dispatcher.d/90-caelestia-wifi-powersave"
 
 current_value() {
     local raw
@@ -64,6 +66,14 @@ deep_idle_on() {
     done
 }
 
+wifi_apply() {
+    local n
+    for n in /sys/class/net/*/wireless; do
+        [ -d "$n" ] || continue
+        "$WIFI_HOOK" "$(basename "$(dirname "$n")")" up || echo "aviso: no se pudo aplicar el ahorro wifi en $n" >&2
+    done
+}
+
 nvidia_pm_auto() {
     local d
     for d in /sys/bus/pci/devices/*; do
@@ -104,16 +114,15 @@ nvidia_hide_status() {
 
 case "${1:-}" in
     on)
+        mkdir -p "$STATE_DIR"
+        touch "$ACTIVE_MARK"
         set_saving "$NO_TURBO" 1
         set_saving "$AUDIO_PS" 1
         set_saving "$KBD_LED" 0
         deep_idle_on
         nvidia_pm_auto
         nvidia_hide
-
-        if command -v iw >/dev/null 2>&1; then
-            iw dev wlan0 set power_save on 2>/dev/null || true
-        fi
+        wifi_apply
 
         if systemctl is-active --quiet ollama.service 2>/dev/null; then
             systemctl stop ollama.service 2>/dev/null || true
@@ -121,13 +130,11 @@ case "${1:-}" in
         ;;
 
     off)
+        rm -f "$ACTIVE_MARK"
         restore_settings
         nvidia_unhide
         nvidia_pm_auto
-
-        if command -v iw >/dev/null 2>&1; then
-            iw dev wlan0 set power_save off 2>/dev/null || true
-        fi
+        wifi_apply
 
         ( for _ in 1 2 3 4 5 6 7 8 9 10; do
               systemctl start ollama.service 2>/dev/null || true
@@ -139,8 +146,11 @@ case "${1:-}" in
     status)
         echo "=== Hardware Power Saving Status ==="
         echo "Intel No-Turbo: $(current_value "$NO_TURBO" 2>/dev/null || echo N/A)"
-        echo -n "WiFi Power Save: "
-        iw dev wlan0 get power_save 2>/dev/null || echo "N/A"
+        for n in /sys/class/net/*/wireless; do
+            [ -d "$n" ] || continue
+            iface="$(basename "$(dirname "$n")")"
+            echo "WiFi Power Save ($iface): $(iw dev "$iface" get power_save 2>/dev/null || echo N/A)"
+        done
         echo "Audio Power Save: $(current_value "$AUDIO_PS" 2>/dev/null || echo N/A)"
         echo "ASPM policy: $(current_value "$ASPM_POLICY" 2>/dev/null || echo N/A)"
         echo "SATA policy: $(cat /sys/class/scsi_host/host*/link_power_management_policy 2>/dev/null | sort | uniq -c | tr '\n' ' ')"
