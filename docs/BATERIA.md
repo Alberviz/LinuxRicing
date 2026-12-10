@@ -71,6 +71,13 @@ causa de la carrera al enchufar (el kernel aún no marcaba el cargador como onli
   (600 s, `dpms off`). Con `PowerSaving.active`, los temporizadores con `idleAction: "dpms off"` usan
   `min(timeout, PowerSaving.batteryDpmsTimeout)` (180 s). El JSON del usuario no se toca; al enchufar manda otra vez su valor.
 
+## Disco externo (sin cambios)
+
+`disco-externo-automount.timer` (30 s) ejecuta `~/.local/bin/mount-disco`, que hace ping a `100.82.69.90` y monta `/media/DiscoExterno`:
+es un recurso CIFS de otra máquina por Tailscale, no un disco USB. No hay evento udev al que engancharse, así que no se cambia.
+Alternativa si molesta el sondeo: `x-systemd.automount` en la línea de `/etc/fstab` (monta al primer acceso y desaparece el temporizador,
+pero también la notificación «DiscoExterno conectado»). Decisión de Alberto, no aplicada.
+
 ## Wifi
 
 `/etc/NetworkManager/conf.d/wifi-powersave.conf` fijaba `wifi.powersave = 2` (desactivado) y NetworkManager lo reimponía en cada
