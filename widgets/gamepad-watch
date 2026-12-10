@@ -49,7 +49,7 @@ def scan():
         n = re.search(r'N: Name="(.*)"', b)
         if not h or not n or not re.search(r"\bjs\d+", h.group(1)):
             continue
-        if re.search(r"(?i)imu|motion|touchpad", n.group(1)):
+        if re.search(r"(?i)imu|motion|touchpad|mouse|touchscreen|stylus", n.group(1)):
             continue
         ev = re.search(r"\b(event\d+)", h.group(1))
         if ev:
@@ -75,16 +75,20 @@ def bt(*args):
 
 
 def trust_pads():
-    """Mandos Bluetooth emparejados pero sin confianza -> confiar. Sin confianza,
-    cada reconexión del mando pide autorización (aviso «solicitud de emparejamiento»)
-    y, si nadie la acepta, BlueZ la cancela. Pasa tras re-emparejar (p. ej. después
-    de usarlo en Windows: JustWorksRepairing re-empareja pero sin Trusted)."""
     for mac in re.findall(r"Device ([0-9A-F:]{17})", bt("devices", "Paired")):
         info = bt("info", mac)
         if "Icon: input-gaming" in info and "Trusted: no" in info:
             bt("trust", mac)
             name = re.search(r"Name: (.*)", info)
             emit("trusted " + (name.group(1) if name else mac))
+
+
+def bluez_monitor():
+    return subprocess.Popen(["gdbus", "monitor", "--system", "--dest", "org.bluez"],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
+BLUEZ_TRIGGERS = (b"InterfacesAdded", b"'Paired'", b"'Connected'")
 
 
 def emit(s):
@@ -100,12 +104,10 @@ def main():
     stdin_open = True
     first = True
     last_scan = 0
-    last_trust = 0
+    monitor = bluez_monitor()
+    trust_pads()
     while True:
         now = time.monotonic()
-        if now - last_trust > 10:
-            last_trust = now
-            trust_pads()
         if now - last_scan > 1.5:
             last_scan = now
             found = scan()
@@ -135,12 +137,18 @@ def main():
             if t0 is not None and time.monotonic() - t0 >= 0.6:
                 emit("hold " + HOLDABLE[code])
                 down[code] = None  # disparado: al soltar no da toque corto
-        if fds:
-            pending = any(t is not None for t in down.values())
-            r = select.select(list(fds) + ([0] if stdin_open else []), [], [], 0.05 if pending else 1.0)[0]
-        else:
-            time.sleep(1.0)
-            r = []
+        pending = any(t is not None for t in down.values())
+        mon_fd = monitor.stdout.fileno()
+        r = select.select(list(fds) + [mon_fd] + ([0] if stdin_open else []), [], [], 0.05 if pending else 1.0)[0]
+        if mon_fd in r:
+            chunk = os.read(mon_fd, 65536)
+            if not chunk:
+                monitor.wait()
+                time.sleep(1.0)
+                monitor = bluez_monitor()
+                trust_pads()
+            elif any(t in chunk for t in BLUEZ_TRIGGERS):
+                trust_pads()
         if 0 in r:
             line = sys.stdin.readline()
             if not line:
@@ -152,10 +160,24 @@ def main():
                 set_grab(d["fd"], grabbed)
             r = [x for x in r if x != 0]
         for fd in r:
-            d = fds[fd]
+            d = fds.get(fd)
+            if not d:
+                continue
             try:
                 data = os.read(fd, EVENT.size * 64)
             except OSError:
+                data = b""
+            if not data:
+                # EOF o desconexión del mando: cerrar fd y limpiar para evitar bucle al 100% CPU en select()
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+                for p, dev in list(devs.items()):
+                    if dev["fd"] == fd:
+                        emit("disconnected " + dev["name"])
+                        del devs[p]
+                        break
                 continue
             for i in range(0, len(data) - EVENT.size + 1, EVENT.size):
                 _, _, typ, code, val = EVENT.unpack_from(data, i)

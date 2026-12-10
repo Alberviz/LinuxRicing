@@ -73,6 +73,12 @@ Incluye una tarjeta compacta **Ahora suena** (`NowPlaying.qml`) encima de **Avis
   - `spotify-tele control <alternar|siguiente|anterior|subir|bajar|me_gusta|no_me_gusta>` (encolado secuencial de 1 ranura para evitar colisiones CDP al pulsar rápido).
   - `spotify-tele playlist listar` y `spotify-tele poner "<uri>" --tipo playlist --donde actual`.
 
+### Confianza de mandos Bluetooth
+
+- `widgets/gamepad-watch` marca como `Trusted` los mandos emparejados que no lo estén (sin confianza, cada reconexión pide autorización y BlueZ la cancela; ocurre tras re-emparejar, p. ej. después de usarlo en Windows).
+- Reacciona a eventos: un único `gdbus monitor --system --dest org.bluez` avisa de dispositivos nuevos o cambios de `Paired`/`Connected`, y solo entonces ejecuta `bluetoothctl`. También lo hace una vez al arrancar y al reconectar el monitor.
+- No debe volver a consultarse en un bucle con temporizador: cada `bluetoothctl` registra un cliente en BlueZ y en el bus; hacerlo cada 10 s generaba ~47.000 líneas `Adv Monitor app` al día en el registro (diagnóstico del 2026-12-06).
+
 ### Acordes en `widgets/gamepad-watch` y pruebas
 
 - `widgets/gamepad-watch` registra el estado de `LB` (código `310`). Si llega `↓` (código `545` o eje Y en `EV_ABS`) con `LB` pulsado, emite `chord lb+down` y suprime tanto `btn down` como el `btn lb` al soltar. Si `LB` se suelta sin haberse usado en acorde, emite `btn lb` normalmente.
