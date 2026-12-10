@@ -40,7 +40,7 @@ function renderA(m) {
   $("#R").innerHTML =
     '<div class="obj"><div class="lab">Foco</div>' + m.tasks.map((x, i) => '<div class="row"><span class="tm">' + pad(i + 1) + '</span><span class="nm">' + esc(x.t) + "</span>" + (x.late > 0 ? '<span class="st late">' + x.late + " d</span>" : "<span></span>") + "</div>").join("") + "</div>" +
     '<div class="arm"><div class="lab">Batería</div>' + m.devs.map((d) => '<div class="gauge' + (!d.on ? " off" : d.v < 20 ? " lo" : "") + '"><span>' + d.name + "</span>" + seg(d.on ? d.v : 0) + '<span class="v">' + (d.on ? d.v + "%" : "apagado") + "</span></div>").join("") + "</div>" +
-    '<div class="ene"><div class="lab">IA · lo que queda</div>' + m.ia.map((c) => '<div class="gauge' + (c.left <= 15 ? " lo" : "") + '"><span>' + esc(c.name) + "</span>" + seg(c.left) + '<span class="v">' + c.left + '%</span><span class="sub">límite ' + c.by + "</span></div>").join("") + "</div>";
+    '<div class="ene"><div class="lab">IA · lo que queda</div>' + m.ia.map((c) => '<div class="gauge' + (c.left <= 15 ? " lo" : "") + '"><span>' + esc(c.name) + "</span>" + seg(c.left) + '<span class="v">' + c.left + '%</span><span class="sub">se acaba por ' + c.by + "</span></div>").join("") + "</div>";
   const L = (x1, y1, x2, y2) => '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="rgba(243,236,200,.45)" stroke-width="1.5"/><circle cx="' + x2 + '" cy="' + y2 + '" r="4" fill="#86cbc4"/>';
   $("#lines").innerHTML = L(624, 380, 572, 380) + L(1296, 120, 1340, 120) + L(1296, 520, 1340, 520) + L(1296, 760, 1340, 760);
 }
