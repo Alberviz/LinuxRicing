@@ -19,29 +19,30 @@ html,body{height:100%;background:#0b0b0b;overflow:hidden}
 .va .date{position:absolute;top:262px;font:500 21px GMono,monospace;letter-spacing:.22em;color:var(--cream-2);text-transform:uppercase}
 .va .mis{position:absolute;top:356px;left:0;right:0}
 .va .mis .what{font:750 70px/1 Geist,sans-serif;letter-spacing:-.02em;margin-top:22px;text-transform:uppercase}
-.va .mis .cd{font:500 44px GMono,monospace;color:var(--teal);margin-top:14px}
+.va .mis .cd{font:600 44px Geist,sans-serif;color:var(--teal);margin-top:14px}
 .va .mis .where{font:400 21px GMono,monospace;color:var(--cream-2);margin-top:8px}
 .va .log{position:absolute;top:640px;left:0;right:0}
 .va .row{display:grid;grid-template-columns:90px 1fr auto;gap:14px;align-items:baseline;font:500 25px/1.75 Geist,sans-serif;white-space:nowrap}
 .va .row .tm{font:500 23px GMono,monospace;color:var(--cream-2)}
 .va .row .nm{overflow:hidden;text-overflow:ellipsis}
 .va .row.done{color:var(--cream-3)} .va .row.done .tm{color:var(--cream-3)}
-.va .row .st{font:600 17px GMono,monospace;letter-spacing:.12em}
+.va .row .st{font:600 18px GMono,monospace;letter-spacing:.04em}
 .va .row.next .st{color:var(--teal)}
-.va .row .late{color:var(--hot)}
+.va .row .late{color:var(--hot);font:700 21px Geist,sans-serif}
 .va .obj{position:absolute;top:96px;left:0;right:0}
-.va .obj .row{grid-template-columns:44px 1fr auto;font-size:27px}
+.va .obj .row{grid-template-columns:44px 1fr auto;font-size:27px;line-height:1.72}
 .va .obj .row .tm{color:var(--teal)}
-.va .arm{position:absolute;top:520px;left:0;right:0}
+.va .arm{position:absolute;top:508px;left:0;right:0}
 .va .gauge{display:grid;grid-template-columns:150px 1fr 92px;align-items:center;gap:18px;margin-top:22px;font:500 24px Geist,sans-serif}
 .va .gauge .seg{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;height:22px}
 .va .gauge .seg i{background:var(--cream-3);opacity:.45;transform:skewX(-18deg)}
 .va .gauge .seg i.on{background:var(--cream);opacity:1}
 .va .gauge.lo .seg i.on{background:var(--hot)} .va .gauge.lo .v{color:var(--hot)}
-.va .gauge .v{font:500 26px GMono,monospace;text-align:right}
+.va .gauge .v{font:500 26px GMono,monospace;text-align:right;white-space:nowrap}
+.va .gauge.off .v{font-size:19px;letter-spacing:.04em}
 .va .gauge .sub{grid-column:1/-1;font:400 16px GMono,monospace;color:var(--cream-3);margin-top:-12px;letter-spacing:.06em}
 .va .gauge.off{color:var(--cream-3)} .va .gauge.off .v{color:var(--cream-3)}
-.va .ene{position:absolute;top:760px;left:0;right:0}
+.va .ene{position:absolute;top:748px;left:0;right:0}
 .va .bk{position:absolute;width:26px;height:26px;border-color:var(--cream-2);border-style:solid;border-width:0}
 
 /* ---------- B · cartel ---------- */

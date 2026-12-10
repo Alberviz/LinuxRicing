@@ -35,14 +35,14 @@ function renderA(m) {
   const nx = m.next, u = nx ? until(nx.a - m.n) : null, live = nx && nx.a <= m.n;
   $("#L").innerHTML =
     '<div class="clock">' + hhmm(m.n) + '</div><div class="date">' + esc(m.fecha + " · " + m.temp + " " + m.cielo) + "</div>" +
-    '<div class="mis"><div class="lab">Misión</div>' + (nx ? '<div class="what">' + esc(nx.t) + '</div><div class="cd">' + (live ? "EN CURSO" : "T−" + pad(u.h) + ":" + pad(u.m)) + '</div><div class="where">' + hhmm(nx.a) + (nx.lugar ? " · " + esc(nx.lugar) : "") + "</div>" : '<div class="what">Libre</div>') + "</div>" +
-    '<div class="log"><div class="lab">Registro de hoy</div>' + m.evs.map((e) => { const done = e.b <= m.n, isNext = e === nx; return '<div class="row' + (done ? " done" : "") + (isNext ? " next" : "") + '"><span class="tm">' + hhmm(e.a) + '</span><span class="nm">' + esc(e.t) + '</span><span class="st">' + (done ? "OK" : isNext ? "SIGUE" : "") + "</span></div>"; }).join("") + "</div>";
+    '<div class="mis"><div class="lab">Siguiente</div>' + (nx ? '<div class="what">' + esc(nx.t) + '</div><div class="cd">' + (live ? "Ahora" : "en " + (u.h ? u.h + " h " + pad(u.m) : u.m + " min")) + '</div><div class="where">' + hhmm(nx.a) + (nx.lugar ? " · " + esc(nx.lugar) : "") + "</div>" : '<div class="what">Libre</div>') + "</div>" +
+    '<div class="log"><div class="lab">Hoy</div>' + m.evs.map((e) => { const done = e.b <= m.n, isNext = e === nx; return '<div class="row' + (done ? " done" : "") + (isNext ? " next" : "") + '"><span class="tm">' + hhmm(e.a) + '</span><span class="nm">' + esc(e.t) + '</span><span class="st">' + (done ? "✓" : isNext ? "●" : "") + "</span></div>"; }).join("") + "</div>";
   $("#R").innerHTML =
-    '<div class="obj"><div class="lab">Objetivos</div>' + m.tasks.map((x, i) => '<div class="row"><span class="tm">' + pad(i + 1) + '</span><span class="nm">' + esc(x.t) + "</span>" + (x.late > 0 ? '<span class="st late">−' + x.late + "D</span>" : "<span></span>") + "</div>").join("") + "</div>" +
-    '<div class="arm"><div class="lab">Armadura</div>' + m.devs.map((d) => '<div class="gauge' + (!d.on ? " off" : d.v < 20 ? " lo" : "") + '"><span>' + d.name + "</span>" + seg(d.on ? d.v : 0) + '<span class="v">' + (d.on ? d.v + "%" : "OFF") + "</span></div>").join("") + "</div>" +
-    '<div class="ene"><div class="lab">Energía IA</div>' + m.ia.map((c) => '<div class="gauge' + (c.left <= 15 ? " lo" : "") + '"><span>' + esc(c.name) + "</span>" + seg(c.left) + '<span class="v">' + c.left + '%</span><span class="sub">límite ' + c.by + "</span></div>").join("") + "</div>";
+    '<div class="obj"><div class="lab">Foco</div>' + m.tasks.map((x, i) => '<div class="row"><span class="tm">' + pad(i + 1) + '</span><span class="nm">' + esc(x.t) + "</span>" + (x.late > 0 ? '<span class="st late">' + x.late + " d</span>" : "<span></span>") + "</div>").join("") + "</div>" +
+    '<div class="arm"><div class="lab">Batería</div>' + m.devs.map((d) => '<div class="gauge' + (!d.on ? " off" : d.v < 20 ? " lo" : "") + '"><span>' + d.name + "</span>" + seg(d.on ? d.v : 0) + '<span class="v">' + (d.on ? d.v + "%" : "apagado") + "</span></div>").join("") + "</div>" +
+    '<div class="ene"><div class="lab">IA · lo que queda</div>' + m.ia.map((c) => '<div class="gauge' + (c.left <= 15 ? " lo" : "") + '"><span>' + esc(c.name) + "</span>" + seg(c.left) + '<span class="v">' + c.left + '%</span><span class="sub">límite ' + c.by + "</span></div>").join("") + "</div>";
   const L = (x1, y1, x2, y2) => '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="rgba(243,236,200,.45)" stroke-width="1.5"/><circle cx="' + x2 + '" cy="' + y2 + '" r="4" fill="#86cbc4"/>';
-  $("#lines").innerHTML = L(624, 380, 572, 380) + L(1296, 120, 1340, 120) + L(1296, 640, 1340, 640);
+  $("#lines").innerHTML = L(624, 380, 572, 380) + L(1296, 120, 1340, 120) + L(1296, 520, 1340, 520) + L(1296, 760, 1340, 760);
 }
 
 function renderB(m) {
