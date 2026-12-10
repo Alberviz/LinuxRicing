@@ -31,8 +31,6 @@ Singleton {
         state = "starting";
         _setPhase(qsTr("Arrancando el servicio"), 0.05);
         _t0 = Date.now();
-        follower.running = false;
-        follower.running = true;
         startProc.running = true;
         Toaster.toast(qsTr("Encendiendo Laura"), qsTr("Cargando voz y modelos (~%1 s)").arg(Math.round(typicalStart)), "hourglass_top");
         watchdog.restart();
@@ -42,7 +40,6 @@ Singleton {
         if (state === "off" || state === "stopping")
             return;
         state = "stopping";
-        follower.running = false;
         _setPhase(qsTr("Liberando la memoria de la gráfica"), 0.3);
         Toaster.toast(qsTr("Apagando Laura"), qsTr("Liberando la memoria de la gráfica"), "voice_over_off");
         _t0 = Date.now();
@@ -66,8 +63,6 @@ Singleton {
         state = "starting";
         _setPhase(qsTr("Arrancando el servicio"), 0.05);
         _t0 = Date.now();
-        follower.running = false;
-        follower.running = true;
         watchdog.restart();
     }
 
@@ -79,28 +74,56 @@ Singleton {
         ["listo. control", qsTr("Lista"), 1]
     ]
 
-    Process {
-        id: follower
+    readonly property string _idStarted: "39f53479d3a045ac8e11786248231fbf"
+    readonly property string _idStopped: "9d1aaa27d60140bd96365438aad20286"
+    readonly property string _idFailed: "d9b373ed55a64feb8242e02dbe79a49c"
 
-        command: ["journalctl", "--user", "-u", "laura.service", "-f", "-n", "0", "-o", "cat"]
-        stdout: SplitParser {
-            onRead: line => {
-                if (root.state !== "starting")
-                    return;
-                for (const [key, text, p] of root._steps) {
-                    if (line.includes(key)) {
-                        root._setPhase(text, p);
-                        if (p >= 1) {
-                            root.typicalStart = (Date.now() - root._t0) / 1000;
-                            root.state = "on";
-                            follower.running = false;
-                            watchdog.stop();
-                            root.ready();
-                            Toaster.toast(qsTr("Laura lista"), qsTr("Encendida en %1 s").arg(Math.round(root.typicalStart)), "graphic_eq");
-                        }
+    function _onJournal(line: string): void {
+        let e;
+        try {
+            e = JSON.parse(line);
+        } catch (err) {
+            return;
+        }
+        const id = e.MESSAGE_ID;
+        const msg = typeof e.MESSAGE === "string" ? e.MESSAGE : "";
+        if (id === _idStarted) {
+            if (state === "off" || state === "error")
+                _adoptStart();
+        } else if (id === _idStopped) {
+            if (!busy) {
+                state = "off";
+                phase = "";
+                progress = 0;
+            }
+        } else if (id === _idFailed) {
+            if (state !== "stopping") {
+                state = "error";
+                phase = qsTr("Falló (mira journalctl --user -u laura)");
+            }
+        } else if (state === "starting") {
+            for (const [key, text, p] of _steps) {
+                if (msg.includes(key)) {
+                    _setPhase(text, p);
+                    if (p >= 1) {
+                        typicalStart = (Date.now() - _t0) / 1000;
+                        state = "on";
+                        watchdog.stop();
+                        ready();
+                        Toaster.toast(qsTr("Laura lista"), qsTr("Encendida en %1 s").arg(Math.round(typicalStart)), "graphic_eq");
                     }
                 }
             }
+        }
+    }
+
+    Process {
+        id: follower
+
+        command: ["journalctl", "--user", "-u", "laura.service", "-f", "-n", "0", "-o", "json", "--output-fields=MESSAGE,MESSAGE_ID"]
+        running: true
+        stdout: SplitParser {
+            onRead: line => root._onJournal(line)
         }
     }
 
@@ -112,7 +135,6 @@ Singleton {
             if (code !== 0) {
                 root.state = "error";
                 root.phase = qsTr("No arrancó (mira journalctl --user -u laura)");
-                follower.running = false;
             }
         }
     }
@@ -137,7 +159,6 @@ Singleton {
         onTriggered: if (root.state === "starting") {
             root.state = "error";
             root.phase = qsTr("Tarda demasiado (mira journalctl --user -u laura)");
-            follower.running = false;
         }
     }
 
@@ -159,8 +180,8 @@ Singleton {
         }
     }
 
-    // Estado real del servicio (por si se enciende/apaga desde fuera: GameMode,
-    // ahorro de batería, la terminal…). Solo corrige si no hay transición nuestra.
+    // Estado inicial al arrancar el shell; los cambios posteriores (también los de fuera: GameMode,
+    // ahorro, terminal) llegan por el diario de systemd en `follower`. Ver docs/BATERIA.md.
     Process {
         id: poll
 
@@ -181,11 +202,5 @@ Singleton {
         }
     }
 
-    Timer {
-        interval: 3000
-        repeat: true
-        running: true
-        triggeredOnStart: true
-        onTriggered: poll.running = true
-    }
+    Component.onCompleted: poll.running = true
 }
