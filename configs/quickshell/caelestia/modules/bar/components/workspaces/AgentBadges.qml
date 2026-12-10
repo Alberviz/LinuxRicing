@@ -57,8 +57,10 @@ Item {
                     Anim { easing: Tokens.anim.standardDecel }
                 }
                 SequentialAnimation on pulse {
-                    running: badge.visible && slot.visible
+                    running: badge.visible && slot.visible && !PowerSaving.active
                     loops: Animation.Infinite
+                    onRunningChanged: if (!running)
+                        badge.pulse = 1
                     NumberAnimation { to: 1.14; duration: 850; easing.type: Easing.InOutSine }
                     NumberAnimation { to: 1.0; duration: 850; easing.type: Easing.InOutSine }
                 }
@@ -71,7 +73,7 @@ Item {
                     radius: height / 2
                     color: Colours.palette.m3primary
                     opacity: 0.35
-                    layer.enabled: true
+                    layer.enabled: !PowerSaving.active
                     layer.effect: MultiEffect {
                         blurEnabled: true
                         blur: 0.9

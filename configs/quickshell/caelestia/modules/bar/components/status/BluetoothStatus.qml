@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Bluetooth
 import Caelestia.Config
 import qs.components
+import qs.services
 import qs.utils
 
 Item {
@@ -57,7 +58,7 @@ Item {
                 fill: 1
 
                 SequentialAnimation on opacity {
-                    running: device.modelData?.state !== BluetoothDeviceState.Connected // qmllint disable unresolved-type
+                    running: device.modelData?.state !== BluetoothDeviceState.Connected && !PowerSaving.active // qmllint disable unresolved-type
                     alwaysRunToEnd: true
                     loops: Animation.Infinite
 

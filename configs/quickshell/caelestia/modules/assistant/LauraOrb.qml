@@ -201,7 +201,7 @@ Scope {
         Timer {
             interval: 40
             repeat: true
-            running: dockWin.visible && dockWin.moving
+            running: dockWin.visible && dockWin.moving && !PowerSaving.active
             onTriggered: dockWin.clock = (Date.now() - dockWin.t0) / 1000
         }
 
