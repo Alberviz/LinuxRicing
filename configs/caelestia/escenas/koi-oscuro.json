@@ -1,0 +1,79 @@
+{
+  "wallpaper": "koi-oscuro.png",
+  "theme": {
+    "ink": "#dfe6ee",
+    "accent": "#f2a33a",
+    "hot": "#ff7a4d",
+    "display": "Geist"
+  },
+  "blocks": [
+    {
+      "type": "clock",
+      "right": 96,
+      "y": 96,
+      "size": 170,
+      "weight": 600,
+      "tracking": -0.04
+    },
+    {
+      "type": "date",
+      "right": 104,
+      "y": 300
+    },
+    {
+      "type": "next",
+      "x": 1400,
+      "y": 400,
+      "w": 424,
+      "titleSize": 54
+    },
+    {
+      "type": "focus",
+      "x": 1400,
+      "y": 700,
+      "w": 424,
+      "size": 24,
+      "rowHeight": 42
+    },
+    {
+      "type": "stack",
+      "x": 640,
+      "y": 96,
+      "w": 460,
+      "spacing": 14,
+      "items": [
+        {
+          "type": "battery",
+          "size": 21,
+          "nameWidth": 100,
+          "valueWidth": 80,
+          "barHeight": 14,
+          "spacing": 10
+        },
+        {
+          "type": "ai",
+          "size": 21,
+          "nameWidth": 100,
+          "valueWidth": 80,
+          "barHeight": 14,
+          "spacing": 10,
+          "showSub": false
+        }
+      ]
+    },
+    {
+      "type": "day",
+      "x": 120,
+      "y": 600,
+      "w": 520,
+      "maxRows": 4,
+      "rowHeight": 42
+    },
+    {
+      "type": "music",
+      "x": 120,
+      "y": 862,
+      "w": 520
+    }
+  ]
+}

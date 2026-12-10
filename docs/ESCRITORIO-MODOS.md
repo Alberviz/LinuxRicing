@@ -5,7 +5,7 @@ El fondo del escritorio tiene tres modos. Solo se puede elegir con el cargador p
 | Modo | Qué se ve |
 |---|---|
 | **Cosmos** | El shader del sistema solar (SolarSystemLayer) y el reloj. |
-| **Escritorio** | El wallpaper con el reloj y los widgets. |
+| **Escritorio** | El wallpaper con el reloj y los widgets; si el fondo tiene escena, la escena ([ESCRITORIO-ESCENAS.md](ESCRITORIO-ESCENAS.md)). |
 | **Limpio** | Solo el wallpaper. |
 
 En **modo ahorro** (`PowerSaving.active`: en batería o con el perfil power-saver) y en **modo juego** no se elige nada: solo queda el wallpaper estático, sin shader, sin reloj, sin widgets y sin los sondeos del modelo del sistema solar. Al salir del ahorro vuelve el modo elegido.

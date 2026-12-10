@@ -1,0 +1,82 @@
+{
+  "wallpaper": "purple-circle-mountain.jpeg",
+  "foreground": "purple-circle-mountain.fg.png",
+  "theme": {
+    "ink": "#f6efff",
+    "accent": "#ff9fd0",
+    "hot": "#ffb36b",
+    "sans": "Geist",
+    "mono": "Geist Mono",
+    "display": "Geist"
+  },
+  "blocks": [
+    {
+      "type": "clock",
+      "behind": true,
+      "cx": 960,
+      "y": 176.6,
+      "size": 196,
+      "weight": 650,
+      "tracking": -0.05,
+      "color": "#fff4fb",
+      "blink": false,
+      "glow": "#ff5fae",
+      "glowOpacity": 0.7
+    },
+    {
+      "type": "date",
+      "cx": 960,
+      "y": 128,
+      "size": 21,
+      "tracking": 0.3,
+      "format": "dddd, d MMM"
+    },
+    {
+      "type": "ring",
+      "cx": 961,
+      "cy": 543,
+      "r": 355,
+      "fromHour": 7,
+      "toHour": 24,
+      "startAngle": 147,
+      "endAngle": 394,
+      "glow": "#ff5fae"
+    },
+    {
+      "type": "ai",
+      "x": 110,
+      "y": 96,
+      "w": 400,
+      "size": 22,
+      "nameWidth": 120,
+      "valueWidth": 80,
+      "barHeight": 12,
+      "showSub": false
+    },
+    {
+      "type": "focus",
+      "right": 110,
+      "bottom": 70,
+      "w": 560,
+      "size": 27,
+      "rowHeight": 46
+    },
+    {
+      "type": "stack",
+      "x": 110,
+      "bottom": 70,
+      "w": 560,
+      "spacing": 34,
+      "items": [
+        {
+          "type": "devices"
+        },
+        {
+          "type": "music",
+          "coverSize": 70,
+          "showLabel": false
+        }
+      ]
+    }
+  ]
+}

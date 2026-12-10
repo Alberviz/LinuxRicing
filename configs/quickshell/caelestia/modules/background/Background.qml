@@ -22,6 +22,7 @@ Variants {
 
         required property ShellScreen modelData
         property bool transparentWidgets: true
+        readonly property bool sceneOn: DesktopMode.widgetsActive && DesktopScenes.available
 
         FileView {
             id: widgetConfigFile
@@ -65,6 +66,9 @@ Variants {
         // Click-through salvo los widgets activos, para no tapar clics a SolarSystemLayer.
         mask: Region {
             Region {
+                item: sceneLoader.item
+            }
+            Region {
                 item: peripheralsLoader.item
             }
             Region {
@@ -101,10 +105,24 @@ Variants {
             }
 
             Loader {
+                id: sceneLoader
+
+                anchors.centerIn: parent
+                width: 1920
+                height: 1080
+                scale: Math.min(parent.width / 1920, parent.height / 1080)
+                active: win.sceneOn
+
+                sourceComponent: DesktopScene {
+                    scene: DesktopScenes.scene
+                }
+            }
+
+            Loader {
                 id: circularMediaLoader
 
                 asynchronous: false
-                active: DesktopMode.widgetsActive
+                active: DesktopMode.widgetsActive && !win.sceneOn
                 width: item ? (item as Item).implicitWidth : 460
                 height: item ? (item as Item).implicitHeight : 0
 
@@ -120,7 +138,7 @@ Variants {
             id: clockLoader
 
             asynchronous: true
-            active: Config.background.desktopClock.enabled && DesktopMode.clockActive
+            active: Config.background.desktopClock.enabled && DesktopMode.clockActive && !win.sceneOn
             width: item ? (item as Item).implicitWidth : implicitWidth
             height: item ? (item as Item).implicitHeight : implicitHeight
 
@@ -226,7 +244,7 @@ Variants {
         Loader {
             id: peripheralsLoader
             asynchronous: false
-            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive && !win.sceneOn
             width: 640
             height: item ? (item as Item).implicitHeight : 0
             sourceComponent: DesktopPeripherals {
@@ -241,7 +259,7 @@ Variants {
         Loader {
             id: deckLoader
             asynchronous: false
-            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive && !win.sceneOn
             width: 640
             height: item ? (item as Item).implicitHeight : 0
             sourceComponent: DesktopWidgetDeck {
@@ -255,7 +273,7 @@ Variants {
         Loader {
             id: ledStripLoader
             asynchronous: false
-            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive && !win.sceneOn
             width: 640
             height: item ? (item as Item).implicitHeight : 0
             sourceComponent: DesktopLedStrip {

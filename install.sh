@@ -19,6 +19,8 @@
 #    configs/system/caelestia-server-mode.sudoers -> /etc/sudoers.d/caelestia-server-mode (0440)
 #    configs/system/caelestia-power-root{,.sudoers} -> /usr/local/bin/ + /etc/sudoers.d/caelestia-power-root (ahorro)
 #    configs/system/90-caelestia-wifi-powersave -> /etc/NetworkManager/dispatcher.d/ ; configs/system/wifi-powersave.conf -> /etc/NetworkManager/conf.d/
+#    widgets/escritorio-accion      -> ~/.local/bin/  (clics de las escenas: Olimpo, Maps, Spotify)
+#    configs/caelestia/escenas/*.json -> ~/.config/caelestia/escenas/ (escenas por fondo; docs/ESCRITORIO-ESCENAS.md)
 #    widgets/{gtasks,tasks-index,gym-health,desktop-deck-helper,display-selector,display-mode,magichome-control,lenovo-battery-control,spotify-autoupdate} -> ~/.local/bin/
 #    configs/applications/lenovo-battery-control.desktop -> ~/.local/share/applications/
 #    configs/udev/99-lenovo-conservation.rules -> /etc/udev/rules.d/  (manual, con sudo)
@@ -167,6 +169,15 @@ if [ "$SELECTED_WIDGETS" = true ]; then
         cp -u "$BASE_DIR/widgets/desktop-deck-helper" "$HOME/.local/bin/desktop-deck-helper"
         chmod +x "$HOME/.local/bin/desktop-deck-helper"
         echo -e "  ${SUCCESS}✔ Helper de Clima y Hardware instalado en ~/.local/bin${RESET}"
+    fi
+    if [ -f "$BASE_DIR/widgets/escritorio-accion" ]; then
+        cp -u "$BASE_DIR/widgets/escritorio-accion" "$HOME/.local/bin/escritorio-accion"
+        chmod +x "$HOME/.local/bin/escritorio-accion"
+    fi
+    if [ -d "$BASE_DIR/configs/caelestia/escenas" ]; then
+        mkdir -p "$HOME/.config/caelestia/escenas"
+        cp -u "$BASE_DIR/configs/caelestia/escenas/"*.json "$HOME/.config/caelestia/escenas/"
+        echo -e "  ${SUCCESS}✔ Escenas del escritorio en ~/.config/caelestia/escenas (docs/ESCRITORIO-ESCENAS.md)${RESET}"
     fi
     if [ -f "$BASE_DIR/widgets/display-mode" ]; then
         cp -u "$BASE_DIR/widgets/display-mode" "$HOME/.local/bin/display-mode"
