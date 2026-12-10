@@ -515,9 +515,11 @@ Singleton {
         }
     }
 
+    property bool relinking: false
+
     Loader {
         id: sockLoader
-        active: true
+        active: LauraService.state !== "off" && !root.relinking
         sourceComponent: socketComp
     }
 
@@ -528,10 +530,10 @@ Singleton {
         id: linkWatch
         interval: 9000
         repeat: true
-        running: true
+        running: sockLoader.active
         onTriggered: {
-            sockLoader.active = false;
-            sockLoader.active = true;
+            root.relinking = true;
+            root.relinking = false;
         }
     }
 

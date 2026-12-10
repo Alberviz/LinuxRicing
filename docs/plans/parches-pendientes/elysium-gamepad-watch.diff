@@ -1,0 +1,36 @@
+--- a/configs/quickshell/caelestia/modules/elysium/Elysium.qml	2026-12-10 18:24:36.555147496 +0100
++++ b/configs/quickshell/caelestia/modules/elysium/Elysium.qml	2026-12-10 18:24:43.211102086 +0100
+@@ -1220,10 +1220,12 @@
+     }
+ 
+     // --- mando ---
++    property bool padRestart: false
++
+     Process {
+         id: watcher
+ 
+-        running: true
++        running: !PowerSaving.active && !root.padRestart
+         stdinEnabled: true
+         command: [`${Quickshell.env("HOME")}/.local/bin/gamepad-watch`]
+         onRunningChanged: if (running)
+@@ -1247,14 +1249,17 @@
+                     root.handleHold(arg);
+             }
+         }
+-        onExited: restartWatcher.start()
++        onExited: if (!PowerSaving.active) {
++            root.padRestart = true;
++            restartWatcher.start();
++        }
+     }
+ 
+     Timer {
+         id: restartWatcher
+ 
+         interval: 3000
+-        onTriggered: watcher.running = true
++        onTriggered: root.padRestart = false
+     }
+ 
+     // Home mantenido: hablar con Laura sin soltar el mando (también jugando).

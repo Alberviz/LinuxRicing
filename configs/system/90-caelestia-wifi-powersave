@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Documentación: docs/BATERIA.md
+set -euo pipefail
+
+IFACE="${1:-}"
+[ "${2:-}" = up ] || exit 0
+[ -d "/sys/class/net/$IFACE/wireless" ] || exit 0
+
+if [ -e /run/caelestia-power/active ]; then
+    iw dev "$IFACE" set power_save on
+else
+    iw dev "$IFACE" set power_save off
+fi

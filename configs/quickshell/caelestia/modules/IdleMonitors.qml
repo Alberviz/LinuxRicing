@@ -69,7 +69,7 @@ Scope {
                     return false;
                 return true;
             }
-            timeout: modelData.timeout
+            timeout: PowerSaving.active && modelData.idleAction === "dpms off" ? Math.min(modelData.timeout, PowerSaving.batteryDpmsTimeout) : modelData.timeout
             respectInhibitors: modelData.respectInhibitors ?? true
             onIsIdleChanged: root.handleIdleAction(isIdle ? modelData.idleAction : modelData.returnAction)
         }

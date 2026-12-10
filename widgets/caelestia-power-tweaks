@@ -1,18 +1,56 @@
 #!/usr/bin/env bash
-# ==============================================================================
-#  caelestia-power-tweaks — Gestor unificado de ahorro extremo de energía
-# ==============================================================================
-#  Controla en caliente:
-#   - Tasa de refresco del monitor (144Hz ↔ 60Hz) vía Hyprland Lua eval
-#   - Hardware: Intel No-Turbo, WiFi Power Save, Audio Power Save, dGPU runtime PM
-#   - Bluetooth: Apagado al pasar a batería (reactivable manualmente por el usuario)
-#   - Servicios: Parada de Laura, ARGB wave, Minecraft bot y OpenRGB
-#   - LEDs: Apagado completo de iluminación RGB
-# ==============================================================================
+# Documentación: docs/BATERIA.md
 
 set -uo pipefail
 
 ROOT_HELPER="/usr/local/bin/caelestia-power-root"
+STATE_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/caelestia-power"
+ACTIVE_MARK="$STATE_DIR/active"
+UNITS_FILE="$STATE_DIR/units"
+BT_MARK="$STATE_DIR/bluetooth-off"
+BACKLIGHT="nvidia_wmi_ec_backlight"
+BRIGHTNESS_FILE="$STATE_DIR/brightness"
+BATTERY_BRIGHTNESS_PCT=25
+USER_UNITS=(openrgb.service argb-wave.service laura.service minecraft-telegram-bot.service)
+
+stop_units() {
+    local u i
+    if [ ! -f "$UNITS_FILE" ]; then
+        : > "$UNITS_FILE.tmp"
+        for u in "${USER_UNITS[@]}"; do
+            systemctl --user is-active --quiet "$u" && echo "$u" >> "$UNITS_FILE.tmp"
+        done
+        mv "$UNITS_FILE.tmp" "$UNITS_FILE"
+    fi
+    for ((i = ${#USER_UNITS[@]} - 1; i >= 0; i--)); do
+        systemctl --user stop "${USER_UNITS[i]}" || echo "aviso: no se pudo parar ${USER_UNITS[i]}" >&2
+    done
+}
+
+dim_screen() {
+    local cur max target
+    IFS=, read -r _ _ cur _ max < <(brightnessctl -d "$BACKLIGHT" -m) || return 0
+    echo "$cur" > "$BRIGHTNESS_FILE"
+    target=$((max * BATTERY_BRIGHTNESS_PCT / 100))
+    if [ "$cur" -gt "$target" ]; then
+        brightnessctl -q -d "$BACKLIGHT" set "$target"
+    fi
+}
+
+restore_screen() {
+    [ -f "$BRIGHTNESS_FILE" ] || return 0
+    brightnessctl -q -d "$BACKLIGHT" set "$(<"$BRIGHTNESS_FILE")"
+    rm -f "$BRIGHTNESS_FILE"
+}
+
+restore_units() {
+    [ -f "$UNITS_FILE" ] || return 0
+    local u
+    while read -r u; do
+        systemctl --user start "$u" || echo "aviso: no se pudo arrancar $u" >&2
+    done < "$UNITS_FILE"
+    rm -f "$UNITS_FILE"
+}
 
 get_internal_monitors() {
     python3 -c '
@@ -81,67 +119,51 @@ unset_gpu_env() {
 
 case "${1:-status}" in
     on)
-        # 1. Aplicar tweaks de hardware privilegiados (incluye ocultar dGPU)
-        if [ -x "$ROOT_HELPER" ]; then
-            sudo "$ROOT_HELPER" on
+        mkdir -p "$STATE_DIR"
+        if [ ! -e "$ACTIVE_MARK" ]; then
+            stop_units
+            dim_screen
+            touch "$ACTIVE_MARK"
         fi
 
-        # 2. Ocultar dGPU en variables de entorno de la sesión gráfica y D-Bus
-        set_gpu_env
-
-        # 3. Conmutar monitor interno a 60 Hz
-        set_refresh_rate 60
-
-        # 3. Apagar Bluetooth sólo si NO hay dispositivos conectados (ratón, teclado, auriculares...)
-        if command -v bluetoothctl >/dev/null 2>&1; then
-            if ! bluetoothctl devices Connected 2>/dev/null | grep -q "Device"; then
-                bluetoothctl power off >/dev/null 2>&1 || true
-            fi
-        fi
-
-        # 4. Parar daemons y servicios pesados en segundo plano
-        local_units=(
-            laura.service
-            argb-wave.service
-            minecraft-telegram-bot.service
-            openrgb.service
-        )
-        for unit in "${local_units[@]}"; do
-            systemctl --user stop "$unit" >/dev/null 2>&1 || true
-        done
-
-        # 5. Apagar LEDs RGB
         if command -v openrgb >/dev/null 2>&1; then
             openrgb --mode static --color 000000 >/dev/null 2>&1 || true
         fi
         if command -v magichome-control >/dev/null 2>&1; then
             magichome-control off >/dev/null 2>&1 || true
         fi
-
         pkill -f "sync-rgb.py" >/dev/null 2>&1 || true
+
+        if [ -x "$ROOT_HELPER" ]; then
+            sudo "$ROOT_HELPER" on
+        fi
+
+        set_gpu_env
+        set_refresh_rate 60
+
+        if command -v bluetoothctl >/dev/null 2>&1; then
+            if bluetoothctl show 2>/dev/null | grep -q "Powered: yes" \
+                && ! bluetoothctl devices Connected 2>/dev/null | grep -q "Device"; then
+                bluetoothctl power off >/dev/null 2>&1 && touch "$BT_MARK"
+            fi
+        fi
         ;;
 
     off)
-        # 1. Restaurar tweaks de hardware (incluye restaurar visibilidad de la dGPU)
         if [ -x "$ROOT_HELPER" ]; then
             sudo "$ROOT_HELPER" off
         fi
 
-        # 2. Restaurar visibilidad de la dGPU en la sesión gráfica
         unset_gpu_env
-
-        # 3. Restaurar monitor interno a 144 Hz
         set_refresh_rate 144
 
-        # 3. Reactivar Bluetooth
-        if command -v bluetoothctl >/dev/null 2>&1; then
-            bluetoothctl power on >/dev/null 2>&1 || true
+        if [ -e "$BT_MARK" ]; then
+            bluetoothctl power on >/dev/null 2>&1 && rm -f "$BT_MARK"
         fi
 
-        # 4. Reanudar servicios esenciales de escritorio
-        systemctl --user start openrgb.service >/dev/null 2>&1 || true
-        systemctl --user start laura.service >/dev/null 2>&1 || true
-        systemctl --user start argb-wave.service >/dev/null 2>&1 || true
+        restore_units
+        restore_screen
+        rm -f "$ACTIVE_MARK"
         ;;
 
     status)

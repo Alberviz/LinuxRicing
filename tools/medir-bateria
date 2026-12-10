@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# uso: medir.sh <etiqueta> [segundos]
+set -u
+L="$1"; T="${2:-120}"; OUT="${XDG_STATE_HOME:-$HOME/.local/state}/medir-bateria"; mkdir -p "$OUT"
+[ "$(cat /sys/class/power_supply/ACAD/online)" = "0" ] || { echo "ENCHUFADO: no mido"; exit 3; }
+sum=0; n=0
+for i in $(seq 1 "$T"); do
+  p=$(cat /sys/class/power_supply/BAT1/power_now); sum=$((sum+p)); n=$((n+1)); sleep 1
+done
+avg=$(awk -v s=$sum -v n=$n 'BEGIN{printf "%.2f", s/n/1e6}')
+nv=$(cat /sys/bus/pci/devices/0000:01:00.0/power/runtime_status)
+ts=$(sudo turbostat --quiet --Summary --show PkgWatt,CorWatt,GFXWatt,SysWatt,Pkg%pc2,Pkg%pc3,Pkg%pc6,Pk%pc10,Busy%,GFX%C0 --interval 20 --num_iterations 1 2>/dev/null | tail -1)
+hdr=$(sudo turbostat --quiet --Summary --show PkgWatt,CorWatt,GFXWatt,SysWatt,Pkg%pc2,Pkg%pc3,Pkg%pc6,Pk%pc10,Busy%,GFX%C0 --interval 1 --num_iterations 1 2>/dev/null | head -1)
+echo "$(date +%H:%M:%S) $L bat=${avg}W nvidia=$nv | $hdr | $ts" | tee -a "$OUT/registro.txt"

@@ -37,8 +37,15 @@ Item {
 
     // 0..1, animado mientras `active`; en reposo se congela (sin bucle corriendo).
     property real pulse: 0.35
-    onActiveChanged: if (!active)
-        pulse = 0.35;
+    readonly property bool pulsing: active && !PowerSaving.active
+
+    function settle(): void {
+        if (!pulsing)
+            pulse = active ? 0.95 : 0.35;
+    }
+
+    onPulsingChanged: settle()
+    onActiveChanged: settle()
 
     MouseArea {
         anchors.fill: parent
@@ -86,7 +93,7 @@ Item {
 
     // Parpadeo — solo corre mientras haya actividad oculta que anunciar.
     SequentialAnimation {
-        running: root.active
+        running: root.pulsing
         loops: Animation.Infinite
 
         NumberAnimation {

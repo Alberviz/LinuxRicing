@@ -6,6 +6,7 @@
 #
 #  Enlaces repo -> sistema (son COPIAS, no symlinks; reinstalar tras cada cambio):
 #    configs/hypr/*                  -> ~/.config/hypr/
+#    configs/uwsm/env                -> ~/.config/uwsm/env  (solo portátil; copia de seguridad si difiere)
 #    configs/quickshell/caelestia/*  -> ~/.config/quickshell/caelestia/
 #    configs/caelestia/cli.json      -> ~/.config/caelestia/cli.json   (hook de tema)
 #    configs/caelestia/templates/*   -> ~/.config/caelestia/templates/ (plantillas de tema: tarn.css)
@@ -17,6 +18,7 @@
 #    configs/system/caelestia-server-mode-root  -> /usr/local/bin/        (sudo, helper acotado)
 #    configs/system/caelestia-server-mode.sudoers -> /etc/sudoers.d/caelestia-server-mode (0440)
 #    configs/system/caelestia-power-root{,.sudoers} -> /usr/local/bin/ + /etc/sudoers.d/caelestia-power-root (ahorro)
+#    configs/system/90-caelestia-wifi-powersave -> /etc/NetworkManager/dispatcher.d/ ; configs/system/wifi-powersave.conf -> /etc/NetworkManager/conf.d/
 #    widgets/{gtasks,tasks-index,gym-health,desktop-deck-helper,display-selector,display-mode,magichome-control,lenovo-battery-control,spotify-autoupdate} -> ~/.local/bin/
 #    configs/applications/lenovo-battery-control.desktop -> ~/.local/share/applications/
 #    configs/udev/99-lenovo-conservation.rules -> /etc/udev/rules.d/  (manual, con sudo)
@@ -128,6 +130,14 @@ if [ "$SELECTED_HYPR" = true ]; then
         # Árbol completo: hyprland.lua, config/, hyprland/, scheme/, utils/, xdph.conf
         cp -ru "$BASE_DIR/configs/hypr/"* "$HOME/.config/hypr/"
         echo -e "  ${SUCCESS}✔ Configs de Hyprland instaladas (binds Super+W, scheme, utils, xdph)${RESET}"
+    fi
+    if [ "$IS_LAPTOP" = true ] && [ -f "$BASE_DIR/configs/uwsm/env" ]; then
+        mkdir -p "$HOME/.config/uwsm"
+        if [ -f "$HOME/.config/uwsm/env" ] && ! cmp -s "$BASE_DIR/configs/uwsm/env" "$HOME/.config/uwsm/env"; then
+            cp "$HOME/.config/uwsm/env" "$HOME/.config/uwsm/env.bak-$(date +%Y%m%d%H%M%S)"
+        fi
+        cp "$BASE_DIR/configs/uwsm/env" "$HOME/.config/uwsm/env"
+        echo -e "  ${SUCCESS}✔ ~/.config/uwsm/env (sesión sin NVIDIA para vídeo; vale tras cerrar sesión y volver a entrar)${RESET}"
     fi
 fi
 
@@ -249,6 +259,14 @@ if [ "$SELECTED_WIDGETS" = true ]; then
         fi
     fi
 
+    # 3d2. Wifi: NetworkManager no impone el ahorro (wifi.powersave=1) y un dispatcher lo fija al conectar según el modo ahorro.
+    if [ -f "$BASE_DIR/configs/system/90-caelestia-wifi-powersave" ] && [ -d /etc/NetworkManager ]; then
+        sudo install -D -m 0755 -o root -g root "$BASE_DIR/configs/system/90-caelestia-wifi-powersave" /etc/NetworkManager/dispatcher.d/90-caelestia-wifi-powersave
+        sudo install -D -m 0644 -o root -g root "$BASE_DIR/configs/system/wifi-powersave.conf" /etc/NetworkManager/conf.d/wifi-powersave.conf
+        sudo nmcli general reload conf
+        echo -e "  ${SUCCESS}✔ Dispatcher wifi + /etc/NetworkManager/conf.d/wifi-powersave.conf (powersave=1)${RESET}"
+    fi
+
     # 3e. Aislamiento de WhatsApp (karere) para proteger la batería de la dGPU NVIDIA.
     if [ -f "$BASE_DIR/widgets/karere-wrapper" ]; then
         if sudo install -m 0755 -o root -g root "$BASE_DIR/widgets/karere-wrapper" /usr/local/bin/karere 2>/dev/null; then
@@ -256,13 +274,20 @@ if [ "$SELECTED_WIDGETS" = true ]; then
         fi
     fi
 
-    # 3f. Drop-in de Ollama: arrancar solo en corriente alterna (ConditionACPower=true).
-    if [ -f "$BASE_DIR/configs/system/ollama-ac-power.conf" ] && [ -d /etc/systemd/system ]; then
-        sudo mkdir -p /etc/systemd/system/ollama.service.d 2>/dev/null || true
-        if sudo install -m 0644 -o root -g root "$BASE_DIR/configs/system/ollama-ac-power.conf" /etc/systemd/system/ollama.service.d/ac-power.conf 2>/dev/null; then
-            sudo systemctl daemon-reload 2>/dev/null || true
-            echo -e "  ${SUCCESS}✔ /etc/systemd/system/ollama.service.d/ac-power.conf (ConditionACPower=true)${RESET}"
-        fi
+    # 3e2. Docker bajo demanda (docs/BATERIA.md): solo arranca por socket y supabase no revive al reiniciar el demonio.
+    if [ -f "$BASE_DIR/configs/system/docker-bajo-demanda.conf" ] && command -v docker >/dev/null 2>&1; then
+        sudo install -D -m 0644 -o root -g root "$BASE_DIR/configs/system/docker-bajo-demanda.conf" /etc/systemd/system/docker.service.d/bajo-demanda.conf
+        sudo systemctl daemon-reload
+        sudo systemctl disable docker.service containerd.service
+        sudo systemctl enable docker.socket
+        echo -e "  ${SUCCESS}✔ Docker bajo demanda (docker.socket)${RESET}"
+    fi
+
+    # 3f. Retirar el drop-in antiguo de Ollama (ConditionACPower): ahora caelestia-power-root decide qué se para en batería.
+    if [ -f /etc/systemd/system/ollama.service.d/ac-power.conf ]; then
+        sudo rm -f /etc/systemd/system/ollama.service.d/ac-power.conf
+        sudo systemctl daemon-reload
+        echo -e "  ${SUCCESS}✔ Retirado /etc/systemd/system/ollama.service.d/ac-power.conf${RESET}"
     fi
 
     # 3g. Drop-in de Ollama: optimizaciones de VRAM, FlashAttention y KV cache (Ada Lovelace RTX 4050).

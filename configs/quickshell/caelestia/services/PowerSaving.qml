@@ -49,6 +49,8 @@ Singleton {
         } catch (e) {}
     }
 
+    readonly property int batteryDpmsTimeout: 180
+
     property int previousProfile: PowerProfile.Balanced
     property bool autoSwitchedProfile: false
     // Estado de `active` en la comprobación anterior (para detectar batería -> AC)
@@ -73,6 +75,7 @@ Singleton {
         }
     }
 
+    // Servicios, brillo y estado previo: los gestiona caelestia-power-tweaks (docs/BATERIA.md).
     // Último modo aplicado (on/off), en $XDG_RUNTIME_DIR: sobrevive a reinicios del shell. Al arrancar solo se
     // reaplica si no coincide (así un reinicio con AC no vuelve a encender el Bluetooth ni toca la tasa de refresco).
     readonly property string appliedMark: `${Quickshell.env("XDG_RUNTIME_DIR")}/caelestia-power-applied`
@@ -90,30 +93,15 @@ Singleton {
         runTweaks("off", false);
     }
 
-    // La marca de «Laura parada por el ahorro» vive en un fichero de $XDG_RUNTIME_DIR, no en memoria:
-    // si el shell se reinicia (o se cuelga) estando en batería, al enchufar se sigue sabiendo que hay
-    // que volver a arrancarla. Antes era una propiedad y tras un reinicio Laura se quedaba parada.
-    readonly property string lauraMark: `${Quickshell.env("XDG_RUNTIME_DIR")}/caelestia-laura-autostopped`
-
-    function applyLauraPowerSaving(): void {
-        Quickshell.execDetached(["sh", "-c", `systemctl --user is-active --quiet laura && touch '${lauraMark}'; systemctl --user stop laura`]);
-    }
-
-    function restoreLauraPowerSaving(): void {
-        Quickshell.execDetached(["sh", "-c", `[ -e '${lauraMark}' ] && rm -f '${lauraMark}' && systemctl --user start laura`]);
-    }
-
     // Aplica la matriz completa de forma idempotente según `active`.
     function checkState(): void {
         wasActive = active;
         if (active) {
             applyHyprlandConfs();
             applyPowerTweaks();
-            applyLauraPowerSaving();
         } else {
             restoreHyprlandConfs();
             restorePowerTweaks();
-            restoreLauraPowerSaving();
         }
     }
 
@@ -153,10 +141,8 @@ Singleton {
             if (root.active) {
                 root.applyHyprlandConfs();
                 root.runTweaks("on", true);
-                root.applyLauraPowerSaving();
             } else {
                 root.runTweaks("off", true);
-                root.restoreLauraPowerSaving();
             }
         }
     }
