@@ -105,6 +105,14 @@ Abrir Olimpo cuando ya está abierto crea una segunda ventana: la PWA aún no de
 6. **Captura y revisa** (`grim -o eDP-2 captura.png` con un workspace vacío delante): nada tapando la figura, nada
    cortado, ningún trazo de la imagen cruzando texto. Ajusta el JSON y el cambio se ve al momento.
 
+## Elegir fondo con escena (Super+W)
+
+En el modo Escritorio, el selector de fondos (Super+W) solo enseña los fondos que tienen escena, y Super+Shift+W elige
+uno al azar entre ellos (`caelestia shell escenas random`). En Cosmos y Limpio salen todos. Al pasar por los fondos en el
+selector, la escena se previsualiza con su fondo. `caelestia shell escenas list` lista las escenas que hay. La lógica
+vive en `services/DesktopScenes.qml` (`pick`, `random`, `stems`): un fondo tiene escena si existe
+`~/.config/caelestia/escenas/<nombre-sin-extensión>.json`.
+
 ## Quién edita las escenas
 
 Las escenas las componen los agentes editando el JSON con la receta de arriba y revisando la captura; no hay editor
