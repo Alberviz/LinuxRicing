@@ -263,15 +263,94 @@ Column {
             onTriggered: Quickshell.execDetached([`${Quickshell.env("HOME")}/.local/bin/lenovo-battery-control`, boostState.active ? "--cancel" : "--boost"])
         }
 
-        // Apagar/encender el shader del sistema solar a mano, sin entrar en modo
-        // ahorro (no toca el perfil de CPU ni Hyprland — sólo descarga la vista).
-        // Al apagarlo, el escritorio cae al wallpaper estático (no a negro plano).
-        ActionTile {
-            icon: SolarSystemModel.enabled ? "planet" : "wallpaper"
-            title: qsTr("Sistema solar")
-            subtitle: SolarSystemModel.enabled ? qsTr("Shaders activos") : qsTr("Solo wallpaper")
-            checked: SolarSystemModel.enabled
-            onTriggered: SolarSystemModel.toggle()
+        Column {
+            width: parent.width
+            spacing: Tokens.spacing.small
+
+            StyledText {
+                text: qsTr("Escritorio")
+                font: Tokens.font.label.medium
+                color: Colours.palette.m3onSurfaceVariant
+            }
+
+            Row {
+                id: modeRow
+
+                width: parent.width
+                spacing: Tokens.spacing.small
+                enabled: !DesktopMode.suspended
+                opacity: enabled ? 1 : 0.38
+
+                ModeTile {
+                    mode: "cosmos"
+                    icon: "planet"
+                    title: qsTr("Cosmos")
+                }
+
+                ModeTile {
+                    mode: "escritorio"
+                    icon: "widgets"
+                    title: qsTr("Escritorio")
+                }
+
+                ModeTile {
+                    mode: "limpio"
+                    icon: "wallpaper"
+                    title: qsTr("Limpio")
+                }
+            }
+
+            StyledText {
+                visible: DesktopMode.suspended
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: DesktopMode.saving ? qsTr("Ahorro máximo: sin shader ni widgets mientras dure el ahorro.") : qsTr("Modo juego: el escritorio está en pausa.")
+                font: Tokens.font.label.small
+                color: Colours.palette.m3onSurfaceVariant
+            }
+        }
+    }
+
+    component ModeTile: StyledRect {
+        id: modeTile
+
+        required property string mode
+        required property string icon
+        required property string title
+        readonly property bool checked: DesktopMode.mode === mode
+
+        width: (modeRow.width - modeRow.spacing * 2) / 3
+        implicitHeight: modeContent.implicitHeight + Tokens.padding.medium * 2
+
+        color: checked ? Colours.palette.m3primary : Colours.tPalette.m3surfaceContainer
+        radius: Tokens.rounding.large
+
+        StateLayer {
+            radius: modeTile.radius
+            color: modeTile.checked ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+            onClicked: DesktopMode.setMode(modeTile.mode)
+        }
+
+        Column {
+            id: modeContent
+
+            anchors.centerIn: parent
+            spacing: Tokens.spacing.extraSmall
+
+            MaterialIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: modeTile.icon
+                fontStyle: Tokens.font.icon.medium
+                fill: modeTile.checked ? 1 : 0
+                color: modeTile.checked ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant
+            }
+
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: modeTile.title
+                font: Tokens.font.label.large
+                color: modeTile.checked ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+            }
         }
     }
 

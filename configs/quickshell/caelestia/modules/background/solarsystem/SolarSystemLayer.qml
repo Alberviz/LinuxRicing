@@ -62,7 +62,7 @@ Variants {
             id: solarLoader
 
             anchors.fill: parent
-            active: !PowerSaving.active && !GameMode.enabled && SolarSystemModel.enabled
+            active: SolarSystemModel.enabled
 
             sourceComponent: SolarSystem {
                 anchors.fill: parent

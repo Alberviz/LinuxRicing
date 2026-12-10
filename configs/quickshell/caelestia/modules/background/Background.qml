@@ -95,12 +95,7 @@ Variants {
                 asynchronous: true
 
                 anchors.fill: parent
-                // v3 (D-1): wallpaper apagado por defecto; fondo negro. Restaurable
-                // con SolarSystemModel.showWallpaper = true. No se borra Wallpaper.qml.
-                // En ahorro de energía o modo juego se muestra el wallpaper estático (coste ~0)
-                // en vez del negro: lo caro (shader del sistema solar, reloj,
-                // widgets) sigue descargado, pero el fondo deja de ser negro plano.
-                active: Config.background.wallpaperEnabled && (SolarSystemModel.showWallpaper || PowerSaving.active || GameMode.enabled)
+                active: Config.background.wallpaperEnabled && !DesktopMode.cosmosActive
 
                 sourceComponent: Wallpaper {}
             }
@@ -109,7 +104,7 @@ Variants {
                 id: circularMediaLoader
 
                 asynchronous: false
-                active: !PowerSaving.active
+                active: DesktopMode.widgetsActive
                 width: item ? (item as Item).implicitWidth : 460
                 height: item ? (item as Item).implicitHeight : 0
 
@@ -125,8 +120,7 @@ Variants {
             id: clockLoader
 
             asynchronous: true
-            // Ahorro de energía (modo batería): fondo negro sin reloj ni widgets.
-            active: Config.background.desktopClock.enabled && !PowerSaving.active
+            active: Config.background.desktopClock.enabled && DesktopMode.clockActive
             width: item ? (item as Item).implicitWidth : implicitWidth
             height: item ? (item as Item).implicitHeight : implicitHeight
 
@@ -232,7 +226,7 @@ Variants {
         Loader {
             id: peripheralsLoader
             asynchronous: false
-            active: Config.background.desktopClock.enabled && !PowerSaving.active
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive
             width: 640
             height: item ? (item as Item).implicitHeight : 0
             sourceComponent: DesktopPeripherals {
@@ -247,7 +241,7 @@ Variants {
         Loader {
             id: deckLoader
             asynchronous: false
-            active: Config.background.desktopClock.enabled && !PowerSaving.active
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive
             width: 640
             height: item ? (item as Item).implicitHeight : 0
             sourceComponent: DesktopWidgetDeck {
@@ -261,7 +255,7 @@ Variants {
         Loader {
             id: ledStripLoader
             asynchronous: false
-            active: Config.background.desktopClock.enabled && !PowerSaving.active
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive
             width: 640
             height: item ? (item as Item).implicitHeight : 0
             sourceComponent: DesktopLedStrip {
