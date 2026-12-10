@@ -82,6 +82,16 @@ async function data(): Promise<unknown> {
   return cache.data;
 }
 
+async function music(): Promise<unknown> {
+  const out = await run(["playerctl", "-a", "metadata", "--format", "{{status}}\t{{playerName}}\t{{artist}}\t{{title}}\t{{album}}\t{{mpris:artUrl}}\t{{position}}\t{{mpris:length}}"], 3000).catch(() => "");
+  const rows = out.trim().split("\n").filter(Boolean).map((l) => {
+    const [status, player, artist, title, album, art, pos, len] = l.split("\t");
+    return { status, player, artist, title, album, art, pos: Number(pos) / 1e6 || 0, len: Number(len) / 1e6 || 0, at: Date.now() };
+  });
+  return rows.find((r) => r.status === "Playing") ?? rows.find((r) => r.status === "Paused") ?? null;
+}
+
+
 function file(path: string, type: string, maxAge = 0): Promise<Response> {
   return Deno.readFile(path).then(
     (b) => new Response(b, { headers: { "content-type": type, "cache-control": maxAge ? "public, max-age=" + maxAge : "no-cache" } }),
@@ -100,7 +110,7 @@ async function handler(req: Request): Promise<Response> {
   if (p === "/app.js" || p === "/app.css" || p === "/escena.js" || p === "/escena.css" || p === "/lady.js" || p === "/lady.css") return file(HERE + p.slice(1), TYPES[p.split(".").pop()!]);
   if (p.startsWith("/fonts/") && FONTS[p.slice(7)]) return file(FONTS[p.slice(7)], "font/ttf", 86400);
   if (p === "/api/wallpapers") return Response.json(await wallpapers());
-  if (p === "/api/data") return Response.json(await data());
+  if (p === "/api/data") return Response.json({ ...(await data() as Record<string, unknown>), musica: await music() });
   if (p.startsWith("/thumb/") || p.startsWith("/full/")) {
     const kind = p.startsWith("/thumb/") ? "thumb" : "full";
     const out = await derived(kind, p.slice(kind.length + 2));

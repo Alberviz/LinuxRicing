@@ -21,7 +21,27 @@ html,body{height:100%;background:#0b0b0b;overflow:hidden}
 .va .mis .what{font:750 70px/1 Geist,sans-serif;letter-spacing:-.02em;margin-top:22px;text-transform:uppercase}
 .va .mis .cd{font:600 44px Geist,sans-serif;color:var(--teal);margin-top:14px}
 .va .mis .where{font:400 21px GMono,monospace;color:var(--cream-2);margin-top:8px}
-.va .log{position:absolute;top:640px;left:0;right:0}
+.va .log{position:absolute;top:628px;left:0;right:0}
+.va .row{line-height:1.6!important}
+.cdseg{display:grid;grid-template-columns:repeat(24,1fr);gap:4px;height:16px;margin-top:20px}
+.cdseg i{background:var(--cream-3);opacity:.5;transform:skewX(-18deg)}
+.cdseg i.on{background:var(--teal);opacity:1}
+.cdseg i.now{background:var(--teal);animation:pulse 2s ease-in-out infinite}
+.cdbar{height:8px;margin-top:20px;background:var(--cream-3)}
+.cdbar i{display:block;height:100%;width:calc(var(--f)*100%);background:var(--teal)}
+@keyframes pulse{0%,100%{opacity:.25}50%{opacity:1}}
+.colon{animation:blink 2s steps(1) infinite}
+@keyframes blink{50%{opacity:.25}}
+.mu{position:absolute;top:900px;left:0;right:0}
+.mu-row{display:flex;align-items:center;gap:20px;margin-top:16px}
+.cover{flex:none;width:76px;height:76px;background:var(--cream-3) center/cover;filter:grayscale(1) sepia(.5) contrast(1.15) brightness(.95);box-shadow:inset 0 0 0 1px var(--cream-2);border-radius:2px}
+.mu-txt{display:flex;flex-direction:column;min-width:0}
+.mu-t{font:700 30px/1.15 Geist,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mu-a{font:400 21px GMono,monospace;color:var(--cream-2);margin-top:4px}
+.mu.idle .mu-t{font-weight:500;color:var(--cream-3)}
+.mu-bar{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;margin-top:14px;font:500 17px GMono,monospace;color:var(--cream-2)}
+.mu-bar .track{height:3px;background:var(--cream-3)}
+.mu-bar .track i{display:block;height:100%;background:var(--cream)}
 .va .row{display:grid;grid-template-columns:90px 1fr auto;gap:14px;align-items:baseline;font:500 25px/1.75 Geist,sans-serif;white-space:nowrap}
 .va .row .tm{font:500 23px GMono,monospace;color:var(--cream-2)}
 .va .row .nm{overflow:hidden;text-overflow:ellipsis}
