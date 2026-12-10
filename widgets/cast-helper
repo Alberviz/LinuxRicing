@@ -77,31 +77,35 @@ def _import_cast_libs():
 
 
 # ── utilidades ───────────────────────────────────────────────────────────────
+def _unix_sock_alive(path):
+    if not os.path.exists(path):
+        return False
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(0.2)
+            s.connect(path)
+        return True
+    except OSError:
+        return False
+
+
 def ensure_desktop_env():
     """Restaura variables del compositor (Hyprland / Wayland) si el servicio arrancó antes o sin ellas."""
     rt = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 
     # 1. HYPRLAND_INSTANCE_SIGNATURE
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
-    sig_valid = False
-    if sig:
-        sock = os.path.join(rt, "hypr", sig, ".socket.sock")
-        if os.path.exists(sock):
-            sig_valid = True
+    sig_valid = bool(sig and _unix_sock_alive(os.path.join(rt, "hypr", sig, ".socket.sock")))
     if not sig_valid:
         hypr_dirs = glob.glob(os.path.join(rt, "hypr", "*"))
-        valid = [d for d in hypr_dirs if os.path.exists(os.path.join(d, ".socket.sock")) or os.path.exists(os.path.join(d, ".socket2.sock"))]
+        valid = [d for d in hypr_dirs if _unix_sock_alive(os.path.join(d, ".socket.sock"))]
         if valid:
             newest = max(valid, key=os.path.getmtime)
             os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = os.path.basename(newest)
 
     # 2. WAYLAND_DISPLAY
     wl = os.environ.get("WAYLAND_DISPLAY")
-    wl_valid = False
-    if wl:
-        sock = os.path.join(rt, wl)
-        if os.path.exists(sock):
-            wl_valid = True
+    wl_valid = bool(wl and os.path.exists(os.path.join(rt, wl)))
     if not wl_valid:
         wl_socks = glob.glob(os.path.join(rt, "wayland-[0-9]*"))
         socks = [s for s in wl_socks if not s.endswith(".lock") and os.path.exists(s)]
@@ -444,10 +448,16 @@ def load_embedded_batch(path, idxs):
     if not parts:
         return
     r = subprocess.run(cmd, capture_output=True, text=True)
-    for tmp, cache in parts:
-        if os.path.isfile(tmp):
-            os.replace(tmp, cache)
-    if r.returncode != 0 and not all(os.path.isfile(c) for _, c in parts):
+    if r.returncode == 0:
+        for tmp, cache in parts:
+            if os.path.isfile(tmp):
+                os.replace(tmp, cache)
+    else:
+        for tmp, _ in parts:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
         log.warning("extracción de subtítulos: %s", r.stderr.strip()[-200:])
 
 
@@ -675,6 +685,9 @@ def mirror_options():
             "defaults": {"quality": pr["quality"], "encoder": pr["encoder"], "audio": bool(pr["audio"])}}
 
 
+_VIRT_LOCK = threading.Lock()
+
+
 class VirtualOutput:
     """Salida headless de Hyprland (CAST-1) para duplicar un workspace o extender el escritorio.
     Guarda en virtual.json lo movido para restaurarlo aunque el daemon se caiga."""
@@ -691,20 +704,22 @@ class VirtualOutput:
             pass
 
     def create(self):
-        mons = hypr_json("monitors")
-        f = next((m for m in mons if m.get("focused")), None)
-        if f:
-            self.focus = {"monitor": f["name"], "ws": f["activeWorkspace"]["id"]}
-        if not any(m["name"] == VIRT_OUT for m in mons):
-            subprocess.run(["hyprctl", "output", "create", "headless", VIRT_OUT], capture_output=True, timeout=5)
-        for _ in range(30):
-            if any(m["name"] == VIRT_OUT for m in hypr_json("monitors")):
-                break
-            time.sleep(0.1)
-        else:
-            raise RuntimeError("Hyprland no creó la salida virtual")
-        self.active = True
-        self._save()
+        with _VIRT_LOCK:
+            mons = hypr_json("monitors")
+            f = next((m for m in mons if m.get("focused")), None)
+            if f:
+                self.focus = {"monitor": f["name"], "ws": f["activeWorkspace"]["id"]}
+            if not any(m["name"] == VIRT_OUT for m in mons):
+                subprocess.run(["hyprctl", "output", "create", "headless", VIRT_OUT], capture_output=True, timeout=5)
+            for _ in range(30):
+                if any(m["name"] == VIRT_OUT for m in hypr_json("monitors")):
+                    break
+                time.sleep(0.1)
+            else:
+                subprocess.run(["hyprctl", "output", "remove", VIRT_OUT], capture_output=True, timeout=5)
+                raise RuntimeError("Hyprland no creó la salida virtual")
+            self.active = True
+            self._save()
 
     def attach_workspace(self, ws):
         info = next((w for w in hypr_json("workspaces") if w.get("id") == ws), None)
@@ -723,14 +738,15 @@ class VirtualOutput:
         return None
 
     def release(self):
-        if not self.active:
-            return
-        self.active = False
-        restore_virtual({"moved": self.moved, "focus": self.focus})
-        try:
-            os.unlink(VIRT_PATH)
-        except OSError:
-            pass
+        with _VIRT_LOCK:
+            if not self.active:
+                return
+            self.active = False
+            restore_virtual({"moved": self.moved, "focus": self.focus})
+            try:
+                os.unlink(VIRT_PATH)
+            except OSError:
+                pass
 
 
 def restore_virtual(st):
@@ -819,7 +835,7 @@ def build_stream_cmds(source, host, port, audio_fifo, quality, encoder):
                "-s", f"{w}x{h}", "-o", "/dev/stdout"]
     ff = ["ffmpeg", "-nostdin", "-loglevel", "error", "-fflags", "nobuffer+flush_packets", "-flags", "low_delay",
           "-probesize", "32768", "-analyzeduration", "0", "-f", "mpegts", "-i", "pipe:0", "-c:v", "copy",
-          "-bsf:v", "dump_extra=freq=keyframe", "-an", "-muxdelay", "0", "-muxpreload", "0",
+          "-bsf:v", "dump_extra=freq=keyframe,h264_metadata=video_full_range_flag=0", "-an", "-muxdelay", "0", "-muxpreload", "0",
           "-flush_packets", "1", "-f", "mpegts", "pipe:1"]
     codec = "h264" if encoder == "nvidia" else "vp8"
     snd = [CAST_SENDER, "-n", "-c", codec, "-m", str(STREAM_KBPS * 1000), f"{host}:{port}", "pipe:0"]
@@ -964,6 +980,11 @@ class MediaServer:
                     self._cors()
                     self.end_headers()
                     return
+                except (urllib.error.URLError, TimeoutError, OSError):
+                    self.send_response(502)
+                    self._cors()
+                    self.end_headers()
+                    return
                 with resp:
                     self.send_response(resp.status)
                     for h in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
@@ -995,7 +1016,7 @@ class MediaServer:
                                 end = min(int(m.group(2)), size - 1)
                         else:
                             start = max(0, size - int(m.group(2)))
-                        if start >= size:
+                        if start >= size or start < 0 or end < start:
                             self.send_response(416)
                             self.send_header("Content-Range", f"bytes */{size}")
                             self._cors()
@@ -1037,8 +1058,10 @@ class MediaServer:
                                 pass
                         gcmd, fcmd = build_mirror_cmds(rt.monitor, rt.audio, rt.size, rt.profile, rt.token)
                         log.info("espejo(hls): %s | %s", " ".join(gcmd), " ".join(fcmd))
-                        gsr = subprocess.Popen(gcmd, stdout=subprocess.PIPE, stderr=open(os.path.join(WORK_DIR, "mirror-gsr.log"), "wb"))
-                        ff = subprocess.Popen(fcmd, stdin=gsr.stdout, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                        gsrlog = open(os.path.join(WORK_DIR, "mirror-gsr.log"), "wb")
+                        gsr = subprocess.Popen(gcmd, stdout=subprocess.PIPE, stderr=gsrlog)
+                        ff = subprocess.Popen(fcmd, stdin=gsr.stdout, stdout=subprocess.DEVNULL, stderr=gsrlog)
+                        gsrlog.close()
                         gsr.stdout.close()
                         rt.procs = [ff, gsr]
                 pl = os.path.join(WORK_DIR, f"{rt.token}-m.m3u8")
@@ -1077,8 +1100,10 @@ class MediaServer:
                         kill_proc(q)  # una sola conexión viva por ruta
                     gcmd, fcmd = build_mirror_cmds(rt.monitor, rt.audio, rt.size, rt.profile, rt.token)
                     log.info("espejo: %s | %s", " ".join(gcmd), " ".join(fcmd))
-                    gsr = subprocess.Popen(gcmd, stdout=subprocess.PIPE, stderr=open(os.path.join(WORK_DIR, "mirror-gsr.log"), "wb"))
-                    ff = subprocess.Popen(fcmd, stdin=gsr.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    gsrlog = open(os.path.join(WORK_DIR, "mirror-gsr.log"), "wb")
+                    gsr = subprocess.Popen(gcmd, stdout=subprocess.PIPE, stderr=gsrlog)
+                    ff = subprocess.Popen(fcmd, stdin=gsr.stdout, stdout=subprocess.PIPE, stderr=gsrlog)
+                    gsrlog.close()
                     gsr.stdout.close()
                     rt.procs = [ff, gsr]
                 try:
@@ -1102,22 +1127,29 @@ class MediaServer:
                 self.end_headers()
                 if head:
                     return
+                errlog_path = os.path.join(WORK_DIR, f"{rt.token}-transcode.err")
                 with rt.lock:
                     kill_proc(rt.proc)  # una sola conexión viva por ruta
                     cmd = build_ffmpeg_cmd(rt.path, rt.info, rt.audio, rt.offset)
                     log.info("ffmpeg: %s", " ".join(cmd))
-                    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    errf = open(errlog_path, "wb")
+                    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errf)
+                    errf.close()
                     rt.proc = proc
                 try:
                     while True:
-                        chunk = proc.stdout.read(65536)
+                        chunk = proc.stdout.read1(65536)
                         if not chunk:
                             break
                         self.wfile.write(chunk)
                         self.wfile.flush()
                 finally:
                     kill_proc(proc)
-                    err = proc.stderr.read().decode(errors="replace").strip() if proc.stderr else ""
+                    try:
+                        err = open(errlog_path, "rb").read().decode(errors="replace").strip()
+                        os.unlink(errlog_path)
+                    except OSError:
+                        err = ""
                     if err:
                         log.warning("ffmpeg stderr: %s", err[-300:])
 
@@ -1140,9 +1172,26 @@ class MediaServer:
         rt = self.routes.pop(name, None)
         if rt is not None and rt.kind == "transcode":
             kill_proc(rt.proc)
-        if rt is not None and rt.kind == "mirror":
+        if rt is not None and rt.kind in ("mirror", "mirrorhls"):
             for q in rt.procs:
                 kill_proc(q)
+            if rt.kind == "mirrorhls" and getattr(rt, "token", None):
+                for f in glob.glob(os.path.join(WORK_DIR, f"{rt.token}-m*")):
+                    try:
+                        os.unlink(f)
+                    except OSError:
+                        pass
+
+    def stop(self):
+        for name in list(self.routes):
+            self.remove(name)
+        if self.httpd:
+            try:
+                self.httpd.shutdown()
+                self.httpd.server_close()
+            except Exception:  # noqa: BLE001
+                pass
+            self.httpd = None
 
 
 def port_from_env():
@@ -1240,12 +1289,18 @@ class Session:
     # -- carga --
     def _start_torrent(self):
         # stderr a un fichero: un PIPE sin lector acabaría bloqueando a node al llenarse (64 KiB).
-        errlog_path = os.path.join(WORK_DIR, "cast-torrent.err")
+        errlog_path = os.path.join(WORK_DIR, f"{self.token}-torrent.err")
+        self._torrent_err_path = errlog_path
         self._torrent_err = open(errlog_path, "w", encoding="utf-8")
-        proc = subprocess.Popen(
-            ["node", TORRENT_SERVER, self.source],
-            stdout=subprocess.PIPE, stderr=self._torrent_err, text=True,
-        )
+        try:
+            proc = subprocess.Popen(
+                ["node", TORRENT_SERVER, self.source],
+                stdout=subprocess.PIPE, stderr=self._torrent_err, text=True,
+            )
+        except Exception:
+            self._torrent_err.close()
+            self._torrent_err = None
+            raise
         self.torrent_proc = proc
         deadline = time.monotonic() + 90.0
         line = ""
@@ -1482,6 +1537,8 @@ class Session:
                 stream_type="BUFFERED" if self.mode == "direct" else "LIVE", **kw,
             )
             mc.block_until_active(timeout=15)
+            if self.dead:
+                return
             if written and self.sub_active is not None:
                 try:
                     mc.enable_subtitle(self.sub_active)
@@ -1588,13 +1645,16 @@ class Session:
                 self._torrent_err.close()
             except Exception:  # noqa: BLE001
                 pass
+        if getattr(self, "_torrent_err_path", None):
+            try:
+                os.unlink(self._torrent_err_path)
+            except OSError:
+                pass
         rt = self.route
         if rt is not None and getattr(rt, "procs", None):      # espejo HLS: no dejar gsr/ffmpeg huérfanos
             for q in rt.procs:
-                try:
-                    q.terminate()
-                except Exception:  # noqa: BLE001
-                    pass
+                kill_proc(q)
+            rt.procs = []
         srv = self.daemon.server
         for k, v in list(srv.routes.items()):
             if v is self.route or k in self.sub_names:
@@ -1878,6 +1938,7 @@ class CastStreamSession(Session):
         fifo = None
         if self.audio:
             fifo = os.path.join(WORK_DIR, f"{self.token}-a.fifo")
+            self.audio_fifo = fifo
             try:
                 os.unlink(fifo)
             except OSError:
@@ -1893,23 +1954,35 @@ class CastStreamSession(Session):
                               start_new_session=True)
         cap.stdout.close()
         caplog.close()
-        self.procs = [cap, ff]
+        with self.plock:
+            if self.dead or self.stopping or self.restart:
+                kill_proc(ff)
+                kill_proc(cap)
+                raise RuntimeError("sesión detenida durante el arranque")
+            self.procs = [cap, ff]
         # el emisor sondea el flujo al abrirlo: esperar a que ya salgan datos (el selector de ventana puede tardar)
         r, _, _ = select.select([ff.stdout], [], [], 90 if self.kind == "window" else 12)
         if not r:
             raise RuntimeError("la captura de pantalla no produce vídeo")
         if cap.poll() is not None or ff.poll() is not None:
             raise RuntimeError("la captura de pantalla se cerró al arrancar")
-        procs = [cap, ff]
-        if aud_c:       # el emisor abre el FIFO al arrancar; ffmpeg escribe en cuanto haya lector
-            procs.append(subprocess.Popen(aud_c, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                          start_new_session=True))
-        snd = subprocess.Popen(snd_c, stdin=ff.stdout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                               env=env, start_new_session=True)
-        ff.stdout.close()
         with self.plock:
+            if self.dead or self.stopping or self.restart:
+                kill_proc(ff)
+                kill_proc(cap)
+                raise RuntimeError("sesión detenida durante el arranque")
+            procs = [cap, ff]
+            watch_list = [cap, ff]
+            if aud_c:       # el emisor abre el FIFO al arrancar; ffmpeg escribe en cuanto haya lector
+                aud = subprocess.Popen(aud_c, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       start_new_session=True)
+                procs.append(aud)
+                watch_list.append(aud)
+            snd = subprocess.Popen(snd_c, stdin=ff.stdout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                   env=env, start_new_session=True)
+            ff.stdout.close()
             self.procs = procs + [snd]
-        threading.Thread(target=self._watch_capture, args=(snd, [cap, ff]), daemon=True).start()
+        threading.Thread(target=self._watch_capture, args=(snd, watch_list), daemon=True).start()
         return snd
 
     def _watch_power(self):
@@ -1928,7 +2001,10 @@ class CastStreamSession(Session):
 
     def _sync_cast_bg(self):
         try:
-            self.cast = self.daemon.get_cast(self.dev)
+            cast = self.daemon.get_cast(self.dev)
+            if self.dead or self.stopping:
+                return
+            self.cast = cast
             self.cast_listener = _CastListener(self)
             self.cast.register_status_listener(self.cast_listener)
             st = self.cast.status
@@ -1961,6 +2037,12 @@ class CastStreamSession(Session):
                     continue
                 if self.restart:        # llegó un cambio mientras arrancaba
                     self._kill_all()
+                    self.restart = False
+                    self.state, self.preparing = "BUFFERING", True
+                    self.daemon.publish()
+                    time.sleep(0.5)
+                    attempt = 0
+                    continue
                 t0 = time.time()
                 streaming = False
                 for raw in iter(snd.stdout.readline, b""):
@@ -2055,7 +2137,25 @@ class CastStreamSession(Session):
         self.stopping = True
         self._kill_all()
         self._release_virtual()
+        if getattr(self, "audio_fifo", None):
+            try:
+                os.unlink(self.audio_fifo)
+            except OSError:
+                pass
+            self.audio_fifo = None
         super().stop()   # cast.quit_app() si hay conexión (el emisor ya cerró la app)
+
+    def cleanup(self):
+        self.stopping = True
+        self._kill_all()
+        self._release_virtual()
+        if getattr(self, "audio_fifo", None):
+            try:
+                os.unlink(self.audio_fifo)
+            except OSError:
+                pass
+            self.audio_fifo = None
+        super().cleanup()
 
     def cleanup(self):
         self.stopping = True
@@ -2244,8 +2344,8 @@ class Mpris:
             "Position": V("x", int((s.position() if s else 0.0) * 1_000_000)),
             "MinimumRate": V("d", 1.0), "MaximumRate": V("d", 1.0),
             "CanGoNext": V("b", False), "CanGoPrevious": V("b", False),
-            "CanPlay": V("b", True), "CanPause": V("b", True),
-            "CanSeek": V("b", True), "CanControl": V("b", True),
+            "CanPlay": V("b", bool(s and s.mode != "mirror")), "CanPause": V("b", bool(s and s.mode != "mirror")),
+            "CanSeek": V("b", bool(s and s.mode not in ("mirror", "url"))), "CanControl": V("b", True),
         }.get(name)
 
     def _on_get(self, conn, sender, path, iface, name):
@@ -2327,6 +2427,7 @@ class Mpris:
 class Daemon:
     def __init__(self):
         self.lock = threading.RLock()
+        self.devices_lock = threading.RLock()
         self.cmd_lock = threading.RLock()
         self.active = None
         self.error = None
@@ -2354,7 +2455,8 @@ class Daemon:
 
     def _save_cache(self):
         try:
-            devs = [{k: v for k, v in d.items() if k != "online"} for d in self.devices.values()]
+            with self.devices_lock:
+                devs = [{k: v for k, v in d.items() if k != "online"} for d in self.devices.values()]
             atomic_write(CACHE_PATH, json.dumps(devs, ensure_ascii=False, indent=1))
         except Exception:  # noqa: BLE001
             log.exception("cache de dispositivos")
@@ -2363,7 +2465,8 @@ class Daemon:
         def _check():
             from concurrent.futures import ThreadPoolExecutor
 
-            devs = list(self.devices.values())
+            with self.devices_lock:
+                devs = [dict(d) for d in self.devices.values()]
             if not devs:
                 return
             active_uuid = self.active.dev.get("uuid") if self.active else None
@@ -2377,10 +2480,12 @@ class Daemon:
                 results = list(ex.map(_probe, devs))
 
             changed = False
-            for dev, on in zip(devs, results):
-                if dev.get("online") != on:
-                    dev["online"] = on
-                    changed = True
+            with self.devices_lock:
+                for dev, on in zip(devs, results):
+                    real = self.devices.get(dev.get("uuid"))
+                    if real is not None and real.get("online") != on:
+                        real["online"] = on
+                        changed = True
             if changed:
                 self.publish()
 
@@ -2417,30 +2522,39 @@ class Daemon:
         rec = {"uuid": str(uuid), "name": info.friendly_name or info.host,
                "model": info.model_name or "", "host": info.host, "port": info.port or 8009,
                "online": online}
-        if self.devices.get(rec["uuid"]) != rec:
-            self.devices[rec["uuid"]] = rec
+        with self.devices_lock:
+            changed = self.devices.get(rec["uuid"]) != rec
+            if changed:
+                self.devices[rec["uuid"]] = rec
+        if changed:
             self._save_cache()
         self.publish()
 
     def _on_device_lost(self, uuid):
         uid = str(uuid)
-        if uid in self.devices:
-            self.devices[uid]["online"] = False
+        changed = False
+        with self.devices_lock:
+            if uid in self.devices:
+                self.devices[uid]["online"] = False
+                changed = True
+        if changed:
             self.publish()
 
     def device_list(self):
-        return sorted(self.devices.values(), key=lambda x: x["name"])
+        with self.devices_lock:
+            return sorted([dict(d) for d in self.devices.values()], key=lambda x: x["name"])
 
     def find_device(self, key):
         key_l = key.lower()
-        if key in self.devices:
-            return self.devices[key]
-        for d in self.devices.values():
-            if d["name"].lower() == key_l:
-                return d
-        for d in self.devices.values():
-            if key_l in d["name"].lower() or d["uuid"].startswith(key_l):
-                return d
+        with self.devices_lock:
+            if key in self.devices:
+                return dict(self.devices[key])
+            for d in self.devices.values():
+                if d["name"].lower() == key_l:
+                    return dict(d)
+            for d in self.devices.values():
+                if key_l in d["name"].lower() or d["uuid"].startswith(key_l):
+                    return dict(d)
         return None
 
     def get_cast(self, dev):
@@ -2456,7 +2570,14 @@ class Daemon:
             c = pc.get_chromecast_from_host(
                 (dev["host"], dev.get("port") or 8009, uuidlib.UUID(dev["uuid"]), dev.get("model"), dev["name"]),
                 tries=3, retry_wait=2, timeout=10)
-        c.wait(timeout=20)
+        try:
+            c.wait(timeout=20)
+        except Exception:
+            try:
+                c.disconnect(blocking=False)
+            except Exception:  # noqa: BLE001
+                pass
+            raise
         self.casts[dev["uuid"]] = c
         return c
 
@@ -2542,11 +2663,13 @@ class Daemon:
         if fn is None:
             return {"ok": False, "error": f"comando desconocido: {cmd}"}
         try:
+            if cmd in ("devices", "probe"):
+                return fn(req)
             with self.cmd_lock:
                 return fn(req)
         except (ValueError, RuntimeError) as e:
-            self.error = str(e) if cmd == "cast" else self.error
-            if cmd == "cast":
+            if cmd in ("cast", "mirror"):
+                self.error = str(e)
                 self.publish()
             return {"ok": False, "error": str(e)}
         except Exception as e:  # noqa: BLE001
@@ -2632,7 +2755,6 @@ class Daemon:
             threading.Thread(target=s.run_load, args=(start, None), daemon=True).start()
             return {"ok": True, "mode": "stream", "preparing": True}
         if re.match(r"^https?://", src):
-            self.server_ok = None
             s = Session(self, dev, src, "url", req.get("title") or src)
             self.error = None
             self.set_active(s)
@@ -2752,9 +2874,18 @@ class Daemon:
         with self.lock:
             if self.active is not old:
                 return
-        self.server.start()
+        try:
+            self.server.start()
+        except Exception as e:  # noqa: BLE001
+            self.fail(old, f"No se pudo iniciar fallback HLS: {e}")
+            return
+        size = old.size
+        if size is None:
+            m = next((x for x in self.monitors if x.get("name") == old.monitor), None)
+            if m and m.get("width", 0) > 1920:
+                size = "1920x1080"
         s = MirrorSession(self, old.dev, old.monitor, old.want_audio if audio is None else bool(audio),
-                          old.size, None)
+                          size, None)
         self.error = None
         old._kill_all()
         self.set_active(s)
@@ -2849,9 +2980,7 @@ class Daemon:
         s = self.active
         if s:
             s.cleanup()
-        for v in list(self.server.routes.values()):
-            if v.kind == "transcode":
-                kill_proc(v.proc)
+        self.server.stop()
         try:
             os.unlink(SOCK_PATH)
         except OSError:

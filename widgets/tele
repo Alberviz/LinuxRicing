@@ -16,17 +16,22 @@ Uso:
   tele watch
 """
 import argparse
+import fcntl
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 CONFIG_PATH = Path(os.path.expanduser("~/.config/caelestia/tele.json"))
 RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "tele"
 STATE_FILE = RUNTIME_DIR / "state.json"
+LOCK_FILE = RUNTIME_DIR / "tele.lock"
 INTERACT_FILE = RUNTIME_DIR / "interact.json"
 CAST_STATE_FILE = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "cast-helper" / "state.json"
 CAST_HELPER = os.path.expanduser("~/.local/bin/cast-helper")
@@ -35,7 +40,7 @@ ESCAPARATE = os.path.expanduser("~/.local/bin/escaparate")
 
 DEFAULT_CONFIG = {
     "hdmi_description": "Samsung Electric Company SyncMaster H1AK500000",
-    "chromecast_name": "Гостиная",
+    "chromecast_name": "Comedor",
     "personal_workspace": 8,
     "agents_workspace": "name:agents",
     "gaming_workspace": "name:gaming",
@@ -174,7 +179,48 @@ def count_agents_windows(cfg):
     return sum(1 for c in clients if (c.get("workspace") or {}).get("name") == short)
 
 
-def compute_state(cfg=None, overrides=None):
+@contextmanager
+def state_lock():
+    LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(LOCK_FILE, "w") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def ensure_hypr_env():
+    rt = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "hypr"
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if sig and (rt / sig / ".socket2.sock").exists():
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.settimeout(0.2)
+                s.connect(str(rt / sig / ".socket2.sock"))
+            return sig
+        except OSError:
+            pass
+    if rt.exists():
+        candidates = []
+        for d in rt.iterdir():
+            sp = d / ".socket2.sock"
+            if sp.exists():
+                try:
+                    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                        s.settimeout(0.2)
+                        s.connect(str(sp))
+                    candidates.append(d)
+                except OSError:
+                    pass
+        if candidates:
+            newest = max(candidates, key=lambda p: p.stat().st_mtime)
+            os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = newest.name
+            return newest.name
+    return None
+
+
+def compute_state(cfg=None, overrides=None, write=True):
     if cfg is None:
         cfg = load_config()
     prev = read_saved_state()
@@ -227,7 +273,8 @@ def compute_state(cfg=None, overrides=None):
     }
     if overrides:
         state.update(overrides)
-    atomic_write(STATE_FILE, json.dumps(state, indent=2, ensure_ascii=False))
+    if write:
+        atomic_write(STATE_FILE, json.dumps(state, indent=2, ensure_ascii=False))
     return state
 
 
@@ -264,11 +311,13 @@ def ensure_wifi_virtual(cfg):
     if not cc:
         return None
     # Parar sesión previa si no es mirror extendido
-    subprocess.run(
+    res = subprocess.run(
         [CAST_HELPER, "mirror", "start", "--device", cc["uuid"], "--source", "extend"],
         capture_output=True,
         timeout=20,
     )
+    if res.returncode != 0:
+        return None
     for _ in range(40):
         mons = hypr_json("monitors")
         cm = next((x for x in mons if x.get("name", "").startswith("CAST-")), None)
@@ -329,21 +378,20 @@ def pick_personal_workspace(cfg, tv_mon: str) -> str:
     return str(cfg.get("personal_workspace", 2))
 
 
-def set_mode(mode: str, allow_wifi: bool = True, force_wifi_gaming: bool = False):
+def _set_mode_unlocked(mode: str, allow_wifi: bool = True, force_wifi_gaming: bool = False):
     cfg = load_config()
     m = find_monitors(cfg)
     laptop_name = m["laptop"]["name"] if m["laptop"] else "eDP-2"
 
     # Limpiar interacción si estaba activa
     if INTERACT_FILE.exists():
-        interact_set(False)
+        _interact_set_unlocked(False)
 
     if mode == "off":
         apply_agents_rules(False, "", cfg)
         apply_parity_rules(False, "", "")
         stop_wifi_if_active()
         if m["hdmi_active"]:
-            # Dejar la tele en su workspace personal o apagarla no: solo quitar modo especial
             ws = str(cfg["personal_workspace"])
             hypr_dispatch(f'hl.dsp.focus({{ monitor = "{m["hdmi"]["name"]}" }})')
             hypr_dispatch(f'hl.dsp.focus({{ workspace = {ws} }})')
@@ -376,14 +424,28 @@ def set_mode(mode: str, allow_wifi: bool = True, force_wifi_gaming: bool = False
         notify("Tele · Modo Personal", f"Workspace {ws} en {tv_mon}")
 
     elif mode == "agents":
+        apply_parity_rules(False, "", "")
         apply_agents_rules(True, tv_mon, cfg)
         ws = cfg["agents_workspace"]
-        hypr_dispatch(f'hl.dsp.focus({{ monitor = "{tv_mon}" }})')
-        hypr_dispatch(f'hl.dsp.focus({{ workspace = "{ws}" }})')
-        hypr_dispatch(f'hl.dsp.focus({{ monitor = "{laptop_name}" }})')
+        short_ws = ws[5:] if ws.startswith("name:") else ws
+        tv_m = next((x for x in hypr_json("monitors") if x.get("name") == tv_mon), None)
+        tv_cur = ((tv_m or {}).get("activeWorkspace") or {}).get("name")
+        if tv_cur != short_ws:
+            lap_m = next((x for x in hypr_json("monitors") if x.get("name") == laptop_name), None)
+            lap_cur = ((lap_m or {}).get("activeWorkspace") or {}).get("name")
+            hypr_dispatch(f'hl.dsp.workspace.move({{ workspace = "{ws}", monitor = "{tv_mon}" }})')
+            tv_m2 = next((x for x in hypr_json("monitors") if x.get("name") == tv_mon), None)
+            if ((tv_m2 or {}).get("activeWorkspace") or {}).get("name") != short_ws:
+                hypr_dispatch(f'hl.dsp.focus({{ monitor = "{tv_mon}" }})')
+                hypr_dispatch(f'hl.dsp.focus({{ workspace = "{ws}" }})')
+                hypr_dispatch(f'hl.dsp.focus({{ monitor = "{laptop_name}" }})')
+                if lap_cur:
+                    lap_arg = lap_cur if str(lap_cur).isdigit() else f'"name:{lap_cur}"'
+                    hypr_dispatch(f'hl.dsp.focus({{ workspace = {lap_arg} }})')
         notify("Tele · Pantalla de Agentes", f"Entorno aislado activo en {tv_mon}")
 
     elif mode == "gaming":
+        apply_parity_rules(False, "", "")
         apply_agents_rules(False, "", cfg)
         ws = cfg["gaming_workspace"]
         hypr_dispatch(f'hl.dsp.workspace.move({{ workspace = "{ws}", monitor = "{tv_mon}" }})')
@@ -392,13 +454,32 @@ def set_mode(mode: str, allow_wifi: bool = True, force_wifi_gaming: bool = False
     return compute_state(cfg, {"mode": mode, "hdmi_lost_prompt": False})
 
 
-def interact_set(enable: bool):
+def set_mode(mode: str, allow_wifi: bool = True, force_wifi_gaming: bool = False):
+    with state_lock():
+        return _set_mode_unlocked(mode, allow_wifi=allow_wifi, force_wifi_gaming=force_wifi_gaming)
+
+
+def _format_ws_arg(ws_name: str) -> str:
+    s = str(ws_name)
+    if s.isdigit() or s.startswith("name:"):
+        return s if s.isdigit() else f'"{s}"'
+    return f'"name:{s}"'
+
+
+def _interact_set_unlocked(enable: bool):
     cfg = load_config()
-    st = compute_state(cfg)
+    st = compute_state(cfg, write=False)
     laptop_name = st["laptop_monitor"]
     tv_mon = st["monitor"]
     mode = st["mode"]
-    ws = cfg["agents_workspace"] if mode == "agents" else str(cfg["personal_workspace"])
+    if mode == "agents":
+        ws = cfg["agents_workspace"]
+    elif mode == "gaming":
+        ws = cfg["gaming_workspace"]
+    else:
+        tv_m = next((x for x in hypr_json("monitors") if x.get("name") == tv_mon), None) if tv_mon else None
+        cur_id = ((tv_m or {}).get("activeWorkspace") or {}).get("id")
+        ws = str(cur_id) if isinstance(cur_id, int) and cur_id > 0 else str(cfg["personal_workspace"])
 
     if enable:
         if not tv_mon:
@@ -410,18 +491,24 @@ def interact_set(enable: bool):
             "workspace": (focused.get("activeWorkspace") or {}).get("name", "1") if focused else "1",
             "tv_monitor": tv_mon,
             "ws": ws,
+            "mode": mode,
             "transport": st["transport"],
         }
         atomic_write(INTERACT_FILE, json.dumps(prev))
+        ws_arg = _format_ws_arg(ws)
         if st["transport"] == "wifi":
-            # En Wi-Fi (CAST-1 es headless): traemos temporalmente el workspace al portátil para clicar con 0 lag
-            hypr_dispatch(f'hl.dsp.workspace.move({{ workspace = "{ws}", monitor = "{laptop_name}" }})')
-            hypr_dispatch(f'hl.dsp.focus({{ workspace = "{ws}" }})')
+            # En Wi-Fi (CAST-1 es headless): soltar temporalmente las reglas del monitor antes de traerlo
+            if mode == "agents":
+                apply_agents_rules(False, "", cfg)
+            elif mode == "personal":
+                apply_parity_rules(False, "", "")
+            hypr_dispatch(f'hl.dsp.workspace.move({{ workspace = {ws_arg}, monitor = "{laptop_name}" }})')
+            hypr_dispatch(f'hl.dsp.focus({{ workspace = {ws_arg} }})')
             notify("Controlando Tele (en portátil)", "Pulsa de nuevo el indicador de la barra para devolverla a la Tele.")
         else:
             # En HDMI: enfocamos el monitor de la tele directamente
             hypr_dispatch(f'hl.dsp.focus({{ monitor = "{tv_mon}" }})')
-            hypr_dispatch(f'hl.dsp.focus({{ workspace = "{ws}" }})')
+            hypr_dispatch(f'hl.dsp.focus({{ workspace = {ws_arg} }})')
             notify("Foco en la Tele (HDMI)", "Sube el ratón o escribe; pulsa de nuevo para volver al portátil.")
     else:
         prev = {}
@@ -436,25 +523,34 @@ def interact_set(enable: bool):
                 pass
         target_tv = prev.get("tv_monitor") or tv_mon
         target_ws = prev.get("ws") or ws
+        prev_mode = prev.get("mode") or mode
         if prev.get("transport") == "wifi" and target_tv:
-            # Devolvemos el workspace a CAST-1
-            hypr_dispatch(f'hl.dsp.workspace.move({{ workspace = "{target_ws}", monitor = "{target_tv}" }})')
+            ws_arg = _format_ws_arg(target_ws)
+            hypr_dispatch(f'hl.dsp.workspace.move({{ workspace = {ws_arg}, monitor = "{target_tv}" }})')
+            if prev_mode == "agents":
+                apply_agents_rules(True, target_tv, cfg)
+            elif prev_mode == "personal":
+                apply_parity_rules(True, laptop_name, target_tv)
         prev_ws = prev.get("workspace")
         if prev_ws:
-            hypr_dispatch(f'hl.dsp.focus({{ workspace = "{prev_ws}" }})')
+            hypr_dispatch(f'hl.dsp.focus({{ workspace = {_format_ws_arg(prev_ws)} }})')
         hypr_dispatch(f'hl.dsp.focus({{ monitor = "{laptop_name}" }})')
     return compute_state(cfg)
+
+
+def interact_set(enable: bool):
+    with state_lock():
+        return _interact_set_unlocked(enable)
 
 
 def open_target(target: str):
     cfg = load_config()
     t = target.strip()
     if t.startswith("file://"):
-        t_clean = t[7:]
+        t_clean = urlsplit(t).path
     else:
-        t_clean = t
-    is_url = t.startswith(("http://", "https://", "magnet:"))
-    ext = t_clean.split(".")[-1].lower() if "." in t_clean and not t.startswith("magnet:") else ""
+        t_clean = urlsplit(t).path if t.startswith(("http://", "https://")) else t.split("?", 1)[0].split("#", 1)[0]
+    ext = t_clean.rsplit(".", 1)[-1].lower() if "." in os.path.basename(t_clean) else ""
 
     m = find_monitors(cfg)
     # 1. Si hay HDMI -> todo va al segundo monitor físico vía escaparate
@@ -483,30 +579,31 @@ def open_target(target: str):
 
 
 def answer_hdmi_lost(choice: str):
-    cfg = load_config()
-    prev = read_saved_state()
-    prev_mode = prev.get("mode", "personal")
-    if prev_mode not in ("personal", "agents"):
-        prev_mode = "personal"
+    with state_lock():
+        cfg = load_config()
+        prev = read_saved_state()
+        prev_mode = prev.get("mode", "personal")
+        if prev_mode not in ("personal", "agents"):
+            prev_mode = "personal"
 
-    if choice == "wifi":
-        return set_mode(prev_mode, allow_wifi=True)
+        if choice == "wifi":
+            return _set_mode_unlocked(prev_mode, allow_wifi=True)
 
-    # Dejar como workspace normal en el portátil
-    apply_agents_rules(False, "", cfg)
-    return compute_state(cfg, {"mode": "off", "hdmi_lost_prompt": False})
+        # Dejar como workspace normal en el portátil
+        apply_agents_rules(False, "", cfg)
+        return compute_state(cfg, {"mode": "off", "hdmi_lost_prompt": False})
 
 
 def watch_hotplug():
     """Escucha eventos de Hyprland (socket2) para gestionar hotplug del cable HDMI."""
     cfg = load_config()
     compute_state(cfg)
-    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
-    if not sig:
-        return 1
-    sock_path = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "hypr" / sig / ".socket2.sock"
-    import socket
     while True:
+        sig = ensure_hypr_env()
+        if not sig:
+            time.sleep(2)
+            continue
+        sock_path = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "hypr" / sig / ".socket2.sock"
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
                 s.connect(str(sock_path))
@@ -516,27 +613,48 @@ def watch_hotplug():
                     if not chunk:
                         break
                     buf += chunk.decode(errors="ignore")
+                    events = []
                     while "\n" in buf:
                         line, buf = buf.split("\n", 1)
                         if line.startswith(("monitoradded", "monitorremoved")):
-                            time.sleep(0.5)
-                            cfg = load_config()
-                            prev = read_saved_state()
-                            m = find_monitors(cfg)
-                            if line.startswith("monitoradded") and m["hdmi"] and prev.get("transport") == "wifi" and prev.get("mode") in ("personal", "agents", "gaming"):
-                                # Entró HDMI mientras estábamos en Wi-Fi -> migrar a HDMI automáticamente
-                                set_mode(prev["mode"], allow_wifi=False)
-                                notify("Cable HDMI detectado", "Sesión de Tele migrada automáticamente a HDMI.")
-                            elif line.startswith("monitorremoved") and not m["hdmi"] and prev.get("transport") == "hdmi" and prev.get("mode") in ("personal", "agents"):
-                                # Se desconectó HDMI -> preguntar si pasamos a Wi-Fi
-                                cc = find_chromecast(cfg)
-                                if cc:
-                                    compute_state(cfg, {"hdmi_lost_prompt": True})
-                                else:
-                                    apply_agents_rules(False, "", cfg)
-                                    compute_state(cfg, {"mode": "off", "hdmi_lost_prompt": False})
+                            events.append(line)
+                    if not events:
+                        continue
+                    time.sleep(0.4)
+                    # Drenar ráfagas pendientes de hotplug antes de actuar
+                    s.setblocking(False)
+                    try:
+                        while True:
+                            extra = s.recv(4096)
+                            if not extra:
+                                break
+                            buf += extra.decode(errors="ignore")
+                            while "\n" in buf:
+                                line, buf = buf.split("\n", 1)
+                                if line.startswith(("monitoradded", "monitorremoved")):
+                                    events.append(line)
+                    except BlockingIOError:
+                        pass
+                    finally:
+                        s.setblocking(True)
+
+                    last_ev = events[-1]
+                    with state_lock():
+                        cfg = load_config()
+                        prev = read_saved_state()
+                        m = find_monitors(cfg)
+                        if last_ev.startswith("monitoradded") and m["hdmi"] and prev.get("transport") == "wifi" and prev.get("mode") in ("personal", "agents", "gaming"):
+                            _set_mode_unlocked(prev["mode"], allow_wifi=False)
+                            notify("Cable HDMI detectado", "Sesión de Tele migrada automáticamente a HDMI.")
+                        elif last_ev.startswith("monitorremoved") and not m["hdmi"] and prev.get("transport") == "hdmi" and prev.get("mode") in ("personal", "agents"):
+                            cc = find_chromecast(cfg)
+                            if cc:
+                                compute_state(cfg, {"hdmi_lost_prompt": True})
                             else:
-                                compute_state(cfg)
+                                apply_agents_rules(False, "", cfg)
+                                compute_state(cfg, {"mode": "off", "hdmi_lost_prompt": False})
+                        else:
+                            compute_state(cfg)
         except Exception:
             time.sleep(3)
 
@@ -563,12 +681,12 @@ def main():
 
     args = p.parse_args()
     if args.cmd == "status":
-        print(json.dumps(compute_state(), indent=2, ensure_ascii=False))
+        print(json.dumps(compute_state(write=False), indent=2, ensure_ascii=False))
     elif args.cmd == "mode":
         st = set_mode(args.target_mode, allow_wifi=True, force_wifi_gaming=args.wifi)
         print(json.dumps(st, indent=2, ensure_ascii=False))
     elif args.cmd == "interact":
-        st = compute_state()
+        st = compute_state(write=False)
         want = True if args.action == "on" else (False if args.action == "off" else not st["interacting"])
         print(json.dumps(interact_set(want), indent=2, ensure_ascii=False))
     elif args.cmd == "open":

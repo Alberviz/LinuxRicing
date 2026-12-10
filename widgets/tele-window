@@ -58,10 +58,22 @@ def main():
         notify("Error", "No se pudieron obtener los monitores de Hyprland")
         return 1
 
-    # Laptop monitor: first with name starting with eDP (or id 0)
-    laptop_mon = next((m for m in monitors if m.get("name", "").startswith("eDP")), monitors[0])
-    # Tele monitor: SyncMaster / externa no-Tablet, o CAST-1 si va por Wi-Fi
-    tele_mon = next((m for m in monitors if "SyncMaster" in (m.get("description") or "")), None)
+    # Laptop monitor: buscar incluso si está deshabilitado
+    try:
+        monitors_all = json.loads(run_cmd("hyprctl", "monitors", "all", "-j"))
+    except Exception:
+        monitors_all = monitors
+    laptop_mon = next((m for m in monitors_all if m.get("name", "").startswith(("eDP", "LVDS", "DSI"))), monitors[0])
+
+    # Tele monitor: leer descripción de tele.json si existe
+    hdmi_desc = "Samsung Electric Company SyncMaster H1AK500000"
+    cfg_p = Path(os.path.expanduser("~/.config/caelestia/tele.json"))
+    if cfg_p.exists():
+        try:
+            hdmi_desc = json.loads(cfg_p.read_text()).get("hdmi_description", hdmi_desc)
+        except Exception:
+            pass
+    tele_mon = next((m for m in monitors if hdmi_desc and hdmi_desc in (m.get("description") or "")), None)
     if not tele_mon:
         tele_mon = next((m for m in monitors if not m.get("name", "").startswith(("eDP", "LVDS", "DSI", "CAST-", "HEADLESS", "Tablet"))), None)
     if not tele_mon:
@@ -82,10 +94,20 @@ def main():
     tele_mon_id = tele_mon.get("id")
     tele_mon_name = tele_mon.get("name")
     laptop_mon_name = laptop_mon.get("name")
+    win_mon_obj = next((m for m in monitors if m.get("id") == win_mon_id), None)
+    win_mon_name = win_mon_obj.get("name") if win_mon_obj else laptop_mon_name
 
     runtime_dir = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
     state_dir = runtime_dir / "tele-window"
     state_dir.mkdir(parents=True, exist_ok=True)
+    # Limpiar estados huérfanos de ventanas ya cerradas
+    alive_addrs = {c.get("address", "").replace(":", "_") for c in get_clients()}
+    for old_f in state_dir.glob("*.json"):
+        if old_f.stem not in alive_addrs:
+            try:
+                old_f.unlink()
+            except OSError:
+                pass
     state_file = state_dir / f"{addr.replace(':', '_')}.json"
 
     is_on_tele = (win_mon_id == tele_mon_id)
@@ -95,7 +117,7 @@ def main():
         state = {
             "address": addr,
             "monitor_id": win_mon_id,
-            "monitor_name": laptop_mon_name,
+            "monitor_name": win_mon_name,
             "workspace_id": win.get("workspace", {}).get("id"),
             "workspace_name": win.get("workspace", {}).get("name"),
             "fullscreen": win.get("fullscreen", 0),
@@ -111,20 +133,22 @@ def main():
         hypr_dispatch(f'hl.dsp.window.move({{ monitor = "{tele_mon_name}", window = "address:{addr}" }})')
         hypr_dispatch(f'hl.dsp.focus({{ window = "address:{addr}" }})')
 
-        # Si no estaba a pantalla completa, poner a pantalla completa
-        if win.get("fullscreen", 0) == 0:
+        # Si no estaba a pantalla completa real (mode 2), ponerla
+        if win.get("fullscreen", 0) != 2:
             hypr_dispatch(f'hl.dsp.window.fullscreen({{ mode = "fullscreen", window = "address:{addr}" }})')
 
         notify(f"En la tele: {title}")
     else:
-        # Está en la tele: devolver al portátil sin pantalla completa
+        # Está en la tele: devolver al portátil restaurando fullscreen previo
         target_mon = laptop_mon_name
         target_ws = None
+        prev_fs = 0
         if state_file.exists():
             try:
                 st = json.loads(state_file.read_text())
                 target_mon = st.get("monitor_name") or target_mon
                 target_ws = st.get("workspace_name")
+                prev_fs = st.get("fullscreen", 0)
             except Exception:
                 pass
             try:
@@ -132,15 +156,16 @@ def main():
             except Exception:
                 pass
 
-        # Si está a pantalla completa, quitarla
+        # Solo quitar pantalla completa si antes no la tenía
         clients = get_clients()
         cur_client = next((c for c in clients if c.get("address") == addr), None)
-        if cur_client and cur_client.get("fullscreen", 0) != 0:
+        if prev_fs == 0 and cur_client and cur_client.get("fullscreen", 0) != 0:
             hypr_dispatch(f'hl.dsp.window.fullscreen({{ mode = "fullscreen", window = "address:{addr}" }})')
 
         # Devolver a workspace original o monitor portátil
         if target_ws and not target_ws.startswith("name:tele") and not target_ws.startswith("special:"):
-            hypr_dispatch(f'hl.dsp.window.move({{ workspace = "{target_ws}", window = "address:{addr}" }})')
+            ws_arg = target_ws if str(target_ws).isdigit() else f"name:{target_ws}"
+            hypr_dispatch(f'hl.dsp.window.move({{ workspace = "{ws_arg}", window = "address:{addr}" }})')
         else:
             hypr_dispatch(f'hl.dsp.window.move({{ monitor = "{target_mon}", window = "address:{addr}" }})')
 

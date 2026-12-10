@@ -82,6 +82,8 @@ def plan(mode, internal, externals, target_hz):
     def off(mon):
         return {"output": mon["name"], "disabled": True}
 
+    internal_lh = round((internal["raw"].get("height", 1080)) / (internal.get("scale") or 1)) if internal else 1080
+
     def chain(mons, x0):
         steps, x = [], x0
         for m in mons:
@@ -91,7 +93,7 @@ def plan(mode, internal, externals, target_hz):
                 st, lw = entry(m, None, 0)
                 spec, w, h = pick_mode(m["modes"], None)
                 lh = round(h / (m.get("scale") or 1))
-                st["position"] = {"above": f"0x-{lh}", "below": "0x1080", "left": f"-{lw}x0"}[place]
+                st["position"] = {"above": f"0x-{lh}", "below": f"0x{internal_lh}", "left": f"-{lw}x0"}[place]
                 steps.append(st)
                 continue
             st, lw = entry(m, None, x)
@@ -142,10 +144,16 @@ def is_internal(name):
     return name.startswith(("eDP", "LVDS", "DSI"))
 
 
+def is_virtual(name):
+    return name.startswith(("CAST-", "HEADLESS", "Tablet"))
+
+
 def read_monitors():
     raw = subprocess.check_output(["hyprctl", "monitors", "all", "-j"], text=True)
     internal, externals = None, []
     for m in json.loads(raw):
+        if is_virtual(m["name"]):
+            continue
         info = {"name": m["name"], "modes": m.get("availableModes", []),
                 "scale": m.get("scale", 1), "raw": m}
         if is_internal(m["name"]) and internal is None:

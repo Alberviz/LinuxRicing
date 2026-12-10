@@ -1,79 +1,302 @@
 #!/usr/bin/env python3
-"""tele-agent — CLI minimalista para que agentes lancen UI, webs, vídeos o capturas en la Tele.
+"""tele-agent — CLI para que los agentes enseñen UI, webs, vídeos o capturas en la Tele sin tocar el portátil.
 
-Garantiza que la Tele esté en modo 'agents' (HDMI prioritario, Wi-Fi CAST-1 respaldo)
-y ejecuta todo en el workspace `name:agents` sin robar el foco del portátil.
+Garantiza que la Tele esté en modo 'agents' (HDMI prioritario, Wi-Fi CAST-1 de respaldo) y que muestre el
+workspace de agentes. Todo nace en ese workspace con una regla de exec «silent»: no roba el foco, no manda
+notificaciones y no toca el escaparate de Alberto ni las ventanas de otros agentes.
 
 Uso:
   tele-agent ensure
   tele-agent status
-  tele-agent run <comando...>
-  tele-agent open <url|archivo>
-  tele-agent screenshot [ruta.png]
+  tele-agent run <comando...>                  app gráfica en la Tele (espera a que salga su ventana)
+  tele-agent open <url|archivo>[?q][#h]        web/HTML/PDF (Chromium --app), vídeo o imagen (mpv)
+  tele-agent screenshot [ruta.png] [--wait S]  captura solo la Tele (espera S segundos antes)
+  tele-agent close [<target>|all]              cierra lo que abrió tele-agent (todo, o lo de ese target)
   tele-agent off
+Todo responde JSON. ok:false si algo no salió (por ejemplo, ninguna ventana apareció).
 """
 import argparse
+import fcntl
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 TELE = os.path.expanduser("~/.local/bin/tele")
-ESCAPARATE = os.path.expanduser("~/.local/bin/escaparate")
+STATE = Path(os.path.expanduser("~/.cache/tele-agent/windows.json"))
+STATE_LOCK = Path(os.path.expanduser("~/.cache/tele-agent/windows.lock"))
+PROFILE = os.path.expanduser("~/.cache/tele-agent/chromium")
+MEDIA = {"mp4", "m4v", "mkv", "webm", "avi", "mov", "ts", "mpg", "mpeg", "wmv", "flv", "ogv", "gif"}
+IMAGES = {"jpg", "jpeg", "png", "webp", "svg", "bmp", "avif"}
+
+
+# ---------- hyprland ----------
+def hypr_json(what):
+    try:
+        return json.loads(subprocess.run(["hyprctl", what, "-j"], capture_output=True, text=True, timeout=5).stdout)
+    except Exception:
+        return []
+
+
+def dispatch(lua):
+    r = subprocess.run(["hyprctl", "dispatch", lua], capture_output=True, text=True, timeout=5)
+    out = (r.stdout + r.stderr).strip()
+    if r.returncode != 0 or out.lower().startswith("error"):
+        raise RuntimeError(f"hyprctl dispatch falló: {out}")
+    return out
+
+
+def lua_str(s):
+    """A Lua long string that cannot be closed by the content."""
+    eq = "="
+    while f"]{eq}]" in s:
+        eq += "="
+    return f"[{eq}[{s}]{eq}]"
 
 
 def tele_json(*args):
-    out = subprocess.check_output([TELE, *args], text=True)
-    return json.loads(out)
+    return json.loads(subprocess.check_output([TELE, *args], text=True))
 
 
+def ws_name(st):
+    return (st.get("agents_workspace") or "name:agents").removeprefix("name:")
+
+
+def ws_windows(name):
+    return {c["address"]: c for c in hypr_json("clients") if (c.get("workspace") or {}).get("name") == name}
+
+
+# ---------- tele ----------
 def ensure_agents():
     st = tele_json("status")
     if st.get("mode") != "agents" or st.get("transport") == "off" or not st.get("monitor"):
         st = tele_json("mode", "agents")
     if st.get("transport") == "off" or not st.get("monitor"):
         raise RuntimeError("La Tele no está disponible (ni HDMI ni Chromecast online).")
+    st.setdefault("agents_workspace", "name:agents")
+    bind_agents_ws(st)
     return st
 
 
-def cmd_run(cmd_args):
-    st = ensure_agents()
+def active_ws(mon):
+    m = next((x for x in hypr_json("monitors") if x.get("name") == mon), None)
+    return ((m or {}).get("activeWorkspace") or {}).get("name")
+
+
+def bind_agents_ws(st):
+    """Re-assert that the agents workspace and no_initial_focus rule live on the Tele."""
+    name, mon = ws_name(st), st["monitor"]
+    subprocess.run(["hyprctl", "eval",
+                    f'if _G.teleAgentsWs then _G.teleAgentsWs:set_enabled(false) end; '
+                    f'if _G.teleAgentsWin then _G.teleAgentsWin:set_enabled(false) end; '
+                    f'_G.teleAgentsWs = hl.workspace_rule({{ workspace = "name:{name}", monitor = "{mon}", persistent = true }}); '
+                    f'_G.teleAgentsWin = hl.window_rule({{ match = {{ workspace = "name:{name}" }}, no_initial_focus = true }})'],
+                   capture_output=True, text=True, timeout=5)
+
+
+def show_agents_ws(st):
+    """Make the Tele display the agents workspace without ever changing what the laptop shows."""
+    name, mon = ws_name(st), st["monitor"]
     laptop = st.get("laptop_monitor", "eDP-2")
-    # Lanzar con hyprctl dispatch exec en workspace name:agents (silent) para no robar foco
-    quoted = " ".join(subprocess.list2cmdline([a]) for a in cmd_args)
-    subprocess.run(
-        ["hyprctl", "dispatch", f'exec [workspace name:agents silent] {quoted}'],
-        capture_output=True,
-        text=True,
-    )
-    subprocess.run(["hyprctl", "dispatch", f'hl.dsp.focus({{ monitor = "{laptop}" }})'], capture_output=True)
-    print(json.dumps({"ok": True, "monitor": st["monitor"], "transport": st["transport"], "cmd": cmd_args}))
-    return 0
+    prev = active_ws(mon)
+    if prev == name:
+        return None
+    laptop_ws = active_ws(laptop)
+    dispatch(f'hl.dsp.workspace.move({{ workspace = "name:{name}", monitor = "{mon}" }})')
+    if active_ws(mon) != name:
+        dispatch(f'hl.dsp.focus({{ monitor = "{mon}" }})')
+        dispatch(f'hl.dsp.focus({{ workspace = "name:{name}" }})')
+        dispatch(f'hl.dsp.focus({{ monitor = "{laptop}" }})')
+        if laptop_ws and active_ws(laptop) != laptop_ws:        # never leave the laptop on another workspace
+            ws = laptop_ws if str(laptop_ws).isdigit() else f'"name:{laptop_ws}"'
+            dispatch(f'hl.dsp.focus({{ workspace = {ws} }})')
+    return prev
+
+
+def spawn(st, cmd, timeout=8.0, match_class=None):
+    """Launch cmd straight into the agents workspace (silent) and wait for its new window."""
+    name = ws_name(st)
+    before_ws = set(ws_windows(name))
+    before_cls = {c["address"] for c in hypr_json("clients") if match_class and c.get("class") == match_class}
+    dispatch(f'hl.dsp.exec_cmd({lua_str(cmd)}, {{ workspace = "name:{name} silent" }})')
+    end = time.time() + timeout
+    while time.time() < end:
+        time.sleep(0.15)
+        new = [a for a in ws_windows(name) if a not in before_ws]
+        if new:
+            return new[0]
+        if match_class:
+            # Si Chromium delegó por IPC a una instancia previa, pudo abrirla fuera de name:agents: moverla
+            for c in hypr_json("clients"):
+                addr = c.get("address")
+                if addr and c.get("class") == match_class and addr not in before_cls:
+                    try:
+                        dispatch(f'hl.dsp.window.move({{ window = "address:{addr}", workspace = "name:{name} silent" }})')
+                    except RuntimeError:
+                        pass
+                    return addr
+    return None
+
+
+@contextmanager
+def state_lock():
+    STATE_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with open(STATE_LOCK, "w") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def load_state():
+    try:
+        return json.loads(STATE.read_text())
+    except Exception:
+        return {}
+
+
+def save_state(s):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE.with_suffix(f".tmp.{os.getpid()}")
+    tmp.write_text(json.dumps(s, indent=2))
+    tmp.replace(STATE)
+
+
+def live(s):
+    alive = {c["address"] for c in hypr_json("clients")}
+    return {k: v for k, v in s.items() if v in alive}
+
+
+def close_addr(addr):
+    try:
+        dispatch(f'hl.dsp.window.close({{ window = "address:{addr}" }})')
+    except RuntimeError:
+        pass
+
+
+# ---------- commands ----------
+def classify(target):
+    """→ (kind, launch target, key). key identifies 'the same thing' to replace on reopen."""
+    t = target.strip()
+    if t.startswith(("http://", "https://")):
+        return "web", t, t.split("#")[0]
+    path, rest = t, ""
+    if t.startswith("file://"):
+        u = urlsplit(t)
+        path, rest = u.path, (("?" + u.query) if u.query else "") + (("#" + u.fragment) if u.fragment else "")
+    elif not os.path.exists(os.path.expanduser(t)):
+        for sep in ("?", "#"):            # /ruta/index.html?f=70 → file + query
+            if sep in t and os.path.exists(os.path.expanduser(t.split(sep, 1)[0])):
+                i = t.index(sep)
+                path, rest = t[:i], t[i:]
+                break
+    path = os.path.abspath(os.path.expanduser(path))
+    if not os.path.exists(path):
+        raise RuntimeError(f"No existe: {path}")
+    ext = path.rsplit(".", 1)[-1].lower() if "." in os.path.basename(path) else ""
+    if ext in MEDIA:
+        return "video", path, path
+    if ext in IMAGES:
+        return "image", path, path
+    return "web", f"file://{path}{rest}", path
 
 
 def cmd_open(target):
     st = ensure_agents()
-    # Usar escaparate en name:agents (o tele open) sin robar foco
-    env = dict(os.environ)
-    env["ESCAPARATE_WORKSPACE"] = "name:agents"
-    res = subprocess.run([ESCAPARATE, "open-target", target], env=env, capture_output=True, text=True)
-    laptop = st.get("laptop_monitor", "eDP-2")
-    subprocess.run(["hyprctl", "dispatch", f'hl.dsp.focus({{ monitor = "{laptop}" }})'], capture_output=True)
-    print(json.dumps({"ok": res.returncode == 0, "monitor": st["monitor"], "transport": st["transport"], "target": target}))
-    return res.returncode
+    kind, what, key = classify(target)
+    with state_lock():
+        state = live(load_state())
+        if key in state:                      # reopening the same thing replaces it instead of piling windows up
+            close_addr(state.pop(key))
+            save_state(state)
+            time.sleep(0.2)
+    if kind == "web":
+        os.makedirs(PROFILE, exist_ok=True)
+        # no fullscreen: a lone tiled window already fills the workspace, and Chromium's "press Esc" bubble
+        # would sit on every screenshot
+        cmd = shlex.join(["chromium", "--new-window", f"--app={what}", f"--user-data-dir={PROFILE}",
+                          "--class=tele-agent-web", "--no-first-run", "--no-default-browser-check",
+                          "--disable-session-crashed-bubble"])
+        addr = spawn(st, cmd, match_class="tele-agent-web")
+    else:
+        extra = ["--image-display-duration=inf"] if kind == "image" else []
+        cmd = shlex.join(["mpv", "--fs", "--loop-file=inf", "--no-terminal", "--really-quiet",
+                          "--wayland-app-id=tele-agent-media", *extra, what])
+        addr = spawn(st, cmd)
+    if addr:
+        with state_lock():
+            state = live(load_state())
+            state[key] = addr
+            save_state(state)
+    prev = show_agents_ws(st)
+    out = {"ok": bool(addr), "kind": kind, "target": what, "window": addr, "monitor": st["monitor"],
+           "transport": st["transport"]}
+    if prev:
+        out["switched_from_workspace"] = prev
+    if not addr:
+        out["error"] = "No apareció ninguna ventana en el workspace de agentes."
+    print(json.dumps(out, ensure_ascii=False))
+    return 0 if addr else 1
 
 
-def cmd_screenshot(out_path):
+def cmd_run(cmd_args):
     st = ensure_agents()
-    mon = st["monitor"]
+    cmd = shlex.join(cmd_args)
+    addr = spawn(st, cmd)
+    prev = show_agents_ws(st)
+    out = {"ok": bool(addr), "cmd": cmd_args, "window": addr, "monitor": st["monitor"], "transport": st["transport"]}
+    if prev:
+        out["switched_from_workspace"] = prev
+    if addr:
+        with state_lock():
+            state = live(load_state())
+            state[f"run:{cmd}"] = addr
+            save_state(state)
+    else:
+        out["error"] = "No apareció ninguna ventana en 8 s (¿no es una app gráfica, o falló al arrancar?)."
+    print(json.dumps(out, ensure_ascii=False))
+    return 0 if addr else 1
+
+
+def close_matching(target="all"):
+    with state_lock():
+        state = live(load_state())
+        if target in ("", "all"):
+            keys = list(state)
+        else:
+            try:
+                keys = [classify(target)[2]]
+            except RuntimeError:
+                keys = [target]
+            keys = [k for k in keys if k in state] or [k for k in state if target in k]
+        for k in keys:
+            close_addr(state.pop(k))
+        save_state(state)
+    return keys
+
+
+def cmd_close(target):
+    keys = close_matching(target)
+    print(json.dumps({"ok": True, "closed": keys}, ensure_ascii=False))
+    return 0
+
+
+def cmd_screenshot(out_path, wait):
+    st = ensure_agents()
+    show_agents_ws(st)
+    if wait > 0:
+        time.sleep(wait)
     if not out_path:
-        ts = time.strftime("%Y%m%d-%H%M%S")
-        out_path = f"/tmp/tele-agent-{ts}.png"
+        out_path = f"/tmp/tele-agent-{time.strftime('%Y%m%d-%H%M%S')}.png"
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["grim", "-o", mon, out_path], check=True)
-    print(json.dumps({"ok": True, "path": out_path, "monitor": mon, "transport": st["transport"]}))
+    subprocess.run(["grim", "-o", st["monitor"], out_path], check=True)
+    print(json.dumps({"ok": True, "path": out_path, "monitor": st["monitor"], "transport": st["transport"]}))
     return 0
 
 
@@ -87,27 +310,42 @@ def main():
     pr.add_argument("command", nargs=argparse.REMAINDER)
     po = sub.add_parser("open")
     po.add_argument("target")
+    pc = sub.add_parser("close")
+    pc.add_argument("target", nargs="?", default="all")
     ps = sub.add_parser("screenshot")
     ps.add_argument("path", nargs="?", default="")
+    ps.add_argument("--wait", type=float, default=0.0)
 
     args = p.parse_args()
     try:
         if args.cmd == "ensure":
-            print(json.dumps(ensure_agents(), ensure_ascii=False))
+            st = ensure_agents()
+            prev = show_agents_ws(st)
+            if prev:
+                st["switched_from_workspace"] = prev
+            print(json.dumps(st, ensure_ascii=False))
         elif args.cmd == "status":
-            print(json.dumps(tele_json("status"), ensure_ascii=False))
+            st = tele_json("status")
+            m = next((x for x in hypr_json("monitors") if x.get("name") == st.get("monitor")), None)
+            st["tele_shows_workspace"] = ((m or {}).get("activeWorkspace") or {}).get("name")
+            st["tele_agent_windows"] = live(load_state())
+            print(json.dumps(st, ensure_ascii=False))
         elif args.cmd == "off":
+            close_matching("all")
             print(json.dumps(tele_json("mode", "off"), ensure_ascii=False))
         elif args.cmd == "run":
             if not args.command:
+                print(json.dumps({"ok": False, "error": "Falta el comando."}))
                 return 1
             return cmd_run(args.command)
         elif args.cmd == "open":
             return cmd_open(args.target)
+        elif args.cmd == "close":
+            return cmd_close(args.target)
         elif args.cmd == "screenshot":
-            return cmd_screenshot(args.path)
+            return cmd_screenshot(args.path, args.wait)
     except Exception as e:
-        print(json.dumps({"ok": False, "error": str(e)}))
+        print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
         return 1
     return 0
 

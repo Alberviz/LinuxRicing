@@ -16,7 +16,7 @@ index 5a9e4f4..4e9f178 100644
  #include "cast/standalone_common/ffmpeg_glue.h"
  
  #include <libavcodec/version.h>
-@@ -21,7 +28,72 @@ AVFormatContext* CreateAVFormatContextForFile(const char* path) {
+@@ -21,7 +28,83 @@ AVFormatContext* CreateAVFormatContextForFile(const char* path) {
  #pragma GCC diagnostic pop
  #endif  // LIBAVCODEC_VERSION_MAJOR < 59
  
@@ -60,14 +60,25 @@ index 5a9e4f4..4e9f178 100644
 +            static uint8_t stage[1 << 16];
 +            static int have = 0;
 +            const bool blocking = !(fcntl(fd, F_GETFL) & O_NONBLOCK);
-+            ssize_t r;
++            ssize_t r = 1;
 +            do {
 +              r = read(fd, stage + have, sizeof(stage) - have);
-+              if (r > 0) have += static_cast<int>(r);
-+              else if (r == 0 && have < 188) return AVERROR_EOF;
++              if (r > 0) {
++                have += static_cast<int>(r);
++              } else if (r == 0) {
++                if (have < 188) return AVERROR_EOF;
++                break;
++              } else {
++                if (errno == EINTR) continue;
++                if (errno == EAGAIN || errno == EWOULDBLOCK) {
++                  if (!blocking) break;
++                  continue;
++                }
++                return AVERROR(errno);
++              }
 +            } while (blocking && have < 188);
 +            int out = std::min(size, have) / 188 * 188;
-+            if (out == 0) return AVERROR(EAGAIN);
++            if (out == 0) return (r == 0) ? AVERROR_EOF : AVERROR(EAGAIN);
 +            std::memcpy(buf, stage, out);
 +            std::memmove(stage, stage + out, have - out);
 +            have -= out;
@@ -76,7 +87,7 @@ index 5a9e4f4..4e9f178 100644
 +          const ssize_t n = read(fd, buf, size);
 +          if (n > 0) return static_cast<int>(n);
 +          if (n == 0) return AVERROR_EOF;
-+          return errno == EAGAIN ? AVERROR(EAGAIN) : AVERROR(EIO);
++          return (errno == EAGAIN || errno == EWOULDBLOCK) ? AVERROR(EAGAIN) : AVERROR(EIO);
 +        },
 +        nullptr, nullptr);
 +    format_context->flags |= AVFMT_FLAG_CUSTOM_IO;
@@ -89,9 +100,11 @@ index 5a9e4f4..4e9f178 100644
 +  av_dict_free(&live_opts);
    if (result < 0) {
      OSP_LOG_ERROR << "Cannot open " << path << ": " << AvErrorToString(result);
++    if (live_fd > 0) close(live_fd);
      return nullptr;
-@@ -33,6 +105,11 @@ AVFormatContext* CreateAVFormatContextForFile(const char* path) {
+@@ -33,6 +116,12 @@ AVFormatContext* CreateAVFormatContextForFile(const char* path) {
                    << AvErrorToString(result);
++    if (live_fd > 0) close(live_fd);
      return nullptr;
    }
 +  // Tras sondear, lecturas no bloqueantes: un capturador no frena al otro (av_read_frame devuelve EAGAIN).
@@ -162,7 +175,7 @@ index 4ec6750..ed0c540 100644
  #include "cast/standalone_sender/simulated_capturer.h"
  
  #include <libavformat/version.h>
-@@ -137,6 +141,35 @@ void SimulatedCapturer::StartDecodingNextFrame() {
+@@ -137,6 +141,45 @@ void SimulatedCapturer::StartDecodingNextFrame() {
      return;
    }
  
@@ -170,17 +183,27 @@ index 4ec6750..ed0c540 100644
 +  if (format_context_->opaque && std::getenv("CAST_LIVE")) {
 +    const int fd = static_cast<int>(reinterpret_cast<intptr_t>(format_context_->opaque)) - 1;
 +    int avail = 0;
-+    const int need = media_type_ == AVMEDIA_TYPE_AUDIO ? 1 : 1;
++    const int need = 1;
 +    AVIOContext* pb = format_context_->pb;
 +    // Audio atrasado (cola de PulseAudio mientras arrancaba): descartar para estar «en directo»; si no, el
 +    // reloj de muestras del codificador Opus se adelanta al real y el receptor retrasa audio y vídeo.
 +    if (media_type_ == AVMEDIA_TYPE_AUDIO && ioctl(fd, FIONREAD, &avail) == 0 && avail > 9600) {
 +      static uint8_t sink[1 << 16];
-+      int drop = avail - 3840;
++      int drop = ((avail - 3840) / 4) * 4;
 +      while (drop > 0) {
-+        const ssize_t n = read(fd, sink, std::min<int>(drop, sizeof(sink)));
++        const int chunk = std::min<int>(drop, (sizeof(sink) / 4) * 4);
++        const ssize_t n = read(fd, sink, chunk);
 +        if (n <= 0) break;
 +        drop -= static_cast<int>(n);
++        const int rem = static_cast<int>(n % 4);
++        if (rem != 0) {
++          int extra = 4 - rem;
++          while (extra > 0) {
++            const ssize_t m = read(fd, sink, extra);
++            if (m <= 0) break;
++            extra -= static_cast<int>(m);
++          }
++        }
 +      }
 +      if (pb) pb->buf_ptr = pb->buf_end;
 +    }

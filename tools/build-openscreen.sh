@@ -33,8 +33,14 @@ fi
 cd openscreen
 git fetch -q origin "$PIN" 2>/dev/null || true
 git checkout -q -f "$PIN"
-git apply --check "$HERE/openscreen-live.patch" 2>/dev/null && git apply "$HERE/openscreen-live.patch" \
-  || { git apply -R --check "$HERE/openscreen-live.patch" 2>/dev/null && echo "parche ya aplicado"; }
+if git apply --check "$HERE/openscreen-live.patch" 2>/dev/null; then
+  git apply "$HERE/openscreen-live.patch"
+elif git apply -R --check "$HERE/openscreen-live.patch" 2>/dev/null; then
+  echo "parche ya aplicado"
+else
+  echo "ERROR: openscreen-live.patch no aplica limpiamente sobre $PIN" >&2
+  exit 1
+fi
 
 mkdir -p out/Default
 cat > out/Default/args.gn <<'A'
