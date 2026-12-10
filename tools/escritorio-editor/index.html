@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0e">
+<title>Escritorio · presets</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar">
+  <h1>Escritorio</h1>
+  <nav class="presets" id="presets" aria-label="Presets"></nav>
+  <span class="grow"></span>
+  <span class="saved" id="saved" aria-live="polite"></span>
+  <button class="btn" id="btn-panel" aria-expanded="true"><span class="ms">tune</span><span class="lbl">Ajustes</span></button>
+</header>
+<main class="main">
+  <section class="viewport" id="viewport">
+    <div class="stage" id="stage">
+      <div class="guide gx" id="gx"></div><div class="guide gy" id="gy"></div>
+      <div class="wlayer" id="wlayer"></div>
+    </div>
+  </section>
+  <aside class="panel" id="panel">
+    <div class="sec">
+      <div class="sec-h"><h2>Fondo</h2><button class="link" id="btn-walls">Cambiar</button></div>
+      <button class="wallcard" id="wallcard"><img id="wallthumb" alt=""><span id="wallname"></span></button>
+    </div>
+    <div class="sec">
+      <div class="sec-h"><h2>Widgets</h2><span class="hint">Arrastra en el fondo · esquina para tamaño</span></div>
+      <ul class="wlist" id="wlist"></ul>
+    </div>
+    <div class="sec">
+      <div class="sec-h"><h2>Estilo</h2><button class="link" id="btn-auto">Sacar del fondo</button></div>
+      <div class="seg" id="surface" role="radiogroup" aria-label="Superficie">
+        <button data-v="solido" role="radio">Sólido</button><button data-v="cristal" role="radio">Cristal</button><button data-v="libre" role="radio">Sin caja</button>
+      </div>
+      <div class="sub">Acento</div>
+      <div class="swatches" id="sw-accent"></div>
+      <div class="sub">Tinte de la caja</div>
+      <div class="swatches" id="sw-tint"></div>
+    </div>
+    <div class="sec foot">
+      <button class="btn ghost" id="btn-reset"><span class="ms">restart_alt</span>Distribución inicial</button>
+      <button class="btn ghost" id="btn-name"><span class="ms">edit</span>Renombrar</button>
+    </div>
+  </aside>
+</main>
+<dialog class="walls" id="walls">
+  <div class="walls-h"><h2>Elige el fondo</h2><input type="search" id="wsearch" placeholder="Buscar…" autocomplete="off"><button class="btn ghost" id="walls-close"><span class="ms">close</span></button></div>
+  <div class="wgrid" id="wgrid"></div>
+</dialog>
+<script src="app.js" type="module"></script></body>
+</html>
