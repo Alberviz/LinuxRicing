@@ -12,6 +12,9 @@ vault/.obsidian/workspace
 vault/.trash/
 vault/Inbox/attachments/
 
+# Playwright MCP: capturas y trazas locales
+.playwright-mcp/
+
 # Worktrees
 .worktrees/
 

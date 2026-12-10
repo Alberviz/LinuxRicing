@@ -105,27 +105,10 @@ Abrir Olimpo cuando ya está abierto crea una segunda ventana: la PWA aún no de
 6. **Captura y revisa** (`grim -o eDP-2 captura.png` con un workspace vacío delante): nada tapando la figura, nada
    cortado, ningún trazo de la imagen cruzando texto. Ajusta el JSON y el cambio se ve al momento.
 
-## Editor visual
+## Quién edita las escenas
 
-`tools/escritorio-editor/` incluye un editor web de escenas (Deno, sin dependencias):
-
-```bash
-HOSTS=127.0.0.1 PORT=8780 deno run --allow-net --allow-read --allow-write --allow-run --allow-env tools/escritorio-editor/server.ts
-```
-
-Abre `http://127.0.0.1:8780/escenas`. Elige el fondo arriba (los que ya tienen escena lo indican; «Crear escena» parte de
-una plantilla mínima). El lienzo de 1920 × 1080 dibuja los bloques con los datos reales (agenda, foco, uso, batería, música),
-el tema y las fuentes de la escena.
-
-- **Arrastrar** mueve el bloque (conserva el anclaje `right` / `bottom` si lo usa); el asa del borde cambia `w`. Ajuste a
-  8 px y a bordes/centros de otros bloques (Alt lo desactiva). Flechas: 1 px (Mayús: 10 px). Supr borra; Ctrl+Z deshace.
-- **Panel derecho:** lista de bloques y botón «Añadir»; propiedades del bloque seleccionado (los campos vacíos usan el valor
-  por defecto y se quitan del JSON; en `stack`, los `items` se editan como JSON); tema (`ink`, `accent`, `hot`, familias,
-  `skew`) con una paleta sugerida extraída del fondo.
-- **Guardado automático** (400 ms después de cada cambio): `PUT /api/escenas/<fondo>` escribe de forma atómica el JSON en
-  `~/.config/caelestia/escenas/` y en `configs/caelestia/escenas/` del repo, así que el escritorio real se repinta mientras
-  arrastras. `GET /api/escenas` lista las escenas existentes.
-- Si no suena ninguna canción, el bloque `music` se dibuja con una canción de ejemplo para poder componer con su altura real.
+Las escenas las componen los agentes editando el JSON con la receta de arriba y revisando la captura; no hay editor
+visual (se retiró el 2026-12-11).
 
 ## Componentes
 
