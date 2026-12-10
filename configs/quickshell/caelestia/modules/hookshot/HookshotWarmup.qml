@@ -15,7 +15,7 @@ Scope {
 
     property bool active: false
     property bool hasProgress: false
-    property string statusTitle: qsTr("Hookshot · Iniciando juego")
+    property string statusTitle: qsTr("Longshot · Iniciando juego")
     property string statusDetail: qsTr("Cargando recursos y shaders...")
     property int donePipelines: 0
     property int totalPipelines: 0
@@ -57,7 +57,7 @@ Scope {
     Timer {
         id: pollTimer
         interval: 1500
-        running: true
+        running: !PowerSaving.active
         repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -74,11 +74,11 @@ Scope {
             `
 import json, os, re, subprocess, time
 
-log_path = os.path.expanduser("~/Games/Hookshot/logs/hookshot_log.txt")
-res = {"active": False, "hasProgress": False, "title": "Hookshot · Iniciando juego", "detail": "Cargando recursos...", "done": 0, "total": 0, "eta": -1, "elapsed": 0}
+log_path = os.path.expanduser("~/Games/Longshot/logs/longshot_log.txt")
+res = {"active": False, "hasProgress": False, "title": "Longshot · Iniciando juego", "detail": "Cargando recursos...", "done": 0, "total": 0, "eta": -1, "elapsed": 0}
 
 try:
-    p = subprocess.run(["pgrep", "-f", "/Games/Hookshot/bin/hookshot"], capture_output=True, text=True)
+    p = subprocess.run(["pgrep", "-f", "[/]Games/Longshot/bin/longshot"], capture_output=True, text=True)
     if p.returncode != 0:
         print(json.dumps(res))
         raise SystemExit(0)
@@ -95,7 +95,7 @@ try:
             cls = (c.get("class") or "").lower()
             title = (c.get("title") or "").lower()
             pid = c.get("pid")
-            if pid in pids or "hookshot" in cls or "ocarina" in title:
+            if pid in pids or "longshot" in cls or "hookshot" in cls or "ocarina" in title:
                 has_window = True
                 break
 except Exception:
@@ -140,7 +140,7 @@ if total > 0 and done < total:
     res = {
         "active": True,
         "hasProgress": True,
-        "title": "Hookshot · Compilando shaders",
+        "title": "Longshot · Compilando shaders",
         "detail": detail,
         "done": done,
         "total": total,
@@ -158,7 +158,7 @@ elif not has_window:
     res = {
         "active": True,
         "hasProgress": False,
-        "title": "Hookshot · Iniciando juego",
+        "title": "Longshot · Iniciando juego",
         "detail": detail,
         "done": 0,
         "total": 0,
@@ -179,7 +179,7 @@ print(json.dumps(res))
                     const data = JSON.parse(raw);
                     scope.active = !!data.active;
                     scope.hasProgress = !!data.hasProgress;
-                    scope.statusTitle = data.title || qsTr("Hookshot · Iniciando juego");
+                    scope.statusTitle = data.title || qsTr("Longshot · Iniciando juego");
                     scope.statusDetail = data.detail || qsTr("Cargando...");
                     scope.donePipelines = data.done || 0;
                     scope.totalPipelines = data.total || 0;
@@ -192,7 +192,7 @@ print(json.dumps(res))
 
     LazyLoader {
         id: loader
-        activeAsync: scope.active
+        activeAsync: scope.active && !PowerSaving.active
 
         Variants {
             model: Screens.screens

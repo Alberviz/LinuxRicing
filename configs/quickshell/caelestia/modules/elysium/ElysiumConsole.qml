@@ -618,7 +618,7 @@ PanelWindow {
 
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Hookshot %1 %").arg(Math.round((win.elysium.upd.pct ?? 0) * 100))
+                    text: qsTr("Longshot %1 %").arg(Math.round((win.elysium.upd.pct ?? 0) * 100))
                     color: Colours.palette.m3onSurface
                     font: Tokens.font.label.large
                 }

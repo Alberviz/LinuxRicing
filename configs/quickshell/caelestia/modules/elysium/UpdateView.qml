@@ -218,7 +218,7 @@ Item {
 
             StyledText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: root.done ? qsTr("Listo") : root.failed ? qsTr("Se detuvo") : (root.u.latest ? "Hookshot " + root.u.latest : "Hookshot")
+                text: root.done ? qsTr("Listo") : root.failed ? qsTr("Se detuvo") : (root.u.latest ? "Longshot " + root.u.latest : "Longshot")
                 color: Colours.palette.m3onSurfaceVariant
                 font.family: Tokens.font.label.small.family
                 font.pointSize: 11
@@ -236,7 +236,7 @@ Item {
         spacing: 14
 
         StyledText {
-            text: root.done ? qsTr("Hookshot está al día") : root.failed ? qsTr("La actualización se detuvo") : qsTr("Actualizando Hookshot")
+            text: root.done ? qsTr("Longshot está al día") : root.failed ? qsTr("La actualización se detuvo") : qsTr("Actualizando Longshot")
             color: Colours.palette.m3onSurface
             font.family: Tokens.font.title.large.family
             font.pointSize: 34

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""elysium-hookshot — actualizaciones de Hookshot para Elysium.
+"""elysium-hookshot — actualizaciones de Longshot para Elysium.
 
     elysium-hookshot check            JSON: {current, latest, published, sizeMB, update}
     elysium-hookshot update [--simulate]   arranca la actualización EN SEGUNDO PLANO
@@ -13,16 +13,16 @@ Estado en ~/.cache/elysium/hookshot-update.json (lo vigila Elysium):
     pct (0..1 total) · stagePct · eta (s, compilación) · files [hechos, total]
     current/latest · started · error · log (últimas líneas)
 
-Reutiliza ~/.local/bin/hookshot-update (descarga la AppImage, preserva el lanzador,
-recompila con `hookshot --cli --update`), y lee su salida: la barra de curl y las
+Reutiliza ~/.local/bin/longshot-update (descarga la AppImage, preserva el lanzador,
+recompila con `longshot --cli --update`), y lee su salida: la barra de curl y las
 líneas @@stage/@@progress/@@plan/@@file/@@eta/@@done/@@error del builder
-(make_game.py) y de la preparación de shaders del juego (hookshot --prepare-shaders).
+(make_game.py) y de la preparación de shaders del juego (longshot --prepare-shaders).
 """
 import json, os, re, subprocess, sys, time
 
 HOME = os.path.expanduser("~")
 STATE = os.path.join(HOME, ".cache/elysium/hookshot-update.json")
-UPDATER = os.path.join(HOME, ".local/bin/hookshot-update")
+UPDATER = os.path.join(HOME, ".local/bin/longshot-update")
 UNIT = "elysium-hookshot-update"
 # Reparto del total (la compilación es lo largo; los shaders, varios minutos).
 SPAN = {"download": (0.0, 0.04), "read": (0.04, 0.10), "lift": (0.10, 0.18),
@@ -43,7 +43,7 @@ def write(st):
 def last_update_minutes():
     """Cuánto tardó la última actualización en este PC (build_times.json del builder)."""
     try:
-        b = json.load(open(os.path.join(HOME, ".cache/hookshot-builder/build_times.json")))["builds"]
+        b = json.load(open(os.path.join(HOME, ".cache/longshot-builder/build_times.json")))["builds"]
         ups = [x for x in b if x.get("kind") == "update"] or b
         return round(ups[-1]["total_seconds"] / 60)
     except Exception:  # noqa: BLE001
@@ -62,7 +62,7 @@ def check():
     size = None
     try:  # tamaño de la descarga (para el diálogo)
         api = subprocess.run(["curl", "-fsSL", "--max-time", "8",
-                              "https://git.notrexed.dev/api/v1/repos/Hookshot/Hookshot/releases?limit=5"],
+                              "https://git.magicbean.dev/api/v1/repos/MagicBeanDev/Longshot/releases?limit=5"],
                              capture_output=True, text=True, timeout=10).stdout
         for rel in json.loads(api):
             if lat and rel.get("tag_name") == lat.group(1):

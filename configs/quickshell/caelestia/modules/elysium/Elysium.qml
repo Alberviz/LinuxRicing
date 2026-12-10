@@ -27,13 +27,13 @@ Scope {
     readonly property var games: [
         {
             "name": "The Legend of Zelda",
-            "subtitle": "Ocarina of Time · Hookshot",
+            "subtitle": "Ocarina of Time · Longshot",
             "tag": "N64 · Recompilación nativa",
-            "icon": `${Quickshell.env("HOME")}/Games/Hookshot/hookshot.png`,
-            "logo": `${Quickshell.env("HOME")}/Games/Hookshot/elysium/oot-logo-light.png`,
+            "icon": `${Quickshell.env("HOME")}/Games/Longshot/longshot.png`,
+            "logo": `${Quickshell.env("HOME")}/Games/Longshot/elysium/oot-logo-light.png`,
             "updates": "hookshot",
-            "exec": `env HOS_WM_CLASS=${hookshotClass} HOOKSHOT_SKIP_UPDATE_CHECK=1 prime-run ${Quickshell.env("HOME")}/Games/Hookshot/hookshot`,
-            "proc": "Games/Hookshot/hookshot",
+            "exec": `env HOS_WM_CLASS=${hookshotClass} LONGSHOT_SKIP_UPDATE_CHECK=1 prime-run ${Quickshell.env("HOME")}/Games/Longshot/longshot`,
+            "proc": "Games/Longshot/longshot",
             "wmClass": hookshotClass,
             "tint": "#0f1a14"
         }
@@ -127,7 +127,7 @@ Scope {
     function enterNormal(): void {
         prompt = false;
         GameMode.enabled = true;
-        PowerProfiles.profile = PowerProfile.Performance;
+        PowerProfiles.profile = PowerProfile.Balanced;
     }
 
     // Jugar en la tele (si está conectada) o en el portátil. Se recuerda entre sesiones.
@@ -235,10 +235,12 @@ Scope {
         ownGameMode = !GameMode.enabled;
         GameMode.enabled = true;
         prevProfile = PowerProfiles.profile;
-        PowerProfiles.profile = PowerProfile.Performance;
+        PowerProfiles.profile = PowerProfile.Balanced;
         ownDnd = !Notifs.dnd;
         Notifs.dnd = true;
         enteredAt = new Date();
+        if (playing)
+            summoned = true;
         if (hdmiTvScreen !== null && playOnTv)
             tvSetup();
         else if (hdmiTvScreen !== null)
@@ -287,9 +289,15 @@ Scope {
             lauraStoppedForGame = false;
         }
         if (!keepGameMode) {
-            if (ownGameMode)
-                GameMode.enabled = false;
-            PowerProfiles.profile = prevProfile;
+            GameMode.enabled = false;
+            ownGameMode = false;
+            if (PowerProfiles.profile === PowerProfile.Performance || prevProfile === PowerProfile.Performance)
+                PowerProfiles.profile = PowerProfile.Balanced;
+            else
+                PowerProfiles.profile = prevProfile;
+        } else {
+            if (PowerProfiles.profile === PowerProfile.Performance)
+                PowerProfiles.profile = PowerProfile.Balanced;
         }
     }
 
@@ -528,10 +536,10 @@ Scope {
             return;   // primera lectura al arrancar el shell: sin avisos
         if (st === "shaders") {
             sfx("prompt");
-            Toaster.toast(qsTr("Precompilando shaders"), qsTr("Hookshot sigue en segundo plano: puedes usar el PC mientras tanto"), "deployed_code");
+            Toaster.toast(qsTr("Precompilando shaders"), qsTr("Longshot sigue en segundo plano: puedes usar el PC mientras tanto"), "deployed_code");
         } else if (st === "done") {
             sfx("success");
-            Toaster.toast(qsTr("Hookshot actualizado"), qsTr("Versión %1 lista para jugar").arg(upd.latest ?? ""), "check_circle");
+            Toaster.toast(qsTr("Longshot actualizado"), qsTr("Versión %1 lista para jugar").arg(upd.latest ?? ""), "check_circle");
             hsCheck = Object.assign({}, hsCheck, { "update": false, "current": upd.latest ?? hsCheck.current });
             updAsk = false;
             if (!hsSimulate)
@@ -539,7 +547,7 @@ Scope {
             hsSimulate = false;
         } else if (st === "error") {
             sfx("error");
-            Toaster.toast(qsTr("La actualización de Hookshot falló"), upd.error ?? "", "error");
+            Toaster.toast(qsTr("La actualización de Longshot falló"), upd.error ?? "", "error");
         }
     }
 
@@ -658,6 +666,14 @@ Scope {
     property string playlistsError: ""
     property bool playlistsNeedSpotify: false
     property string launchingPlaylistUri: ""
+    property var activePlaylist: null
+    property var playlistTracks: []
+    property bool playlistTracksLoading: false
+    property string playlistTracksError: ""
+    property var spotifyQueue: ({ "actual": null, "cola": [], "siguientes": [] })
+    property bool queueLoading: false
+    property string queueError: ""
+    property string launchingTrackUri: ""
     property var pendingSpotifyCmd: null
 
     property bool musicHudVisible: false
@@ -813,9 +829,13 @@ Scope {
     }
 
     function openSpotifyLibrary(): void {
+        activePlaylist = null;
+        playlistTracks = [];
+        playlistTracksError = "";
         spotifyLibraryOpen = true;
         sfx("dialog");
         loadPlaylists(false);
+        loadSpotifyQueue();
     }
 
     function loadPlaylists(launchIfClosed: bool): void {
@@ -936,6 +956,152 @@ Scope {
         }
     }
 
+    function openPlaylistTracks(pl: var): void {
+        const uri = pl?.uri ?? "";
+        if (!uri)
+            return;
+        activePlaylist = pl;
+        playlistTracks = [];
+        playlistTracksError = "";
+        playlistTracksLoading = true;
+        playlistTracksProc.command = [spotifyTele, "playlist", "ver", uri];
+        playlistTracksProc.running = true;
+    }
+
+    function closePlaylistTracks(): void {
+        activePlaylist = null;
+        playlistTracks = [];
+        playlistTracksError = "";
+        playlistTracksLoading = false;
+    }
+
+    Process {
+        id: playlistTracksProc
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const j = JSON.parse(text);
+                    if (j && j.ok) {
+                        root.playlistTracks = j.canciones ?? [];
+                        root.playlistTracksError = "";
+                    } else {
+                        root.playlistTracksError = (j && j.error) ? j.error : qsTr("No se pudieron cargar las canciones");
+                    }
+                } catch (e) {
+                    root.playlistTracksError = qsTr("Error al leer las canciones");
+                }
+                root.playlistTracksLoading = false;
+            }
+        }
+        onExited: code => {
+            if (root.playlistTracksLoading) {
+                root.playlistTracksLoading = false;
+                if (code !== 0 && !root.playlistTracksError)
+                    root.playlistTracksError = qsTr("Spotify no respondió");
+            }
+        }
+    }
+
+    function loadSpotifyQueue(): void {
+        if (queueLoadProc.running)
+            return;
+        queueLoading = true;
+        queueError = "";
+        queueLoadProc.running = true;
+    }
+
+    Process {
+        id: queueLoadProc
+
+        command: [root.spotifyTele, "cola", "ver"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const j = JSON.parse(text);
+                    if (j && j.ok) {
+                        root.spotifyQueue = {
+                            "actual": j.actual ?? null,
+                            "cola": j.cola ?? [],
+                            "siguientes": j.siguientes ?? []
+                        };
+                        root.queueError = "";
+                    } else {
+                        root.queueError = (j && j.error) ? j.error : qsTr("No se pudo cargar la cola");
+                    }
+                } catch (e) {
+                    root.queueError = qsTr("Error al leer la cola");
+                }
+                root.queueLoading = false;
+            }
+        }
+        onExited: code => {
+            if (root.queueLoading) {
+                root.queueLoading = false;
+                if (code !== 0 && !root.queueError)
+                    root.queueError = qsTr("Spotify no respondió");
+            }
+        }
+    }
+
+    function playTrack(uri: string): void {
+        if (!uri || playTrackProc.running)
+            return;
+        launchingTrackUri = uri;
+        playTrackProc.command = [spotifyTele, "poner", uri, "--tipo", "cancion", "--donde", "actual"];
+        playTrackProc.running = true;
+    }
+
+    Process {
+        id: playTrackProc
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let ok = false;
+                try {
+                    const j = JSON.parse(text);
+                    ok = !!(j && j.ok);
+                    if (ok && j.ahora) {
+                        root.spotifyState = Object.assign({ "abierto": true }, j.ahora);
+                        if (j.ahora.me_gusta !== undefined && j.ahora.me_gusta !== null)
+                            root.spotifyLiked = !!j.ahora.me_gusta;
+                    } else if (!ok) {
+                        root.sfx("error");
+                    }
+                } catch (e) {
+                    root.sfx("error");
+                }
+                root.launchingTrackUri = "";
+                if (ok) {
+                    root.refreshSpotifyState();
+                    root.loadSpotifyQueue();
+                }
+            }
+        }
+        onExited: code => {
+            if (root.launchingTrackUri) {
+                root.launchingTrackUri = "";
+                if (code !== 0)
+                    root.sfx("error");
+            }
+        }
+    }
+
+    function queueTrack(uri: string, title: string): void {
+        if (!uri)
+            return;
+        runSpotifyCmd(["control", "cola", uri]);
+        Toaster.toast(qsTr("Añadida a la cola"), title || qsTr("Canción en cola"), "queue_music");
+        queueRefreshDelay.restart();
+    }
+
+    Timer {
+        id: queueRefreshDelay
+
+        interval: 600
+        onTriggered: root.loadSpotifyQueue()
+    }
+
     // Mini-reproductor (LB + ↓).
     function toggleMusicHud(): void {
         if (musicHudVisible) {
@@ -1054,10 +1220,12 @@ Scope {
     }
 
     // --- mando ---
+    property bool padRestart: false
+
     Process {
         id: watcher
 
-        running: true
+        running: !PowerSaving.active && !root.padRestart
         stdinEnabled: true
         command: [`${Quickshell.env("HOME")}/.local/bin/gamepad-watch`]
         onRunningChanged: if (running)
@@ -1081,14 +1249,17 @@ Scope {
                     root.handleHold(arg);
             }
         }
-        onExited: restartWatcher.start()
+        onExited: if (!PowerSaving.active) {
+            root.padRestart = true;
+            restartWatcher.start();
+        }
     }
 
     Timer {
         id: restartWatcher
 
         interval: 3000
-        onTriggered: watcher.running = true
+        onTriggered: root.padRestart = false
     }
 
     // Home mantenido: hablar con Laura sin soltar el mando (también jugando).
@@ -1264,6 +1435,14 @@ except Exception: pass`]);
                 root.restoreLauraAfterGame();
                 root.playing = false;
                 root.summoned = false;
+                if (!root.active) {
+                    GameMode.enabled = false;
+                    root.ownGameMode = false;
+                    if (PowerProfiles.profile === PowerProfile.Performance || root.prevProfile === PowerProfile.Performance)
+                        PowerProfiles.profile = PowerProfile.Balanced;
+                    else
+                        PowerProfiles.profile = root.prevProfile;
+                }
             }
         }
     }

@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
@@ -39,6 +40,8 @@ Singleton {
         } else {
             Hypr.extras.message("reload");
             modoJuegoProc.exec(["/home/alberviz/.local/bin/modo-juego", "off_from_qs"]);
+            if (PowerProfiles.profile === PowerProfile.Performance)
+                PowerProfiles.profile = PowerProfile.Balanced;
             if (GlobalConfig.utilities.toasts.gameModeChanged)
                 Toaster.toast(Tr.tr("Game mode disabled"), Tr.tr("Hyprland settings restored"), "gamepad");
         }

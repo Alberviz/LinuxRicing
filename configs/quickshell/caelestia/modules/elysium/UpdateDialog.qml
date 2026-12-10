@@ -109,7 +109,7 @@ Item {
                     }
 
                     StyledText {
-                        text: qsTr("Hookshot %1").arg(root.c.latest ?? "")
+                        text: qsTr("Longshot %1").arg(root.c.latest ?? "")
                         color: Colours.palette.m3onSurface
                         font.family: Tokens.font.title.large.family
                         font.pointSize: 26

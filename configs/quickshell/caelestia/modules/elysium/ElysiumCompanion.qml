@@ -497,7 +497,7 @@ PanelWindow {
 
                             StyledText {
                                 Layout.fillWidth: true
-                                text: qsTr("Actualizando Hookshot")
+                                text: qsTr("Actualizando Longshot")
                                 color: Colours.palette.m3onSurface
                                 font: Tokens.font.title.small
                             }

@@ -93,7 +93,16 @@ game_off() {
     fi
     rm -f "$LAURA_DISABLED_ELYSIUM"
 
-    # 2. Sincronizar Caelestia Quickshell si no venimos de ahí
+    # 2. Restaurar perfil de energía a balanced si quedó en performance
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+        local cur_prof
+        cur_prof=$(powerprofilesctl get 2>/dev/null || true)
+        if [ "$cur_prof" = "performance" ]; then
+            powerprofilesctl set balanced >/dev/null 2>&1 || true
+        fi
+    fi
+
+    # 3. Sincronizar Caelestia Quickshell si no venimos de ahí
     if [ "$from_qs" -eq 0 ]; then
         if command -v qs >/dev/null 2>&1; then
             local qs_st

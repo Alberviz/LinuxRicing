@@ -14,7 +14,8 @@ Singleton {
 
     property var upd: ({})
     property bool updAlive: false
-    readonly property bool updating: ["downloading", "building", "shaders"].indexOf(upd.state ?? "") >= 0 && updAlive
+    readonly property bool updInProgress: ["downloading", "building", "shaders"].indexOf(upd.state ?? "") >= 0
+    readonly property bool updating: updInProgress && updAlive && !PowerSaving.active
     readonly property string state: upd.state ?? ""
     readonly property string stage: upd.stage ?? ""
     readonly property string text: upd.text ?? ""
@@ -45,7 +46,7 @@ Singleton {
 
         interval: 2500
         repeat: true
-        running: true
+        running: root.updInProgress && !PowerSaving.active
         triggeredOnStart: true
         onTriggered: updAliveProc.running = true
     }
@@ -67,13 +68,13 @@ Singleton {
 
         if (state === "done") {
             Toaster.toast(
-                qsTr("Hookshot actualizado"),
+                qsTr("Longshot actualizado"),
                 qsTr("Versión %1 lista para jugar").arg(root.version || qsTr("nueva")),
                 "check_circle"
             );
         } else if (state === "error") {
             Toaster.toast(
-                qsTr("Error actualizando Hookshot"),
+                qsTr("Error actualizando Longshot"),
                 upd.error || qsTr("Ocurrió un error durante la actualización"),
                 "error"
             );
@@ -88,12 +89,12 @@ Singleton {
         if (stage === "shaders") {
             Toaster.toast(
                 qsTr("Precompilando shaders"),
-                qsTr("Hookshot continúa en segundo plano (puedes usar el escritorio normalmente)"),
+                qsTr("Longshot continúa en segundo plano (puedes usar el escritorio normalmente)"),
                 "deployed_code"
             );
         } else if (stage === "compile") {
             Toaster.toast(
-                qsTr("Compilando Hookshot"),
+                qsTr("Compilando Longshot"),
                 (root.text || qsTr("Compilación en segundo plano")) + (root.files ? ` (${root.files[0]}/${root.files[1]})` : ""),
                 "build"
             );

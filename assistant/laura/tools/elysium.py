@@ -31,8 +31,8 @@ def elysium(accion: str) -> dict:
 
 
 @tool("jugar",
-      "Lanza un juego en Elysium (entra en el modo consola si hace falta). «ponme el Zelda», «quiero jugar al Ocarina», «abre Hookshot».",
-      {"juego": {"type": "string", "description": "nombre o parte del nombre: zelda, ocarina, hookshot…"}},
+      "Lanza un juego en Elysium (entra en el modo consola si hace falta). «ponme el Zelda», «quiero jugar al Ocarina», «abre Longshot».",
+      {"juego": {"type": "string", "description": "nombre o parte del nombre: zelda, ocarina, longshot, hookshot…"}},
       required=["juego"], icon="sports_esports")
 def jugar(juego: str) -> dict:
     ok, out = _ipc("play", juego)
