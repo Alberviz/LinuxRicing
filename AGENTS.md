@@ -47,14 +47,30 @@ quedan **obsoletos**: no crees notas de tarea ni escribas bitácoras ahí. Si en
 ## Conocimiento de hardware
 
 `hardware/<dispositivo>/` es la **fuente canónica** de los protocolos de ingeniería
-inversa (IDs USB, opcodes, payloads, checksums). `docs/` ya **no** lleva specs de
-dispositivo. El vault guarda la narrativa/diario y **enlaza** a `hardware/` en vez de
-duplicar opcodes. Si actualizas un protocolo, hazlo en `hardware/` y deja el vault como
-relato.
+inversa (IDs USB, opcodes, payloads, checksums): un `README.md` (identidad + estado +
+historia) y un `PROTOCOL.md` (spec) por dispositivo, más `captures/` con los `.pcapng`.
+`docs/` ya **no** lleva specs de dispositivo — solo runbooks, traspasos y planes. El
+vault enlaza a `hardware/` en vez de duplicar opcodes.
+
+## Captura USB / ingeniería inversa de hardware en Windows
+
+Si trabajas en la máquina Windows y el objetivo es capturar tráfico USB (protocolo del
+dongle Akko, base MCHOSE, etc.), **lee primero `docs/WINDOWS_USB_CAPTURE_RUNBOOK.md`**.
+Contiene el entorno verificado, el comando de captura que funciona, el fallo conocido de
+USBPcap en esta build de Windows (que ya costó una sesión entera), y qué está resuelto
+(`hardware/akko-5075b-plus/USB_FINDINGS_2.4G.md`) y qué no (per-key dinámico). Las
+capturas `.pcapng` van en `hardware/<dispositivo>/captures/`.
 
 ## Copias que deben ir idénticas
 
 - `rgb/mchose-battery` ⇔ `widgets/mchose-battery` (verificar con `diff -q`, sin salida).
+
+El widget de escritorio (`Background.qml` y sus componentes `Desktop*`, `Deck*`,
+`DeviceItem`, `TaskRow`) vive **solo** en
+`configs/quickshell/caelestia/modules/background/`; ya no hay copia en `widgets/`.
+`install.sh` despliega toda esa carpeta. `widgets/` conserva únicamente los
+helpers ejecutables (`gtasks`, `desktop-deck-helper`, `display-selector`,
+`magichome-control`, `mchose-battery`, `cast-helper` — ver `docs/CHROMECAST.md`).
 
 ## Reinicio obligatorio del Shell tras cambios en UI/Widgets
 
@@ -66,3 +82,30 @@ relato.
      ```
   3. Comprobar que la salida confirme `INFO: Configuration Loaded` sin errores de sintaxis o propiedades QML.
 
+- **NUNCA fiarse del hot-reload de Quickshell.** La recarga in-process que dispara
+  cualquier cambio de archivo en `~/.config/quickshell/caelestia/` **fuga las
+  animaciones de la generación anterior**: los `FrameAnimation` y los bucles de
+  repintado de `Canvas` siguen vivos a 60fps como zombis. Tras ~10 recargas un
+  núcleo se clava al 100% y no se recupera («el shell va petado»). Un restart
+  limpio con la config completa vuelve a 0%. Por eso el paso 2 es **restart
+  completo, siempre** — nunca dejar que el shell se recargue solo y seguir
+  trabajando encima.
+
+- **Gatear el `running:` de toda animación.** Prohibido `FrameAnimation { running:
+  true }` incondicional. Atarlo a actividad real (visible, no en pausa, y algo
+  que de verdad se mueva). En reposo, parar el bucle del todo y repintar una vez
+  al cambiar los datos. Preferir un `Timer` con `interval` regulable a
+  `FrameAnimation` para poder bajar los fps cuando no hacen falta.
+
+- **`Canvas` 2D: nada de `shadowBlur` a ritmo de animación** — es un gaussian
+  por-píxel en el hilo GUI. Para resplandores, gradiente radial; para algo más
+  pesado, `ShaderEffect` / `Shape` en GPU.
+
+
+## Pruebas visuales en la Tele (segundo monitor de los agentes)
+
+Toda prueba que haya que ver (animaciones Quickshell/QML, dev servers, webs, renders, capturas) va a la **Tele**
+con `tele-agent` (`ensure|status|run|open|screenshot|off`), dejando el monitor del portátil de Alberto intacto.
+Guía y reglas: `~/.claude-alberto/docs/tele-agent.md` y `docs/TELE-SOFA.md`. Excepción: el propio shell de
+Quickshell vive en el portátil y se reinicia como se indica arriba; lo que se prueba aparte (ventanas de prueba,
+webs, demos) sí va a la Tele.

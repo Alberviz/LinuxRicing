@@ -102,3 +102,11 @@ helpers ejecutables (`gtasks`, `desktop-deck-helper`, `display-selector`,
   por-píxel en el hilo GUI. Para resplandores, gradiente radial; para algo más
   pesado, `ShaderEffect` / `Shape` en GPU.
 
+
+## Pruebas visuales en la Tele (segundo monitor de los agentes)
+
+Toda prueba que haya que ver (animaciones Quickshell/QML, dev servers, webs, renders, capturas) va a la **Tele**
+con `tele-agent` (`ensure|status|run|open|screenshot|off`), dejando el monitor del portátil de Alberto intacto.
+Guía y reglas: `~/.claude-alberto/docs/tele-agent.md` y `docs/TELE-SOFA.md`. Excepción: el propio shell de
+Quickshell vive en el portátil y se reinicia como se indica arriba; lo que se prueba aparte (ventanas de prueba,
+webs, demos) sí va a la Tele.
