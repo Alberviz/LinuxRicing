@@ -1,0 +1,67 @@
+@font-face{font-family:Geist;src:url(/fonts/geist.ttf);font-weight:100 900}
+@font-face{font-family:GMono;src:url(/fonts/geist-mono.ttf);font-weight:100 900}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0b0b0b;overflow:hidden}
+.stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden;
+  --cream:#f3ecc8;--cream-2:rgba(243,236,200,.62);--cream-3:rgba(243,236,200,.32);--teal:#86cbc4;--hot:#ee8462;
+  color:var(--cream);font-family:Geist,sans-serif;font-variant-numeric:tabular-nums}
+.bgimg{position:absolute;inset:0;width:100%;height:100%}
+.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.col{position:absolute;top:0;bottom:0}
+.mono{font-family:GMono,monospace}
+.lab{font:600 17px GMono,monospace;letter-spacing:.32em;color:var(--teal);text-transform:uppercase;display:flex;align-items:center;gap:14px}
+.lab::after{content:"";flex:1;height:1px;background:var(--cream-3)}
+
+/* ---------- A · cabina ---------- */
+.va .left{left:92px;width:470px}
+.va .right{right:92px;width:470px}
+.va .clock{position:absolute;top:96px;font:500 148px/1 GMono,monospace;letter-spacing:-.04em}
+.va .date{position:absolute;top:262px;font:500 21px GMono,monospace;letter-spacing:.22em;color:var(--cream-2);text-transform:uppercase}
+.va .mis{position:absolute;top:356px;left:0;right:0}
+.va .mis .what{font:750 70px/1 Geist,sans-serif;letter-spacing:-.02em;margin-top:22px;text-transform:uppercase}
+.va .mis .cd{font:500 44px GMono,monospace;color:var(--teal);margin-top:14px}
+.va .mis .where{font:400 21px GMono,monospace;color:var(--cream-2);margin-top:8px}
+.va .log{position:absolute;top:640px;left:0;right:0}
+.va .row{display:grid;grid-template-columns:90px 1fr auto;gap:14px;align-items:baseline;font:500 25px/1.75 Geist,sans-serif;white-space:nowrap}
+.va .row .tm{font:500 23px GMono,monospace;color:var(--cream-2)}
+.va .row .nm{overflow:hidden;text-overflow:ellipsis}
+.va .row.done{color:var(--cream-3)} .va .row.done .tm{color:var(--cream-3)}
+.va .row .st{font:600 17px GMono,monospace;letter-spacing:.12em}
+.va .row.next .st{color:var(--teal)}
+.va .row .late{color:var(--hot)}
+.va .obj{position:absolute;top:96px;left:0;right:0}
+.va .obj .row{grid-template-columns:44px 1fr auto;font-size:27px}
+.va .obj .row .tm{color:var(--teal)}
+.va .arm{position:absolute;top:520px;left:0;right:0}
+.va .gauge{display:grid;grid-template-columns:150px 1fr 92px;align-items:center;gap:18px;margin-top:22px;font:500 24px Geist,sans-serif}
+.va .gauge .seg{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;height:22px}
+.va .gauge .seg i{background:var(--cream-3);opacity:.45;transform:skewX(-18deg)}
+.va .gauge .seg i.on{background:var(--cream);opacity:1}
+.va .gauge.lo .seg i.on{background:var(--hot)} .va .gauge.lo .v{color:var(--hot)}
+.va .gauge .v{font:500 26px GMono,monospace;text-align:right}
+.va .gauge .sub{grid-column:1/-1;font:400 16px GMono,monospace;color:var(--cream-3);margin-top:-12px;letter-spacing:.06em}
+.va .gauge.off{color:var(--cream-3)} .va .gauge.off .v{color:var(--cream-3)}
+.va .ene{position:absolute;top:760px;left:0;right:0}
+.va .bk{position:absolute;width:26px;height:26px;border-color:var(--cream-2);border-style:solid;border-width:0}
+
+/* ---------- B · cartel ---------- */
+.vb .left{left:0;width:560px}
+.vb .right{right:96px;width:470px}
+.vb .clock{position:absolute;left:-30px;top:540px;transform:translateY(-50%) rotate(-90deg) translateX(-50%);transform-origin:0 0;font:800 300px/0.8 Geist,sans-serif;letter-spacing:-.05em;white-space:nowrap}
+.vb .clockw{position:absolute;left:120px;top:540px;transform:translate(-50%,-50%) rotate(-90deg);font:800 290px/1 Geist,sans-serif;letter-spacing:-.05em;white-space:nowrap}
+.vb .side{position:absolute;left:300px;top:110px;bottom:110px;width:220px;display:flex;flex-direction:column;justify-content:space-between}
+.vb .side .big{font:800 46px/1 Geist,sans-serif;letter-spacing:.42em;text-transform:uppercase}
+.vb .side .small{font:500 18px/1.6 GMono,monospace;letter-spacing:.16em;color:var(--cream-2);text-transform:uppercase}
+.vb .side .small b{color:var(--cream);font-weight:600}
+.vb .side .small .lo{color:var(--hot)}
+.vb .head{position:absolute;top:100px;left:0;right:0;font:800 22px GMono,monospace;letter-spacing:.5em;color:var(--teal)}
+.vb .nx{position:absolute;top:150px;left:0;right:0}
+.vb .nx .what{font:800 92px/.95 Geist,sans-serif;letter-spacing:-.03em;text-transform:uppercase}
+.vb .nx .cd{font:700 34px Geist,sans-serif;color:var(--teal);margin-top:16px;letter-spacing:.04em;text-transform:uppercase}
+.vb .lineup{position:absolute;top:400px;left:0;right:0}
+.vb .lineup .r{display:flex;gap:18px;align-items:baseline;font:700 27px/1.6 Geist,sans-serif;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden}
+.vb .lineup .r .tm{font:500 22px GMono,monospace;color:var(--cream-2);flex:none;width:72px}
+.vb .lineup .r .nm{overflow:hidden;text-overflow:ellipsis}
+.vb .lineup .r.done{color:var(--cream-3);text-decoration:line-through;text-decoration-thickness:2px}
+.vb .lineup .r .late{flex:none;margin-left:auto;font:600 18px GMono,monospace;color:var(--hot);text-decoration:none}
+.vb .lineup .sep{height:28px}

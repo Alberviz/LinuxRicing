@@ -1,0 +1,49 @@
+@font-face{font-family:SerifD;src:url(/fonts/serif-display.ttf);font-weight:700}
+@font-face{font-family:SerifT;src:url(/fonts/serif.ttf);font-weight:700}
+@font-face{font-family:SerifT;src:url(/fonts/serif-regular.ttf);font-weight:400}
+@font-face{font-family:Symbols;src:url(/fonts/symbols.ttf);font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0b0b0c;overflow:hidden}
+.stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden;
+  --paper:#efeadf;--paper-2:rgba(239,234,223,.72);--sumi:#141312;--sumi-2:rgba(20,19,18,.66);--shu:#c4422d;
+  font-family:SerifT,serif;font-variant-numeric:lining-nums tabular-nums}
+.bgimg,.fg{position:absolute;inset:0;width:100%;height:100%}
+.ms{font-family:Symbols;font-weight:400;line-height:1;font-variation-settings:"FILL" 1,"wght" 500,"opsz" 24}
+
+.clock{position:absolute;right:56px;top:150px;text-align:right;color:var(--paper)}
+.clock .t{font:700 320px/1 SerifD,serif;letter-spacing:-.02em;opacity:.93}
+.clock .d{font:700 30px SerifT,serif;letter-spacing:.14em;text-transform:uppercase;color:var(--paper-2);margin-bottom:-14px;padding-right:12px}
+
+.sky{position:absolute;left:120px;top:118px;width:900px;color:var(--paper)}
+.sky .k{font:700 26px SerifT,serif;letter-spacing:.16em;text-transform:uppercase;color:var(--paper-2)}
+.sky .h{display:flex;align-items:center;gap:30px;margin-top:10px}
+.sky .what{font:700 120px/1 SerifD,serif;letter-spacing:-.015em}
+.seal{display:inline-grid;place-items:center;flex:none;width:124px;height:124px;border-radius:14px;background:var(--shu);color:#f6ecdf;
+  font:700 34px/1.05 SerifT,serif;text-align:center;transform:rotate(-4deg);box-shadow:inset 0 0 0 5px rgba(246,236,223,.22);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.9'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23n)'/%3E%3C/svg%3E") center/100% 100%}
+.seal small{display:block;font-size:20px;font-weight:400;letter-spacing:.06em;opacity:.9}
+.sky .where{font:400 30px SerifT,serif;color:var(--paper-2);margin-top:14px}
+
+.ink{position:absolute;left:120px;top:470px;display:grid;grid-template-columns:560px 470px;gap:0 60px;color:var(--sumi)}
+.ink h4{font:700 22px SerifT,serif;letter-spacing:.18em;text-transform:uppercase;color:var(--sumi-2);margin-bottom:10px}
+.ink .r{display:flex;align-items:baseline;gap:16px;font:700 30px/1.55 SerifT,serif;white-space:nowrap;min-width:0}
+.ink .r .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ink .r .late{margin-left:auto;flex:none}
+.ink .r .tm{width:86px;flex:none;color:var(--sumi-2)}
+.ink .r.done{color:var(--sumi-2);text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:rgba(20,19,18,.45)}
+.ink .r.done .tm{text-decoration:none}
+.ink .r .late{font:700 20px SerifT,serif;color:var(--shu);letter-spacing:.04em}
+.ink .r .p1{display:inline-block;flex:none;width:12px;height:12px;border-radius:50%;background:var(--shu);transform:translateY(-6px)}
+
+.ground{position:absolute;left:120px;bottom:30px;display:flex;align-items:center;gap:46px;color:var(--paper);font:700 34px SerifT,serif}
+.ground .g{display:flex;align-items:center;gap:12px}
+.ground .ms{font-size:34px;color:var(--paper-2)}
+.ground .g.lo{color:#ff9d86}.ground .g.off{color:rgba(239,234,223,.4)}.ground .g.off .ms{color:rgba(239,234,223,.3)}
+.ground .sep{width:2px;height:34px;background:rgba(239,234,223,.25)}
+.ground small{font-size:22px;font-weight:400;color:var(--paper-2);margin-left:2px}
+
+.sun{position:absolute;left:1334px;top:905px;width:0;height:0}
+.sun svg{position:absolute;left:-90px;top:-90px;width:180px;height:180px;overflow:visible}
+.sun .lab{position:absolute;right:92px;top:-96px;text-align:right;color:var(--sumi);white-space:nowrap}
+.sun .lab b{display:block;font:700 46px/1 SerifD,serif}
+.sun .lab span{font:400 22px SerifT,serif;color:var(--sumi-2)}

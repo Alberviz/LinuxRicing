@@ -9,6 +9,9 @@ const FONTS: Record<string, string> = {
   "geist.ttf": HOME + "/.local/share/fonts/glosa/Geist[wght].ttf",
   "geist-mono.ttf": HOME + "/.local/share/fonts/glosa/GeistMono[wght].ttf",
   "symbols.ttf": "/usr/share/fonts/TTF/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf",
+  "serif-display.ttf": "/usr/share/fonts/noto/NotoSerifDisplay-Bold.ttf",
+  "serif.ttf": "/usr/share/fonts/noto/NotoSerif-Bold.ttf",
+  "serif-regular.ttf": "/usr/share/fonts/noto/NotoSerif-Regular.ttf",
 };
 const IMG = /\.(png|jpe?g|webp)$/i;
 
@@ -91,7 +94,10 @@ async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const p = decodeURIComponent(url.pathname);
   if (p === "/" || p === "/index.html") return file(HERE + "index.html", TYPES.html);
-  if (p === "/app.js" || p === "/app.css") return file(HERE + p.slice(1), TYPES[p.split(".").pop()!]);
+  if (p === "/escena") return file(HERE + "escena.html", TYPES.html);
+  if (p === "/lady") return file(HERE + "lady.html", TYPES.html);
+  if (p.startsWith("/escenas/") && !p.slice(9).includes("/")) return file(CACHE + p, "image/png", 3600);
+  if (p === "/app.js" || p === "/app.css" || p === "/escena.js" || p === "/escena.css" || p === "/lady.js" || p === "/lady.css") return file(HERE + p.slice(1), TYPES[p.split(".").pop()!]);
   if (p.startsWith("/fonts/") && FONTS[p.slice(7)]) return file(FONTS[p.slice(7)], "font/ttf", 86400);
   if (p === "/api/wallpapers") return Response.json(await wallpapers());
   if (p === "/api/data") return Response.json(await data());
