@@ -9,16 +9,17 @@
   "blocks": [
     {
       "type": "clock",
-      "cx": 960,
-      "y": 96,
-      "size": 210,
+      "cx": 975,
+      "y": 284,
+      "size": 262,
       "weight": 650,
-      "tracking": -0.045
+      "tracking": -0.045,
+      "behind": true
     },
     {
       "type": "date",
-      "cx": 960,
-      "y": 372
+      "cx": 975,
+      "y": 282
     },
     {
       "type": "stack",
@@ -41,17 +42,17 @@
     },
     {
       "type": "focus",
-      "x": 1340,
+      "x": 1370,
       "y": 150,
-      "w": 480,
+      "w": 450,
       "size": 25,
       "rowHeight": 44
     },
     {
       "type": "music",
-      "x": 1340,
+      "x": 1370,
       "y": 450,
-      "w": 440
+      "w": 420
     },
     {
       "type": "battery",
@@ -69,9 +70,9 @@
     },
     {
       "type": "ai",
-      "x": 1340,
+      "x": 1370,
       "y": 860,
-      "w": 480,
+      "w": 450,
       "size": 22,
       "nameWidth": 110,
       "barHeight": 16,
@@ -82,5 +83,6 @@
         "accent": "#e0574a"
       }
     }
-  ]
+  ],
+  "foreground": "fuji-monocromo.fg.png"
 }

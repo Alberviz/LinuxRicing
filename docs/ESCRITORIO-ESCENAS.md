@@ -94,10 +94,14 @@ Abrir Olimpo cuando ya está abierto crea una segunda ventana: la PWA aún no de
 4. Escribe el JSON en `configs/caelestia/escenas/`, cópialo a `~/.config/caelestia/escenas/`, pon el fondo
    (`caelestia wallpaper -f <ruta>`) y el modo Escritorio (`qs -c caelestia ipc call desktop setMode escritorio`).
 5. **Si quieres profundidad** (reloj detrás del paisaje): `tools/escena-recorte.py <fondo> <salida.png> --fila F
-   --umbral U [--ventana 8] [--x0 X --x1 X] [--claro]` baja por cada columna desde la fila `F` hasta que la luminancia
-   cae `U` por debajo del mínimo de las `ventana` filas anteriores (los brillos, como un aro de neón, no cuentan) y deja
-   opaco lo de debajo, con el borde suavizado. Ejemplo: `purple-circle-mountain` usa `--fila 330 --umbral 5 --ventana 8
-   --x0 560 --x1 1360`. El PNG va junto al JSON.
+   --umbral U [--ventana 8] [--x0 X --x1 X] [--sentido oscuro|claro|ambos] [--suavizado 9]` baja por cada columna desde
+   la fila `F` hasta que la luminancia se sale `U` del rango de las `ventana` filas anteriores y deja opaco lo de debajo,
+   con el borde suavizado. `--sentido` dice hacia dónde cuenta el salto: `oscuro` (por defecto; los brillos, como un aro
+   de neón, no cuentan), `claro`, o `ambos` cuando el primer plano mezcla zonas más claras y más oscuras que el cielo
+   (una cumbre nevada con laderas en sombra). Si queda algún pico suelto (una mota en el cielo), sube `--suavizado`.
+   Ejemplos: `purple-circle-mountain` usa `--fila 330 --umbral 5 --ventana 8 --x0 560 --x1 1360`; `fuji-monocromo` usa
+   `--fila 200 --umbral 6 --sentido ambos --suavizado 31`, con el reloj (`behind`) centrado en la cumbre para que la
+   montaña tape un tercio de las cifras. El PNG va junto al JSON.
 6. **Captura y revisa** (`grim -o eDP-2 captura.png` con un workspace vacío delante): nada tapando la figura, nada
    cortado, ningún trazo de la imagen cruzando texto. Ajusta el JSON y el cambio se ve al momento.
 

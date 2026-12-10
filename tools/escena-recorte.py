@@ -11,12 +11,15 @@ def cargar(ruta):
     return ImageOps.fit(im, (W, H), Image.LANCZOS)
 
 
-def borde_por_columna(lum, fila, umbral, ventana):
+def borde_por_columna(lum, fila, umbral, ventana, sentido):
     borde = np.full(W, H, dtype=np.float32)
     vivo = np.ones(W, dtype=bool)
     for y in range(fila + ventana, H):
-        ref = lum[y - ventana:y].min(axis=0)
-        golpe = vivo & (ref - lum[y] > umbral)
+        previas = lum[y - ventana:y]
+        oscuro = previas.min(axis=0) - lum[y] > umbral
+        claro = lum[y] - previas.max(axis=0) > umbral
+        salto = {"oscuro": oscuro, "claro": claro, "ambos": oscuro | claro}[sentido]
+        golpe = vivo & salto
         borde[golpe] = y - ventana / 2
         vivo &= ~golpe
         if not vivo.any():
@@ -44,7 +47,7 @@ def main():
     ap.add_argument("--umbral", type=float, default=14.0, help="caída de luminancia (0-255) respecto al cielo a partir de la cual empieza el primer plano")
     ap.add_argument("--x0", type=int, default=0, help="primera columna con primer plano")
     ap.add_argument("--x1", type=int, default=W, help="columna final (exclusiva)")
-    ap.add_argument("--claro", action="store_true", help="el primer plano es más claro que el cielo (por defecto, más oscuro; los brillos del lado contrario, como un aro de neón, se ignoran)")
+    ap.add_argument("--sentido", choices=["oscuro", "claro", "ambos"], default="oscuro", help="si el primer plano es más oscuro que el cielo, más claro, o ambos (una cumbre nevada con laderas en sombra); con un solo sentido se ignoran los brillos del contrario, como un aro de neón")
     ap.add_argument("--ventana", type=int, default=8, help="filas hacia arriba con las que se compara cada píxel (un degradado lento del cielo no cuenta como borde)")
     ap.add_argument("--suavizado", type=int, default=9, help="ancho (columnas) del suavizado del borde")
     ap.add_argument("--difuminado", type=float, default=1.0, help="radio del desenfoque final del borde")
@@ -52,9 +55,7 @@ def main():
 
     img = cargar(a.fondo)
     lum = np.asarray(img.convert("L")).astype(np.float32)
-    if a.claro:
-        lum = 255 - lum
-    borde = suavizar(borde_por_columna(lum, a.fila, a.umbral, a.ventana), a.suavizado)
+    borde = suavizar(borde_por_columna(lum, a.fila, a.umbral, a.ventana, a.sentido), a.suavizado)
     filas = np.arange(H, dtype=np.float32)[:, None]
     alfa = np.clip(filas - borde[None, :] + 0.5, 0, 1)
     alfa[:, : max(a.x0, 0)] = 0
