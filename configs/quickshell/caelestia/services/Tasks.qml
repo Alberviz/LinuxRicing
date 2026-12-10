@@ -3,8 +3,8 @@ pragma ComponentBehavior: Bound
 
 // Tasks — tareas de todos los repos registrados (notas de Backlog/ de Obsidian).
 // Toda la lógica vive en `tasks-index`; aquí solo se ejecuta y se expone.
-// Sin demonio: un Timer de 30 s y un refresco tras cada cambio. Quickshell no
-// tiene ~/.local/bin en el PATH, de ahí la ruta absoluta.
+// Sin demonio: un Timer de 30 s (parado en modo ahorro, ver docs/BATERIA.md) y un refresco tras
+// cada cambio. Quickshell no tiene ~/.local/bin en el PATH, de ahí la ruta absoluta.
 
 import QtQuick
 import Quickshell
@@ -139,7 +139,7 @@ Singleton {
 
     Timer {
         interval: 30000
-        running: true
+        running: !PowerSaving.active
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refresh()
