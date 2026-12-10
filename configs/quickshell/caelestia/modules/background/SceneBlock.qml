@@ -22,11 +22,24 @@ Loader {
             space: "SceneSpace.qml",
             stack: "SceneStack.qml"
         })
-    readonly property var layoutKeys: ["type", "x", "y", "w", "right", "bottom"]
+    readonly property var layoutKeys: ["type", "x", "y", "w", "right", "bottom", "cx", "theme"]
+    readonly property var override: block.theme ?? ({})
 
-    x: !positioned ? 0 : block.right !== undefined ? 1920 - block.right - width : (block.x ?? 0)
+    x: !positioned ? 0 : block.right !== undefined ? 1920 - block.right - width : block.cx !== undefined ? block.cx - width / 2 : (block.x ?? 0)
     y: !positioned ? 0 : block.bottom !== undefined ? 1080 - block.bottom - height : (block.y ?? 0)
     width: block.w ?? implicitWidth
+
+    SceneTheme {
+        id: own
+
+        ink: root.override.ink ?? root.theme.ink
+        accent: root.override.accent ?? root.theme.accent
+        hot: root.override.hot ?? root.theme.hot
+        sans: root.override.sans ?? root.theme.sans
+        mono: root.override.mono ?? root.theme.mono
+        display: root.override.display ?? root.theme.display
+        skew: root.override.skew ?? root.theme.skew
+    }
 
     Component.onCompleted: {
         const file = root.files[root.block.type];
@@ -35,7 +48,7 @@ Loader {
             return;
         }
         const props = {
-            theme: root.theme
+            theme: root.block.theme ? own : root.theme
         };
         for (const k in root.block)
             if (root.layoutKeys.indexOf(k) < 0)

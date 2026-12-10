@@ -1,0 +1,79 @@
+{
+  "wallpaper": "katana-flor-oscura.png",
+  "theme": {
+    "ink": "#ecebe6",
+    "accent": "#c9d4e0",
+    "hot": "#e0605a",
+    "display": "Geist"
+  },
+  "blocks": [
+    {
+      "type": "clock",
+      "x": 140,
+      "y": 112,
+      "size": 190,
+      "weight": 600,
+      "tracking": -0.045
+    },
+    {
+      "type": "date",
+      "x": 146,
+      "y": 344
+    },
+    {
+      "type": "focus",
+      "x": 760,
+      "y": 128,
+      "w": 520,
+      "size": 25,
+      "rowHeight": 44
+    },
+    {
+      "type": "next",
+      "x": 140,
+      "y": 440,
+      "w": 520,
+      "titleSize": 62
+    },
+    {
+      "type": "stack",
+      "x": 760,
+      "y": 440,
+      "w": 520,
+      "spacing": 18,
+      "items": [
+        {
+          "type": "battery",
+          "size": 21,
+          "nameWidth": 110,
+          "valueWidth": 84,
+          "barHeight": 14,
+          "spacing": 8
+        },
+        {
+          "type": "ai",
+          "size": 21,
+          "nameWidth": 110,
+          "valueWidth": 84,
+          "barHeight": 14,
+          "spacing": 8,
+          "showSub": false
+        }
+      ]
+    },
+    {
+      "type": "day",
+      "x": 140,
+      "y": 770,
+      "w": 520,
+      "maxRows": 4,
+      "rowHeight": 42
+    },
+    {
+      "type": "music",
+      "x": 760,
+      "y": 770,
+      "w": 520
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "wallpaper": "fuji-monocromo.jpg",
+  "theme": {
+    "ink": "#1f1f1f",
+    "accent": "#b3261e",
+    "hot": "#d4482e",
+    "display": "Geist"
+  },
+  "blocks": [
+    {
+      "type": "clock",
+      "cx": 960,
+      "y": 96,
+      "size": 210,
+      "weight": 650,
+      "tracking": -0.045
+    },
+    {
+      "type": "date",
+      "cx": 960,
+      "y": 372
+    },
+    {
+      "type": "stack",
+      "x": 120,
+      "y": 150,
+      "w": 480,
+      "spacing": 30,
+      "items": [
+        {
+          "type": "next",
+          "titleSize": 54
+        },
+        {
+          "type": "day",
+          "maxRows": 4,
+          "rowHeight": 40,
+          "size": 23
+        }
+      ]
+    },
+    {
+      "type": "focus",
+      "x": 1340,
+      "y": 150,
+      "w": 480,
+      "size": 25,
+      "rowHeight": 44
+    },
+    {
+      "type": "music",
+      "x": 1340,
+      "y": 450,
+      "w": 440
+    },
+    {
+      "type": "battery",
+      "x": 120,
+      "y": 860,
+      "w": 480,
+      "size": 22,
+      "nameWidth": 110,
+      "barHeight": 16,
+      "spacing": 12,
+      "theme": {
+        "ink": "#e9e9e6",
+        "accent": "#e0574a"
+      }
+    },
+    {
+      "type": "ai",
+      "x": 1340,
+      "y": 860,
+      "w": 480,
+      "size": 22,
+      "nameWidth": 110,
+      "barHeight": 16,
+      "spacing": 12,
+      "showSub": false,
+      "theme": {
+        "ink": "#e9e9e6",
+        "accent": "#e0574a"
+      }
+    }
+  ]
+}
