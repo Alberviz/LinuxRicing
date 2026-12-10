@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escritorio · widgets · ronda 2</title>
+<style>
+:root{
+  --chrome:#0d0d0f; --chrome-2:#16161a; --chrome-line:#26262c; --chrome-ink:#ecebe6; --chrome-mute:#8c8c93;
+  --sans:"Geist","Instrument Sans",system-ui,sans-serif; --mono:"Geist Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--chrome);color:var(--chrome-ink);font-family:var(--sans)}
+.top{height:64px;display:flex;align-items:center;gap:24px;padding:0 28px;border-bottom:1px solid var(--chrome-line)}
+.top h1{font-size:17px;font-weight:600;white-space:nowrap}
+.seg{display:flex;gap:2px;background:var(--chrome-2);padding:3px;border-radius:9px}
+.seg button{font:inherit;font-size:13px;color:var(--chrome-mute);background:none;border:0;padding:7px 13px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.seg button:hover{color:var(--chrome-ink)}
+.seg button[aria-pressed=true]{background:#2a2a30;color:var(--chrome-ink)}
+.lbl{font-size:12px;color:var(--chrome-mute);margin-right:-14px}
+.spacer{flex:1}
+.wrap{position:relative;height:calc(100% - 64px - 44px);overflow:hidden}
+.note{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:12px;color:var(--chrome-mute);border-top:1px solid var(--chrome-line)}
+.note b{color:var(--chrome-ink);font-weight:500}
+
+.stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden;border-radius:6px;background:#000 center/cover no-repeat;box-shadow:0 30px 80px -20px rgba(0,0,0,.7)}
+.stage[data-bg=lady]{background-image:url(fondos/lady.webp)}
+.stage[data-bg=tree]{background-image:url(fondos/tree.webp)}
+.stage[data-bg=noche]{background-image:url(fondos/noche.webp)}
+.cbar{position:absolute;left:0;top:0;bottom:0;width:52px;background:rgba(10,10,12,.86);display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:14px}
+.cbar i{display:block;width:8px;height:8px;border-radius:50%;background:#55555c}
+.cbar i.on{background:#d9d9d9;height:22px;border-radius:5px}
+
+/* paleta de los widgets: superficie propia para que se lean sobre cualquier fondo */
+.w{--surf:rgba(17,17,20,.86);--surf-2:rgba(255,255,255,.06);--ink:#f4f3ef;--mute:#a7a6ad;--dim:#6f6e76;
+   --go:#8fd6a5;--soon:#f5c26b;--late:#f07a6a;--accent:#cdbdff;
+   position:absolute;left:84px;top:48px;bottom:48px;width:520px;color:var(--ink);font-family:var(--sans)}
+.v{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .35s var(--ease),visibility 0s .35s}
+.v.on{opacity:1;visibility:visible;transition:opacity .35s var(--ease)}
+.icon{font-family:"Material Symbols Rounded";font-weight:400;line-height:1;font-variation-settings:"FILL" 1,"wght" 500,"opsz" 24;font-size:24px;user-select:none}
+.num{font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:var(--surf-2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:var(--ink)}
+
+/* ---- 1 · Columna sólida ---- */
+.col{height:100%;background:var(--surf);border-radius:24px;padding:32px 32px 28px;display:flex;flex-direction:column;gap:26px;backdrop-filter:blur(24px)}
+.clockrow{display:flex;align-items:flex-end;justify-content:space-between}
+.clockrow .t{font-size:76px;font-weight:600;letter-spacing:-.035em;line-height:.9}
+.clockrow .d{font-size:16px;color:var(--mute);margin-top:8px}
+.wx{display:flex;align-items:center;gap:10px;text-align:right}
+.wx .icon{font-size:44px;color:var(--soon)}
+.wx b{display:block;font-size:34px;font-weight:600;letter-spacing:-.02em}
+.wx small{font-size:13px;color:var(--mute)}
+.next{border-radius:18px;padding:20px 22px;background:color-mix(in oklab,var(--accent) 16%,transparent)}
+.next .top2{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--accent);font-weight:600}
+.next .what{font-size:38px;font-weight:650;letter-spacing:-.02em;color:var(--ink)}
+.next .where{margin-top:4px}
+.next .where{font-size:15px;color:var(--mute)}
+.next .cd{font-size:44px;font-weight:700;letter-spacing:-.03em;color:var(--ink)}
+.next .bar{margin-top:16px;background:rgba(255,255,255,.1)}
+.next .bar i{background:var(--accent);width:4%}
+.h{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:10px}
+.h .c{font-weight:500}
+.task{display:grid;grid-template-columns:26px 1fr auto;gap:12px;align-items:center;padding:9px 0;font-size:18px;font-weight:500;border-top:1px solid rgba(255,255,255,.06)}
+.task:first-of-type{border-top:0}
+.task .box{width:22px;height:22px;border-radius:7px;border:2px solid var(--dim);cursor:pointer;transition:border-color .15s,background .15s}
+.task:hover .box{border-color:var(--go);background:color-mix(in oklab,var(--go) 20%,transparent)}
+.badge{font-size:12px;font-weight:650;padding:4px 8px;border-radius:7px;white-space:nowrap}
+.badge.late{color:var(--late);background:color-mix(in oklab,var(--late) 16%,transparent)}
+.badge.soon{color:var(--soon);background:color-mix(in oklab,var(--soon) 16%,transparent)}
+.task .p{color:var(--accent);font-size:12px;font-weight:700;margin-right:8px}
+.dev{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.dev div{border-radius:14px;background:var(--surf-2);padding:12px 12px 13px;display:grid;gap:8px}
+.dev .icon{font-size:22px;color:var(--mute)}
+.dev b{font-size:22px;font-weight:650;letter-spacing:-.02em}
+.dev b small{font-size:13px;color:var(--mute);font-weight:500}
+.dev .bar{height:5px}
+.dev .ok i{background:var(--go)} .dev .lo i{background:var(--late)} .dev .md i{background:var(--soon)}
+.music{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;margin-top:auto}
+.cover{width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,#3a3550,#141218);display:grid;place-items:center;color:var(--mute)}
+.music b{display:block;font-size:18px;font-weight:600}
+.music span{font-size:14px;color:var(--mute)}
+.music .bar{grid-column:1 / -1;height:4px;margin-top:2px}
+.music .icon,.cover .icon,.play .icon{font-size:26px;color:inherit}
+.music .bar i{width:38%;background:var(--ink)}
+.play{width:46px;height:46px;border-radius:50%;background:var(--ink);color:#111;display:grid;place-items:center;border:0;cursor:pointer}
+
+/* ---- 2 · Bloques ---- */
+.stack{height:100%;display:grid;grid-template-rows:auto auto auto auto;align-content:start;gap:14px}
+.tile{background:var(--surf);border-radius:22px;padding:22px 24px;backdrop-filter:blur(24px)}
+.t-now{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
+.t-now .t{font-size:96px;font-weight:650;letter-spacing:-.04em;line-height:.85}
+.t-now .d{font-size:17px;color:var(--mute);margin-top:12px}
+.t-now .wx2{text-align:center}
+.t-now .wx2 .icon{font-size:56px;color:var(--soon)}
+.t-now .wx2 b{display:block;font-size:30px;font-weight:650}
+.t-now .wx2 small{font-size:13px;color:var(--mute)}
+.t-next{background:color-mix(in oklab,var(--accent) 22%,rgba(17,17,20,.9))}
+.t-next .row1{display:flex;justify-content:space-between;align-items:baseline}
+.t-next .lab{font-size:15px;font-weight:650;color:var(--accent)}
+.t-next .cd{font-size:64px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.t-next .cd small{font-size:28px;font-weight:600;color:var(--mute);margin-left:4px}
+.t-next .what{font-size:40px;font-weight:650;letter-spacing:-.02em}
+.t-next .where{font-size:15px;color:color-mix(in oklab,var(--ink) 70%,transparent);margin-top:2px}
+.t-focus .h{font-size:15px}
+.t-focus .big{font-size:52px;font-weight:700;letter-spacing:-.03em;line-height:1;color:var(--late)}
+.t-focus .big small{font-size:18px;color:var(--mute);font-weight:500;margin-left:8px;letter-spacing:0}
+.t-focus .task{font-size:17px}
+.t-mach{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ring{display:flex;align-items:center;gap:12px}
+.ring svg{width:52px;height:52px;flex:none}
+.ring b{font-size:22px;font-weight:650}
+.ring span{display:block;font-size:13px;color:var(--mute)}
+
+/* ---- 3 · Tablero ---- */
+.board{height:100%;background:var(--surf);border-radius:24px;padding:28px 0 24px;display:flex;flex-direction:column;backdrop-filter:blur(24px)}
+.board .head{display:flex;align-items:baseline;justify-content:space-between;padding:0 28px 18px}
+.board .head .t{font-size:64px;font-weight:650;letter-spacing:-.035em;line-height:.9}
+.board .head .d{font-size:15px;color:var(--mute);text-align:right;line-height:1.5}
+.board .head .d b{color:var(--ink);font-size:22px;font-weight:650;display:block}
+.sect{font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--dim);padding:16px 28px 8px;text-transform:uppercase}
+.line{display:grid;grid-template-columns:74px 1fr auto;gap:14px;align-items:center;padding:12px 28px;font-size:18px;font-weight:550}
+.line .tm{font:600 19px var(--mono);letter-spacing:-.02em}
+.line .st{font-size:13px;font-weight:700;padding:5px 9px;border-radius:7px;white-space:nowrap}
+.line.done{color:var(--dim)} .line.done .tm{color:var(--dim)}
+.line.done .st{color:var(--dim);background:var(--surf-2)}
+.line.nx{background:color-mix(in oklab,var(--accent) 18%,transparent);font-size:22px}
+.line.nx .tm{font-size:22px;color:var(--accent)}
+.line.nx .st{color:#111;background:var(--accent);font-size:14px}
+.line .late{color:var(--late);background:color-mix(in oklab,var(--late) 16%,transparent)}
+.line .soon{color:var(--soon);background:color-mix(in oklab,var(--soon) 16%,transparent)}
+.line .ico{font-size:22px;color:var(--mute);text-align:center}
+.board .foot{margin-top:auto;padding:16px 28px 0;display:grid;gap:14px;border-top:1px solid rgba(255,255,255,.07)}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:13px;color:var(--mute)}
+.mini b{display:block;color:var(--ink);font-size:20px;font-weight:650}
+.mini .lo b{color:var(--late)}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Widgets · ronda 2</h1>
+  <div class="seg" id="v">
+    <button data-v="1" aria-pressed="true">1 · Columna sólida</button>
+    <button data-v="2">2 · Bloques</button>
+    <button data-v="3">3 · Tablero</button>
+  </div>
+  <span class="spacer"></span>
+  <span class="lbl">Fondo</span>
+  <div class="seg" id="bg"><button data-bg="lady" aria-pressed="true">Lady</button><button data-bg="tree">Tree dark</button><button data-bg="noche">Noche</button></div>
+</div>
+<div class="wrap" id="wrap">
+<div class="stage" id="stage" data-bg="lady">
+  <div class="cbar"><i></i><i class="on"></i><i></i><i></i></div>
+  <div class="w">
+
+  <section class="v on" id="v1"><div class="col">
+    <div class="clockrow">
+      <div><div class="t num">18:19</div><div class="d">Jueves, 10 de diciembre</div></div>
+      <div class="wx"><div><b>3°</b><small>abrigo gordo</small></div><span class="icon">cloud</span></div>
+    </div>
+    <div class="next">
+      <div class="top2"><span class="what">Voleibol</span><span class="cd num">2 h 41</span></div>
+      <div class="where"><b style="color:var(--accent);font-weight:650">21:00</b> · Hala ZSOS nr 2 · partido contra TKKF</div>
+      <div class="bar"><i></i></div>
+    </div>
+    <div>
+      <div class="h"><span>Foco de hoy</span><span class="c">5 tareas · 5 vencidas</span></div>
+      <div class="task"><span class="box"></span><span><span class="p">P1</span>Parcial de Probabilidad</span><span class="badge late">10 días</span></div>
+      <div class="task"><span class="box"></span><span><span class="p">P1</span>Visita de mis padres</span><span class="badge late">5 días</span></div>
+      <div class="task"><span class="box"></span><span>Terminar lo del banco</span><span class="badge late">5 días</span></div>
+      <div class="task"><span class="box"></span><span>Poner una lavadora</span><span class="badge late">18 días</span></div>
+      <div class="task"><span class="box"></span><span>Limpiar la habitación</span><span class="badge late">18 días</span></div>
+    </div>
+    <div>
+      <div class="h"><span>Máquina</span><span class="c">LED encendido</span></div>
+      <div class="dev">
+        <div class="ok"><span class="icon">headphones</span><b class="num">72<small>%</small></b><span class="bar"><i style="width:72%"></i></span></div>
+        <div class="lo"><span class="icon">mouse</span><b class="num">14<small>%</small></b><span class="bar"><i style="width:14%"></i></span></div>
+        <div class="ok"><span class="icon">keyboard</span><b class="num">88<small>%</small></b><span class="bar"><i style="width:88%"></i></span></div>
+        <div class="md"><span class="icon">auto_awesome</span><b class="num">21<small>%</small></b><span class="bar"><i style="width:21%"></i></span></div>
+      </div>
+    </div>
+    <div class="music">
+      <div class="cover"><span class="icon">music_note</span></div>
+      <div><b>Day One</b><span>Hans Zimmer · Interstellar</span></div>
+      <button class="play" aria-label="Pausa"><span class="icon">pause</span></button>
+      <span class="bar"><i></i></span>
+    </div>
+  </div></section>
+
+  <section class="v" id="v2"><div class="stack">
+    <div class="tile t-now">
+      <div><div class="t num">18:19</div><div class="d">Jueves, 10 de diciembre</div></div>
+      <div class="wx2"><span class="icon">cloud</span><b>3°</b><small>abrigo gordo</small></div>
+    </div>
+    <div class="tile t-next">
+      <div class="row1"><span class="what">Voleibol</span><span class="cd num">2<small>h</small> 41<small>min</small></span></div>
+      <div class="where" style="font-size:17px"><b style="color:var(--accent)">21:00</b> · Hala ZSOS nr 2</div>
+    </div>
+    <div class="tile t-focus">
+      <div class="h"><span>Foco</span><span class="big num">5<small>vencidas</small></span></div>
+      <div class="task"><span class="box"></span><span><span class="p">P1</span>Parcial de Probabilidad</span><span class="badge late">10 d</span></div>
+      <div class="task"><span class="box"></span><span><span class="p">P1</span>Visita de mis padres</span><span class="badge late">5 d</span></div>
+      <div class="task"><span class="box"></span><span>Terminar lo del banco</span><span class="badge late">5 d</span></div>
+      <div class="task"><span class="box"></span><span>Poner una lavadora</span><span class="badge late">18 d</span></div>
+      <div class="task"><span class="box"></span><span>Limpiar la habitación</span><span class="badge late">18 d</span></div>
+    </div>
+    <div class="tile t-mach">
+      <div class="ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="6"/><circle cx="26" cy="26" r="22" fill="none" stroke="#f07a6a" stroke-width="6" stroke-linecap="round" stroke-dasharray="19.4 138.2" transform="rotate(-90 26 26)"/></svg><div><b class="num">14 %</b><span>Ratón · cárgalo</span></div></div>
+      <div class="ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="6"/><circle cx="26" cy="26" r="22" fill="none" stroke="#f5c26b" stroke-width="6" stroke-linecap="round" stroke-dasharray="29 138.2" transform="rotate(-90 26 26)"/></svg><div><b class="num">21 %</b><span>IA · ventana 5 h</span></div></div>
+      <div class="music" style="grid-column:1/-1;margin-top:6px"><div class="cover"><span class="icon">music_note</span></div><div><b>Day One</b><span>Hans Zimmer · Interstellar</span></div><button class="play" aria-label="Pausa"><span class="icon">pause</span></button></div>
+    </div>
+  </div></section>
+
+  <section class="v" id="v3"><div class="board">
+    <div class="head"><div class="t num">18:19</div><div class="d"><b>3° · nublado</b>abrigo gordo</div></div>
+    <div class="sect">Hoy</div>
+    <div class="line done"><span class="tm">09:45</span><span>Differential Geometry</span><span class="st">Hecho</span></div>
+    <div class="line done"><span class="tm">11:30</span><span>Parcial de Estadística</span><span class="st">Hecho</span></div>
+    <div class="line done"><span class="tm">16:45</span><span>Software Engineering</span><span class="st">Hecho</span></div>
+    <div class="line nx"><span class="tm">21:00</span><span>Voleibol</span><span class="st num">en 2 h 41</span></div>
+    <div class="sect">Foco</div>
+    <div class="line"><span class="ico icon">priority_high</span><span>Parcial de Probabilidad</span><span class="st late">Vencida 10 d</span></div>
+    <div class="line"><span class="ico icon">priority_high</span><span>Visita de mis padres</span><span class="st late">Vencida 5 d</span></div>
+    <div class="line"><span class="ico icon">account_balance</span><span>Terminar lo del banco</span><span class="st late">Vencida 5 d</span></div>
+    <div class="line"><span class="ico icon">local_laundry_service</span><span>Poner una lavadora</span><span class="st late">Vencida 18 d</span></div>
+    <div class="line"><span class="ico icon">cleaning_services</span><span>Limpiar la habitación</span><span class="st late">Vencida 18 d</span></div>
+    <div class="foot">
+      <div class="mini"><div><span>Cascos</span><b class="num">72 %</b></div><div class="lo"><span>Ratón</span><b class="num">14 %</b></div><div><span>Teclado</span><b class="num">88 %</b></div><div><span>IA 5 h</span><b class="num">21 %</b></div></div>
+      <div class="music"><div class="cover"><span class="icon">music_note</span></div><div><b>Day One</b><span>Hans Zimmer · Interstellar</span></div><button class="play" aria-label="Pausa"><span class="icon">pause</span></button></div>
+    </div>
+  </div></section>
+
+  </div>
+</div>
+</div>
+<div class="note"><span><b>Datos reales del 10 dic a las 18:19</b> (agenda, foco, tiempo, IA). Música y periféricos, inventados: el ratón al 14 % está puesto para que veas el aviso en rojo.</span><span>La superficie oscura garantiza que se lea sobre cualquier fondo.</span></div>
+<script>
+const st = {v:"1", bg:"lady"};
+const hs = new URLSearchParams(location.hash.slice(1)); for (const k of ["v","bg"]) if (hs.get(k)) st[k] = hs.get(k);
+function fit(){ const w = document.getElementById("wrap"), s = Math.min((w.clientWidth-48)/1920, (w.clientHeight-48)/1080); document.getElementById("stage").style.transform = "translate(-50%,-50%) scale("+s+")"; }
+function apply(){ document.getElementById("stage").dataset.bg = st.bg; ["1","2","3"].forEach(k => document.getElementById("v"+k).classList.toggle("on", st.v === k));
+  for (const k of ["v","bg"]) [...document.getElementById(k).children].forEach(x => x.setAttribute("aria-pressed", x.dataset[k] === st[k])); }
+for (const k of ["v","bg"]) document.getElementById(k).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st[k] = b.dataset[k]; apply(); });
+addEventListener("resize", fit); fit(); apply();
+</script>
+</body>
+</html>
