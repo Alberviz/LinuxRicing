@@ -27,3 +27,24 @@ sesión y volver a entrar. `install.sh` copia el fichero solo en portátil, con 
 
 Los montajes que ocultan los ICD de Vulkan/EGL (`nvidia_hide`) y `set_gpu_env` se conservan: cubren Vulkan/EGL
 (Electron, navegadores, juegos), que estas variables no tocan. Quitarlos exige medir en batería.
+
+## Shell en reposo (qué puede despertar al shell)
+
+Regla: nada del shell corre en reposo en batería. Toda animación infinita, `FrameAnimation`, temporizador repetitivo o sondeo
+lleva `running` atado a visibilidad real y a `!PowerSaving.active`; los sondeos se sustituyen por eventos cuando se puede.
+
+- **Aviso de calentamiento de Hookshot** (`HookshotWarmup.qml`): el sondeo Python buscaba el juego con `pgrep -f /Games/Longshot/bin/longshot`,
+  y ese patrón aparece en la línea de órdenes del propio Python, así que siempre «encontraba» el juego y el aviso quedaba activo para
+  siempre: una ventana overlay con una barra indeterminada animada sin fin (la ventana que más CPU de render gastaba) y un proceso Python
+  cada 1,5 s. Se arregla con el truco del corchete (`[/]Games/...`) y se para del todo con `PowerSaving.active`.
+  Parche pendiente: `docs/plans/parches-pendientes/hookshot-warmup.diff`.
+- **Laura** (`LauraService.qml`): el estado del servicio ya no se sondea cada 3 s con `systemctl` + `journalctl`. Una única lectura
+  inicial al arrancar el shell y, después, un `journalctl -f` permanente de `laura.service` en JSON (identificadores de mensaje de systemd:
+  arrancado, parado, fallo) más las líneas de progreso del propio demonio. `Laura.qml` solo mantiene el socket (y su reciclado cada 9 s sin
+  tráfico) mientras el servicio no está apagado.
+- **Tareas** (`Tasks.qml`): el escaneo de `tasks-index` cada 30 s se para en modo ahorro. No se puede quitar de raíz mientras el widget de
+  tareas del sistema solar (`modules/background/solarsystem/Tasks*.qml`) lo siga consumiendo.
+- **Barra**: el pulso del contador de agentes, el borde de actividad oculta, el parpadeo del Bluetooth al conectar y el reloj de los orbes
+  de Laura se paran en modo ahorro (`PowerSaving.active`).
+- **Elysium / mando** (parches pendientes en `docs/plans/parches-pendientes/`): `gamepad-watch` y el sondeo de actualización de Hookshot
+  (`systemctl` cada 2,5 s, ahora solo mientras la actualización está en curso) se paran en modo ahorro.

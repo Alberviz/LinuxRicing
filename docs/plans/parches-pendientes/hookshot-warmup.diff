@@ -1,0 +1,29 @@
+--- a/configs/quickshell/caelestia/modules/hookshot/HookshotWarmup.qml	2026-12-10 18:24:35.995546499 +0100
++++ b/configs/quickshell/caelestia/modules/hookshot/HookshotWarmup.qml	2026-12-10 18:24:37.216143026 +0100
+@@ -57,7 +57,7 @@
+     Timer {
+         id: pollTimer
+         interval: 1500
+-        running: true
++        running: !PowerSaving.active
+         repeat: true
+         triggeredOnStart: true
+         onTriggered: {
+@@ -78,7 +78,7 @@
+ res = {"active": False, "hasProgress": False, "title": "Longshot · Iniciando juego", "detail": "Cargando recursos...", "done": 0, "total": 0, "eta": -1, "elapsed": 0}
+ 
+ try:
+-    p = subprocess.run(["pgrep", "-f", "/Games/Longshot/bin/longshot"], capture_output=True, text=True)
++    p = subprocess.run(["pgrep", "-f", "[/]Games/Longshot/bin/longshot"], capture_output=True, text=True)
+     if p.returncode != 0:
+         print(json.dumps(res))
+         raise SystemExit(0)
+@@ -192,7 +192,7 @@
+ 
+     LazyLoader {
+         id: loader
+-        activeAsync: scope.active
++        activeAsync: scope.active && !PowerSaving.active
+ 
+         Variants {
+             model: Screens.screens
