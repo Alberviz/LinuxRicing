@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# ==============================================================================
+#  modo-blender — Optimización térmica y de VRAM para trabajar/renderizar en Blender
+# ==============================================================================
+#
+#  Uso:
+#    modo-blender on       Activa modo rendimiento, capa CPU (PL1/PL2) y libera VRAM
+#    modo-blender off      Restaura perfil de energía, límites RAPL y Laura
+#    modo-blender toggle   Alterna entre on y off
+#    modo-blender status   Muestra estado actual (perfil, RAPL, GPU, VRAM)
+#
+#  Variables opcionales:
+#    BLENDER_CPU_PL1_W=45  Límite sostenido de CPU en vatios (por defecto 45)
+#    BLENDER_CPU_PL2_W=65  Límite de pico corto de CPU en vatios (por defecto 65)
+# ==============================================================================
+
+set -uo pipefail
+
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+STATE_FILE="$CACHE_DIR/modo-blender.state"
+PREV_FILE="$CACHE_DIR/modo-blender.prev"
+LAURA_WAS_ACTIVE="$CACHE_DIR/modo-blender-laura-active"
+
+RAPL_PL1="/sys/class/powercap/intel-rapl:0/constraint_0_power_limit_uw"
+RAPL_PL2="/sys/class/powercap/intel-rapl:0/constraint_1_power_limit_uw"
+
+CPU_PL1_W="${BLENDER_CPU_PL1_W:-45}"
+CPU_PL2_W="${BLENDER_CPU_PL2_W:-65}"
+
+is_active() {
+    [ -f "$STATE_FILE" ]
+}
+
+set_rapl_uw() {
+    local pl1_uw="$1"
+    local pl2_uw="$2"
+    if [ -w "$RAPL_PL1" ] && [ -w "$RAPL_PL2" ]; then
+        echo "$pl1_uw" > "$RAPL_PL1" 2>/dev/null || true
+        echo "$pl2_uw" > "$RAPL_PL2" 2>/dev/null || true
+    elif sudo -n true 2>/dev/null; then
+        echo "$pl1_uw" | sudo -n tee "$RAPL_PL1" >/dev/null 2>&1 || true
+        echo "$pl2_uw" | sudo -n tee "$RAPL_PL2" >/dev/null 2>&1 || true
+    else
+        echo "$pl1_uw" | sudo tee "$RAPL_PL1" >/dev/null 2>&1 || true
+        echo "$pl2_uw" | sudo tee "$RAPL_PL2" >/dev/null 2>&1 || true
+    fi
+}
+
+free_vram() {
+    # 1. Descargar modelos cargados en Ollama (~3.4 GB VRAM)
+    if command -v ollama >/dev/null 2>&1; then
+        local model
+        for model in $(ollama ps 2>/dev/null | awk 'NR>1 {print $1}'); do
+            ollama stop "$model" >/dev/null 2>&1 || true
+        done
+    fi
+
+    # 2. Detener Laura temporalmente (~650 MB VRAM)
+    if systemctl --user is-active -q laura.service 2>/dev/null; then
+        touch "$LAURA_WAS_ACTIVE"
+        systemctl --user stop laura.service >/dev/null 2>&1 || true
+    else
+        rm -f "$LAURA_WAS_ACTIVE"
+    fi
+}
+
+blender_on() {
+    mkdir -p "$CACHE_DIR"
+
+    # Guardar valores previos solo si no estaba ya activo
+    if ! is_active; then
+        local prev_profile prev_pl1 prev_pl2
+        prev_profile=$(powerprofilesctl get 2>/dev/null || echo "balanced")
+        prev_pl1=$(cat "$RAPL_PL1" 2>/dev/null || echo "95000000")
+        prev_pl2=$(cat "$RAPL_PL2" 2>/dev/null || echo "162000000")
+        cat > "$PREV_FILE" <<EOF
+PREV_PROFILE=$prev_profile
+PREV_PL1=$prev_pl1
+PREV_PL2=$prev_pl2
+EOF
+    fi
+
+    touch "$STATE_FILE"
+
+    # 1. Liberar VRAM
+    free_vram
+
+    # 2. Activar perfil performance (ventiladores y techo térmico de GPU)
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+        powerprofilesctl set performance >/dev/null 2>&1 || true
+    fi
+
+    # 3. Capar CPU después de cambiar el perfil para evitar picos de 150+ W
+    local pl1_uw=$((CPU_PL1_W * 1000000))
+    local pl2_uw=$((CPU_PL2_W * 1000000))
+    set_rapl_uw "$pl1_uw" "$pl2_uw"
+
+    notify-send -a "Modo Blender" -i "blender" \
+        "Modo Blender Activado" \
+        "Perfil performance + CPU capada (${CPU_PL1_W}W/${CPU_PL2_W}W) + VRAM liberada." \
+        2>/dev/null || true
+
+    echo "ON (performance, CPU ${CPU_PL1_W}W/${CPU_PL2_W}W)"
+}
+
+blender_off() {
+    rm -f "$STATE_FILE"
+
+    local prev_profile="balanced"
+    local prev_pl1="95000000"
+    local prev_pl2="162000000"
+
+    if [ -f "$PREV_FILE" ]; then
+        # shellcheck disable=SC1090
+        source "$PREV_FILE"
+        prev_profile="${PREV_PROFILE:-balanced}"
+        prev_pl1="${PREV_PL1:-95000000}"
+        prev_pl2="${PREV_PL2:-162000000}"
+        rm -f "$PREV_FILE"
+    fi
+
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+        powerprofilesctl set "$prev_profile" >/dev/null 2>&1 || true
+    fi
+
+    set_rapl_uw "$prev_pl1" "$prev_pl2"
+
+    if [ -f "$LAURA_WAS_ACTIVE" ]; then
+        rm -f "$LAURA_WAS_ACTIVE"
+        systemctl --user start laura.service >/dev/null 2>&1 || true
+    fi
+
+    notify-send -a "Modo Blender" -i "blender" \
+        "Modo Blender Desactivado" \
+        "Perfil restaurado a $prev_profile." \
+        2>/dev/null || true
+
+    echo "OFF (perfil: $prev_profile)"
+}
+
+blender_status() {
+    local state="OFF"
+    is_active && state="ON"
+
+    local prof pl1_w pl2_w npd gpu_info
+    prof=$(powerprofilesctl get 2>/dev/null || echo "desconocido")
+    pl1_w=$(awk '{printf "%.0f", $1/1000000}' "$RAPL_PL1" 2>/dev/null || echo "?")
+    pl2_w=$(awk '{printf "%.0f", $1/1000000}' "$RAPL_PL2" 2>/dev/null || echo "?")
+    npd=$(systemctl is-active nvidia-powerd 2>/dev/null || echo "inactive")
+    gpu_info=$(nvidia-smi --query-gpu=memory.used,memory.total,power.limit,temperature.gpu --format=csv,noheader 2>/dev/null || echo "N/A")
+
+    echo "modo-blender:  $state"
+    echo "perfil:        $prof"
+    echo "CPU RAPL:      PL1=${pl1_w}W / PL2=${pl2_w}W"
+    echo "nvidia-powerd: $npd"
+    echo "GPU (VRAM used, total, limit, temp): $gpu_info"
+}
+
+case "${1:-status}" in
+    on)
+        blender_on
+        ;;
+    off)
+        blender_off
+        ;;
+    toggle)
+        if is_active; then
+            blender_off
+        else
+            blender_on
+        fi
+        ;;
+    status)
+        blender_status
+        ;;
+    *)
+        echo "uso: modo-blender {on|off|toggle|status}" >&2
+        exit 2
+        ;;
+esac
