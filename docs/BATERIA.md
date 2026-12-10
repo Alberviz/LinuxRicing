@@ -28,6 +28,20 @@ sesión y volver a entrar. `install.sh` copia el fichero solo en portátil, con 
 Los montajes que ocultan los ICD de Vulkan/EGL (`nvidia_hide`) y `set_gpu_env` se conservan: cubren Vulkan/EGL
 (Electron, navegadores, juegos), que estas variables no tocan. Quitarlos exige medir en batería.
 
+## Reposo profundo del paquete (`caelestia-power-root on/off`)
+
+El paquete del procesador no bajaba de PC2/PC3 por ASPM apagado, SATA en `max_performance` y runtime PM en `on`. Con `on`:
+
+- `/sys/module/pcie_aspm/parameters/policy` pasa a `powersupersave`.
+- `power/control=auto` en todos los dispositivos PCI (la NVIDIA ya estaba en `auto`).
+- `link_power_management_policy=med_power_with_dipm` en los hosts SATA.
+- `power/control=auto` del controlador RGB ITE `048d:c996` (OpenRGB está parado en batería).
+- Turbo apagado, ahorro de audio y teclado retroiluminado a 0 (como antes).
+
+Cada valor previo se guarda en `/run/caelestia-power/settings` (una línea `ruta<TAB>valor`) solo la primera vez: un segundo
+`on` no pisa lo guardado. `off` escribe cada ruta con su valor original y borra el fichero, así que el estado vuelve exactamente
+a como estaba (también el turbo, el audio y el teclado, que antes se restauraban a valores fijos).
+
 ## Shell en reposo (qué puede despertar al shell)
 
 Regla: nada del shell corre en reposo en batería. Toda animación infinita, `FrameAnimation`, temporizador repetitivo o sondeo

@@ -1,18 +1,69 @@
 #!/usr/bin/env bash
-# ==============================================================================
-#  caelestia-power-root — helper privilegiado para ahorro extremo de energía
-# ==============================================================================
+# Documentación: docs/BATERIA.md
 set -euo pipefail
 
-KBD_LED="/sys/class/leds/platform::kbd_backlight/brightness"
 STATE_DIR="/run/caelestia-power"
-KBD_STATE="$STATE_DIR/kbd_brightness"
+SETTINGS="$STATE_DIR/settings"
+KBD_LED="/sys/class/leds/platform::kbd_backlight/brightness"
+NO_TURBO="/sys/devices/system/cpu/intel_pstate/no_turbo"
+AUDIO_PS="/sys/module/snd_hda_intel/parameters/power_save"
+ASPM_POLICY="/sys/module/pcie_aspm/parameters/policy"
+RGB_USB_ID="048d:c996"
 
-# dGPU NVIDIA: runtime PM en `auto` SIEMPRE (batería y AC). Es "disponible bajo
-# demanda": el driver la suspende (D3) cuando nadie la usa y la despierta al
-# necesitarla. NO se fuerza `on` (la mantendría encendida) ni se desactiva el
-# dispositivo (apagarla del todo exige modo integrated + reinicio). Idempotente;
-# recorre todas las funciones PCI NVIDIA (VGA 01:00.0 + audio HDMI 01:00.1).
+current_value() {
+    local raw
+    raw="$(<"$1")"
+    if [[ "$raw" =~ \[([^]]+)\] ]]; then
+        echo "${BASH_REMATCH[1]}"
+    else
+        echo "$raw"
+    fi
+}
+
+saved() {
+    [ -f "$SETTINGS" ] && awk -F'\t' -v p="$1" '$1 == p { found = 1 } END { exit !found }' "$SETTINGS"
+}
+
+set_saving() {
+    local path="$1" value="$2"
+    [ -e "$path" ] || return 0
+    mkdir -p "$STATE_DIR"
+    saved "$path" || printf '%s\t%s\n' "$path" "$(current_value "$path")" >> "$SETTINGS"
+    echo "$value" > "$path" || echo "aviso: no se pudo escribir $path" >&2
+}
+
+restore_settings() {
+    [ -f "$SETTINGS" ] || return 0
+    local path value
+    while IFS=$'\t' read -r path value; do
+        [ -e "$path" ] || continue
+        echo "$value" > "$path" || echo "aviso: no se pudo restaurar $path" >&2
+    done < "$SETTINGS"
+    rm -f "$SETTINGS"
+}
+
+usb_device_dir() {
+    local d
+    for d in /sys/bus/usb/devices/*; do
+        [ -f "$d/idVendor" ] || continue
+        [ "$(<"$d/idVendor"):$(<"$d/idProduct")" = "$1" ] && echo "$d"
+    done
+}
+
+deep_idle_on() {
+    set_saving "$ASPM_POLICY" powersupersave
+    local d
+    for d in /sys/bus/pci/devices/*; do
+        set_saving "$d/power/control" auto
+    done
+    for d in /sys/class/scsi_host/host*; do
+        set_saving "$d/link_power_management_policy" med_power_with_dipm
+    done
+    for d in $(usb_device_dir "$RGB_USB_ID"); do
+        set_saving "$d/power/control" auto
+    done
+}
+
 nvidia_pm_auto() {
     local d
     for d in /sys/bus/pci/devices/*; do
@@ -29,30 +80,19 @@ nvidia_status() {
     done
 }
 
-# Invisibilidad de la NVIDIA para el software en batería:
-# Oculta los archivos de definición ICD de Vulkan y EGL montando /dev/null
-# de forma idempotente. Todo el software del sistema (WhatsApp, navegadores,
-# Electron, juegos, etc.) solo detecta la gráfica integrada Intel.
 nvidia_hide() {
-    if [ -f /usr/share/vulkan/icd.d/nvidia_icd.json ]; then
-        if ! mountpoint -q /usr/share/vulkan/icd.d/nvidia_icd.json; then
-            mount --bind /dev/null /usr/share/vulkan/icd.d/nvidia_icd.json 2>/dev/null || true
-        fi
-    fi
-    if [ -f /usr/share/glvnd/egl_vendor.d/10_nvidia.json ]; then
-        if ! mountpoint -q /usr/share/glvnd/egl_vendor.d/10_nvidia.json; then
-            mount --bind /dev/null /usr/share/glvnd/egl_vendor.d/10_nvidia.json 2>/dev/null || true
-        fi
-    fi
+    local f
+    for f in /usr/share/vulkan/icd.d/nvidia_icd.json /usr/share/glvnd/egl_vendor.d/10_nvidia.json; do
+        [ -f "$f" ] || continue
+        mountpoint -q "$f" || mount --bind /dev/null "$f"
+    done
 }
 
 nvidia_unhide() {
-    if mountpoint -q /usr/share/vulkan/icd.d/nvidia_icd.json 2>/dev/null; then
-        umount /usr/share/vulkan/icd.d/nvidia_icd.json 2>/dev/null || true
-    fi
-    if mountpoint -q /usr/share/glvnd/egl_vendor.d/10_nvidia.json 2>/dev/null; then
-        umount /usr/share/glvnd/egl_vendor.d/10_nvidia.json 2>/dev/null || true
-    fi
+    local f
+    for f in /usr/share/vulkan/icd.d/nvidia_icd.json /usr/share/glvnd/egl_vendor.d/10_nvidia.json; do
+        ! mountpoint -q "$f" 2>/dev/null || umount "$f"
+    done
 }
 
 nvidia_hide_status() {
@@ -64,76 +104,31 @@ nvidia_hide_status() {
 
 case "${1:-}" in
     on)
-        # 1. Desactivar Intel Turbo Boost (evita picos de 55W+ a 5.0 GHz)
-        if [ -f /sys/devices/system/cpu/intel_pstate/no_turbo ]; then
-            echo 1 > /sys/devices/system/cpu/intel_pstate/no_turbo
-        fi
+        set_saving "$NO_TURBO" 1
+        set_saving "$AUDIO_PS" 1
+        set_saving "$KBD_LED" 0
+        deep_idle_on
+        nvidia_pm_auto
+        nvidia_hide
 
-        # 2. Activar WiFi Power Save (IEEE 802.11 powersave)
         if command -v iw >/dev/null 2>&1; then
             iw dev wlan0 set power_save on 2>/dev/null || true
         fi
 
-        # 3. Activar ahorro de energía en codec de audio Intel
-        if [ -f /sys/module/snd_hda_intel/parameters/power_save ]; then
-            echo 1 > /sys/module/snd_hda_intel/parameters/power_save 2>/dev/null || true
-        fi
-
-        # 4. dGPU NVIDIA: runtime PM auto + invisibilidad para software
-        nvidia_pm_auto
-        nvidia_hide
-
-        # 5. Apagar teclado retroiluminado, guardando el brillo para restaurarlo en `off`.
-        #    Solo se guarda si no hay ya un valor guardado (dos `on` seguidos no guardan 0).
-        if [ -f "$KBD_LED" ]; then
-            if [ ! -f "$KBD_STATE" ]; then
-                cur="$(cat "$KBD_LED" 2>/dev/null || true)"
-                if [[ "$cur" =~ ^[0-9]+$ ]]; then
-                    mkdir -p "$STATE_DIR" 2>/dev/null || true
-                    echo "$cur" > "$KBD_STATE" 2>/dev/null || true
-                fi
-            fi
-            echo 0 > "$KBD_LED" 2>/dev/null || true
-        fi
-
-        # 6. Detener Ollama en batería para evitar que cargue modelos y mantenga la GPU despierta
         if systemctl is-active --quiet ollama.service 2>/dev/null; then
             systemctl stop ollama.service 2>/dev/null || true
         fi
         ;;
 
     off)
-        # 1. Restaurar Intel Turbo Boost
-        if [ -f /sys/devices/system/cpu/intel_pstate/no_turbo ]; then
-            echo 0 > /sys/devices/system/cpu/intel_pstate/no_turbo
-        fi
+        restore_settings
+        nvidia_unhide
+        nvidia_pm_auto
 
-        # 2. Desactivar WiFi Power Save (máximo rendimiento y menor latencia con cable)
         if command -v iw >/dev/null 2>&1; then
             iw dev wlan0 set power_save off 2>/dev/null || true
         fi
 
-        # 3. Restaurar audio power save
-        if [ -f /sys/module/snd_hda_intel/parameters/power_save ]; then
-            echo 0 > /sys/module/snd_hda_intel/parameters/power_save 2>/dev/null || true
-        fi
-
-        # 4. dGPU NVIDIA: restaurar visibilidad ICD + runtime PM auto
-        nvidia_unhide
-        nvidia_pm_auto
-
-        # 5. Restaurar brillo del teclado retroiluminado (solo si `on` lo guardó)
-        if [ -f "$KBD_STATE" ]; then
-            saved="$(cat "$KBD_STATE" 2>/dev/null || true)"
-            if [[ "$saved" =~ ^[0-9]+$ ]] && [ -f "$KBD_LED" ]; then
-                echo "$saved" > "$KBD_LED" 2>/dev/null || true
-            fi
-            rm -f "$KBD_STATE"
-        fi
-
-        # 6. Restaurar Ollama en corriente alterna. La unidad tiene ConditionACPower=true y justo al enchufar
-        #    el kernel puede no marcar aún el cargador como «online»: systemd se salta el arranque en silencio
-        #    y Ollama (y con él Laura) se quedaba parado. Reintentar unos segundos en segundo plano.
         ( for _ in 1 2 3 4 5 6 7 8 9 10; do
               systemctl start ollama.service 2>/dev/null || true
               systemctl is-active --quiet ollama.service && break
@@ -143,12 +138,14 @@ case "${1:-}" in
 
     status)
         echo "=== Hardware Power Saving Status ==="
-        echo -n "Intel No-Turbo: "
-        cat /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null || echo "N/A"
+        echo "Intel No-Turbo: $(current_value "$NO_TURBO" 2>/dev/null || echo N/A)"
         echo -n "WiFi Power Save: "
         iw dev wlan0 get power_save 2>/dev/null || echo "N/A"
-        echo -n "Audio Power Save: "
-        cat /sys/module/snd_hda_intel/parameters/power_save 2>/dev/null || echo "N/A"
+        echo "Audio Power Save: $(current_value "$AUDIO_PS" 2>/dev/null || echo N/A)"
+        echo "ASPM policy: $(current_value "$ASPM_POLICY" 2>/dev/null || echo N/A)"
+        echo "SATA policy: $(cat /sys/class/scsi_host/host*/link_power_management_policy 2>/dev/null | sort | uniq -c | tr '\n' ' ')"
+        echo "PCI runtime PM: $(cat /sys/bus/pci/devices/*/power/control 2>/dev/null | sort | uniq -c | tr '\n' ' ')"
+        echo "Ajustes guardados para restaurar: $([ -f "$SETTINGS" ] && wc -l < "$SETTINGS" || echo 0)"
         echo "Ollama Service: $(systemctl is-active ollama.service 2>/dev/null || true)"
         echo "NVIDIA Software Invisibility: $(nvidia_hide_status)"
         echo "NVIDIA Runtime PM:"
