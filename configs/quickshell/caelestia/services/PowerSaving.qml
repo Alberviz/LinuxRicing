@@ -49,6 +49,8 @@ Singleton {
         } catch (e) {}
     }
 
+    readonly property int batteryDpmsTimeout: 180
+
     property int previousProfile: PowerProfile.Balanced
     property bool autoSwitchedProfile: false
     // Estado de `active` en la comprobación anterior (para detectar batería -> AC)

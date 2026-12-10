@@ -8,6 +8,9 @@ STATE_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/caelestia-power"
 ACTIVE_MARK="$STATE_DIR/active"
 UNITS_FILE="$STATE_DIR/units"
 BT_MARK="$STATE_DIR/bluetooth-off"
+BACKLIGHT="nvidia_wmi_ec_backlight"
+BRIGHTNESS_FILE="$STATE_DIR/brightness"
+BATTERY_BRIGHTNESS_PCT=25
 USER_UNITS=(openrgb.service argb-wave.service laura.service minecraft-telegram-bot.service)
 
 stop_units() {
@@ -22,6 +25,22 @@ stop_units() {
     for ((i = ${#USER_UNITS[@]} - 1; i >= 0; i--)); do
         systemctl --user stop "${USER_UNITS[i]}" || echo "aviso: no se pudo parar ${USER_UNITS[i]}" >&2
     done
+}
+
+dim_screen() {
+    local cur max target
+    IFS=, read -r _ _ cur _ max < <(brightnessctl -d "$BACKLIGHT" -m) || return 0
+    echo "$cur" > "$BRIGHTNESS_FILE"
+    target=$((max * BATTERY_BRIGHTNESS_PCT / 100))
+    if [ "$cur" -gt "$target" ]; then
+        brightnessctl -q -d "$BACKLIGHT" set "$target"
+    fi
+}
+
+restore_screen() {
+    [ -f "$BRIGHTNESS_FILE" ] || return 0
+    brightnessctl -q -d "$BACKLIGHT" set "$(<"$BRIGHTNESS_FILE")"
+    rm -f "$BRIGHTNESS_FILE"
 }
 
 restore_units() {
@@ -103,6 +122,7 @@ case "${1:-status}" in
         mkdir -p "$STATE_DIR"
         if [ ! -e "$ACTIVE_MARK" ]; then
             stop_units
+            dim_screen
             touch "$ACTIVE_MARK"
         fi
 
@@ -142,6 +162,7 @@ case "${1:-status}" in
         fi
 
         restore_units
+        restore_screen
         rm -f "$ACTIVE_MARK"
         ;;
 

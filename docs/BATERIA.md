@@ -62,6 +62,15 @@ Elysium no son unidades (los lanza el shell): su parada está en `docs/plans/par
 El reintento de Ollama y el drop-in `ollama.service.d/ac-power.conf` (`ConditionACPower=true`) desaparecen: la condición era la
 causa de la carrera al enchufar (el kernel aún no marcaba el cargador como online). `install.sh` borra el drop-in desplegado.
 
+## Pantalla
+
+- **Brillo:** la primera vez que llega `on`, `caelestia-power-tweaks` guarda el brillo bruto de `nvidia_wmi_ec_backlight`
+  (`brightnessctl`, sin root vía logind) en `$XDG_RUNTIME_DIR/caelestia-power/brightness` y lo baja al 25 % (`BATTERY_BRIGHTNESS_PCT`);
+  si ya estaba por debajo no lo sube. `off` lo devuelve al valor guardado aunque se haya tocado a mano mientras tanto.
+- **Apagado por inactividad:** lo gestiona `modules/IdleMonitors.qml` con `general.idle.timeouts` de `~/.config/caelestia/shell.json`
+  (600 s, `dpms off`). Con `PowerSaving.active`, los temporizadores con `idleAction: "dpms off"` usan
+  `min(timeout, PowerSaving.batteryDpmsTimeout)` (180 s). El JSON del usuario no se toca; al enchufar manda otra vez su valor.
+
 ## Wifi
 
 `/etc/NetworkManager/conf.d/wifi-powersave.conf` fijaba `wifi.powersave = 2` (desactivado) y NetworkManager lo reimponía en cada
