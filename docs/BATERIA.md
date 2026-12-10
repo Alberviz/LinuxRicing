@@ -127,3 +127,14 @@ y aunque se pusiera la activación por socket, el primer `docker` que se ejecuta
 `tools/medir-bateria <etiqueta> [segundos]` (solo en batería): media de `BAT1/power_now` + turbostat (vatios del
 paquete, PC-states, gráfica Intel ocupada) + estado de la NVIDIA. Registro en `~/.local/state/medir-bateria/`.
 No usar `nvidia-smi` para medir: despierta la NVIDIA.
+
+## Mediciones (2026-12-10, en batería con el ahorro activo, `tools/medir-bateria`)
+
+| Paso | Batería | Paquete CPU | Gráfica Intel ocupada |
+|---|---|---|---|
+| Partida | 26,9 W | 10,7 W | 43 % |
+| Docker bajo demanda | 25,3 W | 10,3 W | 43 % |
+| Sesión sin vídeo NVIDIA (la NVIDIA se suspende) | 16,5 W | 7,6 W | 16 % |
+| Shell en reposo (Hookshot, pulsos, sondeos) | 15,7 W | 5,4 W | 1 % |
+| Reposo profundo del paquete, servicios, brillo 25 % | 13,0 W | 4,4 W | 10 % |
+| Tras reiniciar (sesión limpia) | **12,5 W** | 4,5 W | 15 % |
