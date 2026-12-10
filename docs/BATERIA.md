@@ -107,3 +107,23 @@ lleva `running` atado a visibilidad real y a `!PowerSaving.active`; los sondeos 
   de Laura se paran en modo ahorro (`PowerSaving.active`).
 - **Elysium / mando** (parches pendientes en `docs/plans/parches-pendientes/`): `gamepad-watch` y el sondeo de actualización de Hookshot
   (`systemctl` cada 2,5 s, ahora solo mientras la actualización está en curso) se paran en modo ahorro.
+
+## Docker y el supabase de krakount bajo demanda
+
+**Por qué nunca se quedaba:** `docker.service` estaba habilitado en el arranque (desde el 2026-10-07) y la CLI de
+supabase crea sus 11 contenedores con `restart: unless-stopped`. Cada arranque del demonio resucitaba supabase entero,
+y aunque se pusiera la activación por socket, el primer `docker` que se ejecutase lo volvería a levantar.
+
+**Cómo queda:**
+- `docker.service` y `containerd.service` deshabilitados; `docker.socket` habilitado. El demonio arranca solo cuando
+  algo usa `/run/docker.sock` (`docker …`, `supabase start`).
+- Drop-in `configs/system/docker-bajo-demanda.conf` → `/etc/systemd/system/docker.service.d/bajo-demanda.conf`: al
+  parar el demonio (apagado, reinicio) para antes los contenedores con la etiqueta `com.supabase.cli.project`. Un
+  contenedor parado así cuenta como parado a mano, y `unless-stopped` no lo revive.
+- Uso: `cd ~/proyectos/krakount && supabase start` cuando haga falta; `supabase stop` o reiniciar para quitarlo.
+
+## Medir
+
+`tools/medir-bateria <etiqueta> [segundos]` (solo en batería): media de `BAT1/power_now` + turbostat (vatios del
+paquete, PC-states, gráfica Intel ocupada) + estado de la NVIDIA. Registro en `~/.local/state/medir-bateria/`.
+No usar `nvidia-smi` para medir: despierta la NVIDIA.

@@ -274,6 +274,15 @@ if [ "$SELECTED_WIDGETS" = true ]; then
         fi
     fi
 
+    # 3e2. Docker bajo demanda (docs/BATERIA.md): solo arranca por socket y supabase no revive al reiniciar el demonio.
+    if [ -f "$BASE_DIR/configs/system/docker-bajo-demanda.conf" ] && command -v docker >/dev/null 2>&1; then
+        sudo install -D -m 0644 -o root -g root "$BASE_DIR/configs/system/docker-bajo-demanda.conf" /etc/systemd/system/docker.service.d/bajo-demanda.conf
+        sudo systemctl daemon-reload
+        sudo systemctl disable docker.service containerd.service
+        sudo systemctl enable docker.socket
+        echo -e "  ${SUCCESS}✔ Docker bajo demanda (docker.socket)${RESET}"
+    fi
+
     # 3f. Retirar el drop-in antiguo de Ollama (ConditionACPower): ahora caelestia-power-root decide qué se para en batería.
     if [ -f /etc/systemd/system/ollama.service.d/ac-power.conf ]; then
         sudo rm -f /etc/systemd/system/ollama.service.d/ac-power.conf
