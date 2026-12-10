@@ -6,6 +6,7 @@
 #
 #  Enlaces repo -> sistema (son COPIAS, no symlinks; reinstalar tras cada cambio):
 #    configs/hypr/*                  -> ~/.config/hypr/
+#    configs/uwsm/env                -> ~/.config/uwsm/env  (solo portátil; copia de seguridad si difiere)
 #    configs/quickshell/caelestia/*  -> ~/.config/quickshell/caelestia/
 #    configs/caelestia/cli.json      -> ~/.config/caelestia/cli.json   (hook de tema)
 #    configs/caelestia/templates/*   -> ~/.config/caelestia/templates/ (plantillas de tema: tarn.css)
@@ -128,6 +129,14 @@ if [ "$SELECTED_HYPR" = true ]; then
         # Árbol completo: hyprland.lua, config/, hyprland/, scheme/, utils/, xdph.conf
         cp -ru "$BASE_DIR/configs/hypr/"* "$HOME/.config/hypr/"
         echo -e "  ${SUCCESS}✔ Configs de Hyprland instaladas (binds Super+W, scheme, utils, xdph)${RESET}"
+    fi
+    if [ "$IS_LAPTOP" = true ] && [ -f "$BASE_DIR/configs/uwsm/env" ]; then
+        mkdir -p "$HOME/.config/uwsm"
+        if [ -f "$HOME/.config/uwsm/env" ] && ! cmp -s "$BASE_DIR/configs/uwsm/env" "$HOME/.config/uwsm/env"; then
+            cp "$HOME/.config/uwsm/env" "$HOME/.config/uwsm/env.bak-$(date +%Y%m%d%H%M%S)"
+        fi
+        cp "$BASE_DIR/configs/uwsm/env" "$HOME/.config/uwsm/env"
+        echo -e "  ${SUCCESS}✔ ~/.config/uwsm/env (sesión sin NVIDIA para vídeo; vale tras cerrar sesión y volver a entrar)${RESET}"
     fi
 fi
 
