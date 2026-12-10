@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+OLIMPO_URL="${OLIMPO_URL:-https://vizcapon-pi.tail76abc5.ts.net:8443}"
+OLIMPO_APP="hgknnnmidhnefhfdiaapcoehkjnnfcgp"
+
+spotify_player() {
+    playerctl -l 2>/dev/null | grep -m1 -i "^spotify" || true
+}
+
+case "${1:-}" in
+musica)
+    p="$(spotify_player)"
+    if [[ -n "$p" ]]; then
+        exec playerctl -p "$p" play-pause
+    fi
+    hyprctl dispatch 'hl.dsp.exec_cmd("spotify", { workspace = "special:music silent" })' >/dev/null
+    for _ in $(seq 1 60); do
+        sleep 0.5
+        p="$(spotify_player)"
+        if [[ -n "$p" ]] && playerctl -p "$p" metadata title >/dev/null 2>&1; then
+            sleep 1
+            exec playerctl -p "$p" play
+        fi
+    done
+    exit 1
+    ;;
+mapa)
+    q="$(jq -rn --arg q "${2:?falta el lugar}" '$q|@uri')"
+    xdg-open "https://www.google.com/maps/search/?api=1&query=$q" >/dev/null 2>&1 &
+    ;;
+olimpo)
+    destino="${2:-#/}"
+    chromium "--profile-directory=Profile 1" "--app-id=$OLIMPO_APP" "--app-launch-url-for-shortcuts-menu-item=$OLIMPO_URL/$destino" >/dev/null 2>&1 &
+    sleep 0.8
+    hyprctl dispatch 'hl.dsp.focus({ workspace = "special:olimpo" })' >/dev/null
+    ;;
+*)
+    echo "uso: escritorio-accion musica | mapa LUGAR | olimpo [#/ruta]" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,89 @@
+{
+  "wallpaper": "koi-crema.jpg",
+  "theme": {
+    "ink": "#4a4337",
+    "accent": "#d9663f",
+    "hot": "#b8432a",
+    "display": "Noto Serif Display"
+  },
+  "blocks": [
+    {
+      "type": "clock",
+      "x": 540,
+      "y": 40,
+      "size": 180,
+      "weight": 700,
+      "tracking": -0.01
+    },
+    {
+      "type": "date",
+      "x": 548,
+      "y": 292,
+      "size": 20
+    },
+    {
+      "type": "stack",
+      "x": 130,
+      "y": 440,
+      "w": 470,
+      "spacing": 30,
+      "items": [
+        {
+          "type": "next",
+          "titleSize": 56,
+          "titleFamily": "Noto Serif Display",
+          "titleWeight": 700,
+          "upper": false,
+          "etaSize": 36
+        },
+        {
+          "type": "day",
+          "maxRows": 4,
+          "rowHeight": 40,
+          "size": 23
+        }
+      ]
+    },
+    {
+      "type": "focus",
+      "x": 1380,
+      "y": 250,
+      "w": 470,
+      "size": 25,
+      "rowHeight": 44
+    },
+    {
+      "type": "music",
+      "x": 1380,
+      "y": 530,
+      "w": 440,
+      "coverSize": 64
+    },
+    {
+      "type": "stack",
+      "x": 1160,
+      "y": 804,
+      "w": 290,
+      "spacing": 12,
+      "items": [
+        {
+          "type": "battery",
+          "size": 21,
+          "nameWidth": 96,
+          "valueWidth": 78,
+          "barHeight": 13,
+          "spacing": 4
+        },
+        {
+          "type": "ai",
+          "size": 21,
+          "nameWidth": 96,
+          "valueWidth": 78,
+          "barHeight": 13,
+          "spacing": 4,
+          "showSub": false
+        }
+      ]
+    }
+  ]
+}

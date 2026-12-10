@@ -66,7 +66,8 @@ capturas `.pcapng` van en `hardware/<dispositivo>/captures/`.
 - `rgb/mchose-battery` ⇔ `widgets/mchose-battery` (verificar con `diff -q`, sin salida).
 
 El widget de escritorio (`Background.qml` y sus componentes `Desktop*`, `Deck*`,
-`DeviceItem`, `TaskRow`) vive **solo** en
+`DeviceItem`, `TaskRow`, y las escenas por fondo `DesktopScene`/`Scene*`, ver
+`docs/ESCRITORIO-ESCENAS.md`) vive **solo** en
 `configs/quickshell/caelestia/modules/background/`; ya no hay copia en `widgets/`.
 `install.sh` despliega toda esa carpeta. `widgets/` conserva únicamente los
 helpers ejecutables (`gtasks`, `desktop-deck-helper`, `display-selector`,

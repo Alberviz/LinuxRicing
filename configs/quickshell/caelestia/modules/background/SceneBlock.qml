@@ -1,0 +1,47 @@
+import QtQuick
+
+Loader {
+    id: root
+
+    required property SceneTheme theme
+    required property var block
+    property bool positioned: true
+
+    readonly property var files: ({
+            clock: "SceneClock.qml",
+            date: "SceneDate.qml",
+            next: "SceneNext.qml",
+            countdown: "SceneCountdown.qml",
+            day: "SceneDayList.qml",
+            focus: "SceneFocusList.qml",
+            music: "SceneMusic.qml",
+            battery: "SceneGaugeList.qml",
+            ai: "SceneGaugeList.qml",
+            label: "SceneLabel.qml",
+            line: "SceneLine.qml",
+            space: "SceneSpace.qml",
+            stack: "SceneStack.qml"
+        })
+    readonly property var layoutKeys: ["type", "x", "y", "w", "right", "bottom"]
+
+    x: !positioned ? 0 : block.right !== undefined ? 1920 - block.right - width : (block.x ?? 0)
+    y: !positioned ? 0 : block.bottom !== undefined ? 1080 - block.bottom - height : (block.y ?? 0)
+    width: block.w ?? implicitWidth
+
+    Component.onCompleted: {
+        const file = root.files[root.block.type];
+        if (!file) {
+            console.warn("Escena: tipo de bloque desconocido:", root.block.type);
+            return;
+        }
+        const props = {
+            theme: root.theme
+        };
+        for (const k in root.block)
+            if (root.layoutKeys.indexOf(k) < 0)
+                props[k] = root.block[k];
+        if (root.block.type === "battery" || root.block.type === "ai")
+            props.kind = root.block.type;
+        root.setSource(file, props);
+    }
+}
