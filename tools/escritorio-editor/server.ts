@@ -139,11 +139,9 @@ async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const p = decodeURIComponent(url.pathname);
   if (p === "/" || p === "/index.html") return file(HERE + "index.html", TYPES.html);
-  if (p === "/escena") return file(HERE + "escena.html", TYPES.html);
-  if (p === "/escenas") return file(HERE + "escenas.html", TYPES.html);
-  if (p === "/lady") return file(HERE + "lady.html", TYPES.html);
+  if (/^\/[a-z0-9-]+$/.test(p) && (await exists(HERE + p.slice(1) + ".html"))) return file(HERE + p.slice(1) + ".html", TYPES.html);
   if (p.startsWith("/escenas/") && !p.slice(9).includes("/")) return file(CACHE + p, "image/png", 3600);
-  if (p === "/app.js" || p === "/app.css" || p === "/escena.js" || p === "/escena.css" || p === "/lady.js" || p === "/lady.css" || p === "/escenas.js" || p === "/escenas.css") return file(HERE + p.slice(1), TYPES[p.split(".").pop()!]);
+  if (/^\/[a-z0-9-]+\.(js|css)$/.test(p)) return file(HERE + p.slice(1), TYPES[p.split(".").pop()!]);
   if (p.startsWith("/fonts/") && FONTS[p.slice(7)]) return file(FONTS[p.slice(7)], "font/ttf", 86400);
   if (p === "/api/escenas" || p.startsWith("/api/escenas/")) return escenas(req, p.slice(13));
   if (p === "/api/wallpapers") return Response.json(await wallpapers());
