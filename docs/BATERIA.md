@@ -42,6 +42,26 @@ Cada valor previo se guarda en `/run/caelestia-power/settings` (una línea `ruta
 `on` no pisa lo guardado. `off` escribe cada ruta con su valor original y borra el fichero, así que el estado vuelve exactamente
 a como estaba (también el turbo, el audio y el teclado, que antes se restauraban a valores fijos).
 
+## Servicios según el cargador
+
+Un solo mecanismo, en los scripts (`PowerSaving.qml` ya no para ni arranca nada por su cuenta). La primera vez que llega `on`
+(sin marca `active`), cada script apunta qué unidades de su lista estaban activas y las para; `off` arranca **solo** las apuntadas y
+borra la lista. Un `on` repetido (recarga de Hyprland, cambio de perfil) no vuelve a apuntar ni a parar. Una unidad que ya estaba
+parada (Laura apagada a mano, p. ej.) sigue parada al enchufar.
+
+| Quién | Lista (orden de arranque; se paran al revés) | Estado |
+|---|---|---|
+| `caelestia-power-tweaks` (usuario) | `openrgb`, `argb-wave`, `laura`, `minecraft-telegram-bot` | `$XDG_RUNTIME_DIR/caelestia-power/{active,units}` |
+| `caelestia-power-root` (sistema) | `ollama`, `httpd`, `cloudflared-web`, `playit` | `/run/caelestia-power/{active,units}` |
+
+Orden: en `on` se paran las unidades de usuario y después se llama al helper; en `off` el helper arranca primero Ollama y luego
+las unidades de usuario (Laura lo necesita). Bluetooth: solo se vuelve a encender si el ahorro lo apagó. Se siguen ejecutando en
+batería `cast-helper`, `olimpo-uso`, `olimpo-puente`, `musica-marco`, `tele-watch`, Tailscale y SSH. `gamepad-watch` y lo de
+Elysium no son unidades (los lanza el shell): su parada está en `docs/plans/parches-pendientes/`.
+
+El reintento de Ollama y el drop-in `ollama.service.d/ac-power.conf` (`ConditionACPower=true`) desaparecen: la condición era la
+causa de la carrera al enchufar (el kernel aún no marcaba el cargador como online). `install.sh` borra el drop-in desplegado.
+
 ## Wifi
 
 `/etc/NetworkManager/conf.d/wifi-powersave.conf` fijaba `wifi.powersave = 2` (desactivado) y NetworkManager lo reimponía en cada

@@ -274,13 +274,11 @@ if [ "$SELECTED_WIDGETS" = true ]; then
         fi
     fi
 
-    # 3f. Drop-in de Ollama: arrancar solo en corriente alterna (ConditionACPower=true).
-    if [ -f "$BASE_DIR/configs/system/ollama-ac-power.conf" ] && [ -d /etc/systemd/system ]; then
-        sudo mkdir -p /etc/systemd/system/ollama.service.d 2>/dev/null || true
-        if sudo install -m 0644 -o root -g root "$BASE_DIR/configs/system/ollama-ac-power.conf" /etc/systemd/system/ollama.service.d/ac-power.conf 2>/dev/null; then
-            sudo systemctl daemon-reload 2>/dev/null || true
-            echo -e "  ${SUCCESS}✔ /etc/systemd/system/ollama.service.d/ac-power.conf (ConditionACPower=true)${RESET}"
-        fi
+    # 3f. Retirar el drop-in antiguo de Ollama (ConditionACPower): ahora caelestia-power-root decide qué se para en batería.
+    if [ -f /etc/systemd/system/ollama.service.d/ac-power.conf ]; then
+        sudo rm -f /etc/systemd/system/ollama.service.d/ac-power.conf
+        sudo systemctl daemon-reload
+        echo -e "  ${SUCCESS}✔ Retirado /etc/systemd/system/ollama.service.d/ac-power.conf${RESET}"
     fi
 
     # 3g. Drop-in de Ollama: optimizaciones de VRAM, FlashAttention y KV cache (Ada Lovelace RTX 4050).
