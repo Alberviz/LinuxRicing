@@ -1,13 +1,24 @@
 import QtQuick
+import qs.services
 
 Item {
     id: root
 
     required property var scene
     readonly property var palette: root.scene?.theme ?? ({})
+    readonly property var blocks: root.scene?.blocks ?? []
 
     width: 1920
     height: 1080
+
+    component Blocks: Repeater {
+        delegate: SceneBlock {
+            required property var modelData
+
+            theme: sceneTheme
+            block: modelData
+        }
+    }
 
     SceneTheme {
         id: sceneTheme
@@ -21,14 +32,20 @@ Item {
         skew: root.palette.skew ?? -0.325
     }
 
-    Repeater {
-        model: root.scene?.blocks ?? []
+    Blocks {
+        model: root.blocks.filter(b => b.behind === true)
+    }
 
-        SceneBlock {
-            required property var modelData
+    Image {
+        visible: status === Image.Ready
+        width: 1920
+        height: 1080
+        source: root.scene?.foreground ? "file://" + DesktopScenes.dir + "/" + root.scene.foreground : ""
+        asynchronous: true
+        cache: false
+    }
 
-            theme: sceneTheme
-            block: modelData
-        }
+    Blocks {
+        model: root.blocks.filter(b => b.behind !== true)
     }
 }

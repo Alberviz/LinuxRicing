@@ -43,12 +43,20 @@ Lienzo fijo de **1920 × 1080**; en otras resoluciones se escala entero.
 cuenta atrás, enlaces al pasar el ratón), `hot` (avisos: batería baja, tareas atrasadas), `sans` / `mono` / `display`
 (familias; por defecto Geist, Geist Mono, Geist Mono) y `skew` (inclinación de los segmentos, `-0.325` ≈ 18°).
 
-**Colocación** (todas las entradas): `x` o `right` (distancia al borde derecho), `y` o `bottom` (distancia al borde
-inferior), `w` (ancho). El resto de claves se pasan tal cual como propiedades del componente.
+**Colocación** (todas las entradas): `x`, `right` (distancia al borde derecho) o `cx` (centro horizontal); `y` o
+`bottom` (distancia al borde inferior); `w` (ancho). `theme` dentro de un bloque sobrescribe el tema solo para él (útil
+en fondos de dos tonos, como el Fuji: tinta oscura en el cielo y clara sobre la falda). `cy` centra en vertical. El resto
+de claves se pasan tal cual como propiedades del componente.
+
+**Primer plano:** una escena puede declarar `"foreground": "<fichero.png>"` (relativo a la carpeta de escenas): una imagen
+de 1920 × 1080 con transparencia que se pinta encima de los bloques con `"behind": true` y debajo del resto. Así el reloj
+queda detrás de las montañas. Se genera con `tools/escena-recorte.py` (ver «Receta»).
 
 | `type` | Qué es | Propiedades útiles |
 |---|---|---|
-| `clock` | Hora con dos puntos que parpadean | `size`, `family`, `weight`, `tracking`, `blink`, `color` |
+| `clock` | Hora con dos puntos que parpadean | `size`, `family`, `weight`, `tracking`, `blink`, `color`, `glow`, `glowBlur`, `glowOpacity` |
+| `ring` | Aro del día: arco recorrido, marcas y etiquetas de los eventos (el siguiente, grande y con «en N min») y punto del ahora | `cx`, `cy`, `r`, `fromHour`, `toHour`, `startAngle`, `endAngle`, `core`, `glow`, `markFill`, `markEdge`, `labelAccent`, `lineWidth`, `labelSize`, `nextSize`, `labelGap` |
+| `devices` | Batería en una sola fila («Casco 80 %  Ratón —  Mando 55 %») | `size`, `valueSize`, `gap` |
 | `date` | Fecha y tiempo («JUE 10 DIC · 3° NUBLADO») | `size`, `tracking`, `weather`, `upper`, `format`, `color` |
 | `next` | Lo siguiente: título, «en 19 min», hora y lugar, barra de cuenta atrás | `label`, `titleSize`, `titleWeight`, `titleFamily`, `upper`, `etaSize`, `etaColor` |
 | `countdown` | Solo la barra de cuenta atrás | `count`, `fill` |
@@ -85,13 +93,42 @@ Abrir Olimpo cuando ya está abierto crea una segunda ventana: la PWA aún no de
    o japonés. Grande y con peso: se tiene que leer de un vistazo.
 4. Escribe el JSON en `configs/caelestia/escenas/`, cópialo a `~/.config/caelestia/escenas/`, pon el fondo
    (`caelestia wallpaper -f <ruta>`) y el modo Escritorio (`qs -c caelestia ipc call desktop setMode escritorio`).
-5. **Captura y revisa** (`grim -o eDP-2 captura.png` con un workspace vacío delante): nada tapando la figura, nada
+5. **Si quieres profundidad** (reloj detrás del paisaje): `tools/escena-recorte.py <fondo> <salida.png> --fila F
+   --umbral U [--ventana 8] [--x0 X --x1 X] [--claro]` baja por cada columna desde la fila `F` hasta que la luminancia
+   cae `U` por debajo del mínimo de las `ventana` filas anteriores (los brillos, como un aro de neón, no cuentan) y deja
+   opaco lo de debajo, con el borde suavizado. Ejemplo: `purple-circle-mountain` usa `--fila 330 --umbral 5 --ventana 8
+   --x0 560 --x1 1360`. El PNG va junto al JSON.
+6. **Captura y revisa** (`grim -o eDP-2 captura.png` con un workspace vacío delante): nada tapando la figura, nada
    cortado, ningún trazo de la imagen cruzando texto. Ajusta el JSON y el cambio se ve al momento.
+
+## Editor visual
+
+`tools/escritorio-editor/` incluye un editor web de escenas (Deno, sin dependencias):
+
+```bash
+HOSTS=127.0.0.1 PORT=8780 deno run --allow-net --allow-read --allow-write --allow-run --allow-env tools/escritorio-editor/server.ts
+```
+
+Abre `http://127.0.0.1:8780/escenas`. Elige el fondo arriba (los que ya tienen escena lo indican; «Crear escena» parte de
+una plantilla mínima). El lienzo de 1920 × 1080 dibuja los bloques con los datos reales (agenda, foco, uso, batería, música),
+el tema y las fuentes de la escena.
+
+- **Arrastrar** mueve el bloque (conserva el anclaje `right` / `bottom` si lo usa); el asa del borde cambia `w`. Ajuste a
+  8 px y a bordes/centros de otros bloques (Alt lo desactiva). Flechas: 1 px (Mayús: 10 px). Supr borra; Ctrl+Z deshace.
+- **Panel derecho:** lista de bloques y botón «Añadir»; propiedades del bloque seleccionado (los campos vacíos usan el valor
+  por defecto y se quitan del JSON; en `stack`, los `items` se editan como JSON); tema (`ink`, `accent`, `hot`, familias,
+  `skew`) con una paleta sugerida extraída del fondo.
+- **Guardado automático** (400 ms después de cada cambio): `PUT /api/escenas/<fondo>` escribe de forma atómica el JSON en
+  `~/.config/caelestia/escenas/` y en `configs/caelestia/escenas/` del repo, así que el escritorio real se repinta mientras
+  arrastras. `GET /api/escenas` lista las escenas existentes.
+- Si no suena ninguna canción, el bloque `music` se dibuja con una canción de ejemplo para poder componer con su altura real.
 
 ## Componentes
 
 Todos en `configs/quickshell/caelestia/modules/background/`: `DesktopScene`, `SceneBlock`, `SceneTheme`, `SceneStack`,
 `SceneSpace`, `SceneLine`, `SceneLabel`, `SceneSegments`, `SceneClock`, `SceneDate`, `SceneNext`, `SceneCountdown`,
-`SceneDayList`, `SceneFocusList`, `SceneGauge`, `SceneGaugeList`, `SceneMusic`, `SceneLink`. Para un tipo de bloque
+`SceneDayList`, `SceneFocusList`, `SceneGauge`, `SceneGaugeList`, `SceneDevices`, `SceneRing`, `SceneMusic`, `SceneLink`. Para un tipo de bloque
 nuevo: crea `Scene<Algo>.qml` con `required property SceneTheme theme`, regístralo en el mapa `files` de
-`SceneBlock.qml` y documéntalo en la tabla de arriba. Toda animación ligada a `visible` (regla de CLAUDE.md).
+`SceneBlock.qml` y documéntalo en la tabla de arriba. Toda animación ligada a `visible` (regla de CLAUDE.md); los latidos
+continuos, con `Timer` a pocos fps y no con animaciones a 60 fps (el del aro a 60 fps costaba ~15 % de CPU; a 10 fps, ~2,5 %).
+La zona clicable de la escena es el lienzo entero: está en la capa de debajo de las ventanas, así que no tapa nada.
