@@ -6,8 +6,9 @@ import Caelestia.Config
 import qs.components
 import qs.services
 
-// Vista a pantalla completa de la biblioteca de playlists de Spotify.
-// ←/→: moverse · A: poner playlist (o abrir Spotify) · B: volver.
+// Hub de Spotify a pantalla completa: Playlists (con detalle de canciones) + Cola.
+// Nivel 1 (Tabs): LB/RB cambian entre Playlists y Cola · ←/→ o ↑/↓ navegan · A abre/pone · X pone playlist · Y play/pause · B vuelve.
+// Nivel 2 (Dentro de playlist): ↑/↓ navegan · LB/RB saltan de 8 en 8 · A reproduce canción · X añade a la cola · B vuelve a playlists.
 Item {
     id: root
 
@@ -15,7 +16,28 @@ Item {
     readonly property bool shown: elysium.spotifyLibraryOpen
     readonly property color accent: Colours.palette.m3primary
     readonly property var playlists: elysium.playlists ?? []
+    readonly property bool inPlaylist: elysium.activePlaylist !== null
+    readonly property var tracks: elysium.playlistTracks ?? []
+
+    // Tab 0 = Playlists, Tab 1 = Cola y Siguientes
+    property int tabIndex: 0
     property int index: 0
+    property int trackIndex: 0
+    property int queueIndex: 0
+
+    readonly property var queueItems: {
+        const q = elysium.spotifyQueue ?? {};
+        const out = [];
+        if (q.actual && (q.actual.nombre || q.actual.uri))
+            out.push({ "kind": "now", "badge": qsTr("AHORA"), "nombre": q.actual.nombre ?? "", "artista": q.actual.artista ?? "", "uri": q.actual.uri ?? "" });
+        const cola = q.cola ?? [];
+        for (let i = 0; i < cola.length; i++)
+            out.push({ "kind": "queue", "badge": qsTr("EN COLA"), "nombre": cola[i].nombre ?? "", "artista": cola[i].artista ?? "", "uri": cola[i].uri ?? "" });
+        const sig = q.siguientes ?? [];
+        for (let i = 0; i < sig.length; i++)
+            out.push({ "kind": "next", "badge": "", "nombre": sig[i].nombre ?? "", "artista": sig[i].artista ?? "", "uri": sig[i].uri ?? "" });
+        return out;
+    }
 
     function clampIndex(): void {
         if (playlists.length === 0)
@@ -26,41 +48,172 @@ Item {
             index = 0;
     }
 
+    function clampTrackIndex(): void {
+        if (tracks.length === 0)
+            trackIndex = 0;
+        else if (trackIndex >= tracks.length)
+            trackIndex = tracks.length - 1;
+        else if (trackIndex < 0)
+            trackIndex = 0;
+    }
+
+    function clampQueueIndex(): void {
+        if (queueItems.length === 0)
+            queueIndex = 0;
+        else if (queueIndex >= queueItems.length)
+            queueIndex = queueItems.length - 1;
+        else if (queueIndex < 0)
+            queueIndex = 0;
+    }
+
     onPlaylistsChanged: clampIndex()
+    onTracksChanged: clampTrackIndex()
+    onQueueItemsChanged: clampQueueIndex()
     onShownChanged: {
-        if (shown)
+        if (shown) {
             clampIndex();
+            clampTrackIndex();
+            clampQueueIndex();
+        }
     }
 
     function pad(b: string): void {
         const E = elysium;
-        if (b === "b" || b === "home" || b === "y") {
+
+        if (b === "home") {
+            E.closePlaylistTracks();
             E.spotifyLibraryOpen = false;
             E.sfx("back");
             return;
         }
-        if (b === "a" || b === "start") {
-            if (E.playlistsLoading)
-                return;
-            if (E.playlistsError.length > 0 || playlists.length === 0) {
-                E.sfx("select");
-                E.loadPlaylists(true);
+
+        // Dentro de una playlist: vista de canciones.
+        if (inPlaylist) {
+            if (b === "b") {
+                E.closePlaylistTracks();
+                E.sfx("back");
                 return;
             }
-            const pl = playlists[index];
-            if (pl) {
-                E.sfx("select");
-                E.playPlaylist(pl);
+            if (b === "y") {
+                E.spotifyPlayPause();
+                E.sfx(E.spotifyPlaying ? "toggle_off" : "toggle_on");
+                return;
+            }
+            if (b === "up" || b === "down" || b === "lb" || b === "rb") {
+                if (tracks.length === 0)
+                    return;
+                const step = (b === "up") ? -1 : (b === "down") ? 1 : (b === "lb") ? -8 : 8;
+                const next = Math.max(0, Math.min(tracks.length - 1, trackIndex + step));
+                if (next !== trackIndex) {
+                    trackIndex = next;
+                    E.sfx("move");
+                }
+                return;
+            }
+            if (b === "a" || b === "start") {
+                if (E.playlistTracksLoading)
+                    return;
+                const tr = tracks[trackIndex];
+                if (tr && tr.uri) {
+                    E.sfx("select");
+                    E.playTrack(tr.uri);
+                } else if (E.playlistTracksError.length > 0) {
+                    E.sfx("select");
+                    E.openPlaylistTracks(E.activePlaylist);
+                }
+                return;
+            }
+            if (b === "x") {
+                const tr = tracks[trackIndex];
+                if (tr && tr.uri) {
+                    E.sfx("select");
+                    E.queueTrack(tr.uri, tr.nombre ?? "");
+                }
+                return;
             }
             return;
         }
-        if (b === "left" || b === "right") {
-            if (playlists.length === 0)
-                return;
-            const next = Math.max(0, Math.min(playlists.length - 1, index + (b === "left" ? -1 : 1)));
-            if (next !== index) {
-                index = next;
+
+        // Nivel 1: B cierra biblioteca, Y play/pause, LB/RB cambian pestaña.
+        if (b === "b") {
+            E.spotifyLibraryOpen = false;
+            E.sfx("back");
+            return;
+        }
+        if (b === "y") {
+            if (E.hasTrack) {
+                E.spotifyPlayPause();
+                E.sfx(E.spotifyPlaying ? "toggle_off" : "toggle_on");
+            }
+            return;
+        }
+        if (b === "lb" || b === "rb") {
+            const nextTab = b === "lb" ? 0 : 1;
+            if (tabIndex !== nextTab) {
+                tabIndex = nextTab;
                 E.sfx("move");
+                if (tabIndex === 1)
+                    E.loadSpotifyQueue();
+            }
+            return;
+        }
+
+        // Pestaña 0: Playlists
+        if (tabIndex === 0) {
+            if (b === "left" || b === "right") {
+                if (playlists.length === 0)
+                    return;
+                const next = Math.max(0, Math.min(playlists.length - 1, index + (b === "left" ? -1 : 1)));
+                if (next !== index) {
+                    index = next;
+                    E.sfx("move");
+                }
+            } else if (b === "a" || b === "start") {
+                if (E.playlistsLoading)
+                    return;
+                if (E.playlistsError.length > 0 || playlists.length === 0) {
+                    E.sfx("select");
+                    E.loadPlaylists(true);
+                    return;
+                }
+                const pl = playlists[index];
+                if (pl) {
+                    trackIndex = 0;
+                    E.sfx("select");
+                    E.openPlaylistTracks(pl);
+                }
+            } else if (b === "x") {
+                const pl = playlists[index];
+                if (pl) {
+                    E.sfx("select");
+                    E.playPlaylist(pl);
+                }
+            }
+            return;
+        }
+
+        // Pestaña 1: Cola y Siguientes
+        if (tabIndex === 1) {
+            if (b === "up" || b === "down") {
+                if (queueItems.length === 0)
+                    return;
+                const next = Math.max(0, Math.min(queueItems.length - 1, queueIndex + (b === "up" ? -1 : 1)));
+                if (next !== queueIndex) {
+                    queueIndex = next;
+                    E.sfx("move");
+                }
+            } else if (b === "a" || b === "start") {
+                const item = queueItems[queueIndex];
+                if (item && item.uri) {
+                    E.sfx("select");
+                    E.playTrack(item.uri);
+                } else {
+                    E.sfx("select");
+                    E.loadSpotifyQueue();
+                }
+            } else if (b === "x") {
+                E.sfx("select");
+                E.loadSpotifyQueue();
             }
         }
     }
@@ -77,6 +230,13 @@ Item {
         return Array.from(n)[0].toUpperCase();
     }
 
+    function fmtDuration(sec: var): string {
+        const s = Math.max(0, Math.floor(sec ?? 0));
+        const m = Math.floor(s / 60);
+        const r = (s % 60).toString().padStart(2, "0");
+        return `${m}:${r}`;
+    }
+
     visible: opacity > 0.01
     opacity: shown ? 1 : 0
 
@@ -87,7 +247,7 @@ Item {
         }
     }
 
-    // Velo oscuro: deja entrever sutilmente el planeta debajo sin traslucir textos.
+    // Velo oscuro.
     Rectangle {
         anchors.fill: parent
         color: Qt.rgba(0.01, 0.01, 0.03, 0.97)
@@ -115,11 +275,12 @@ Item {
     // ---------- cabecera ----------
     Column {
         x: 96
-        y: 68
-        spacing: 8
+        y: 56
+        width: Math.min(parent.width * 0.56, 860)
+        spacing: 6
 
         StyledText {
-            text: qsTr("SPOTIFY")
+            text: root.inPlaylist ? qsTr("PLAYLIST") : qsTr("SPOTIFY")
             color: root.accent
             font.family: Tokens.font.label.small.family
             font.pointSize: 10
@@ -128,29 +289,142 @@ Item {
         }
 
         StyledText {
-            text: qsTr("Biblioteca")
+            width: parent.width
+            text: root.inPlaylist ? root.displayName(root.elysium.activePlaylist) : (root.tabIndex === 0 ? qsTr("Biblioteca") : qsTr("Cola y siguientes"))
             color: Colours.palette.m3onSurface
             font.family: Tokens.font.title.large.family
-            font.pointSize: 42
+            font.pointSize: 40
             font.weight: Font.Light
+            elide: Text.ElideRight
         }
 
         StyledText {
-            text: root.elysium.playlistsLoading
-                ? qsTr("Cargando tus playlists…")
-                : root.elysium.playlistsError.length > 0
-                    ? root.elysium.playlistsError
-                    : qsTr("%1 playlists en tu biblioteca · A para escuchar").arg(root.playlists.length)
+            text: {
+                if (root.inPlaylist) {
+                    if (root.elysium.playlistTracksLoading)
+                        return qsTr("Cargando canciones…");
+                    if (root.elysium.playlistTracksError.length > 0)
+                        return root.elysium.playlistTracksError;
+                    return qsTr("%1 canciones · A reproducir · X añadir a la cola").arg(root.tracks.length);
+                }
+                if (root.tabIndex === 1) {
+                    if (root.elysium.queueLoading)
+                        return qsTr("Cargando cola de reproducción…");
+                    if (root.elysium.queueError.length > 0)
+                        return root.elysium.queueError;
+                    return qsTr("%1 canciones en cola y siguientes").arg(root.queueItems.length);
+                }
+                return root.elysium.playlistsLoading
+                    ? qsTr("Cargando tus playlists…")
+                    : root.elysium.playlistsError.length > 0
+                        ? root.elysium.playlistsError
+                        : qsTr("%1 playlists en tu biblioteca · A abrir canciones · X poner playlist").arg(root.playlists.length);
+            }
             color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.title.small
         }
     }
 
-    // ---------- estado: cargando (shimmer suave) ----------
+    // ---------- selector de pestañas + ahora suena (arriba a la derecha) ----------
+    ColumnLayout {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.rightMargin: 96
+        anchors.topMargin: 58
+        spacing: 14
+
+        RowLayout {
+            Layout.alignment: Qt.AlignRight
+            spacing: 10
+            visible: !root.inPlaylist
+
+            PadGlyph {
+                letter: "LB"
+            }
+
+            Repeater {
+                model: [qsTr("Playlists"), qsTr("En cola")]
+
+                Rectangle {
+                    required property string modelData
+                    required property int index
+                    readonly property bool sel: root.tabIndex === index
+
+                    implicitHeight: 40
+                    implicitWidth: tabTxt.implicitWidth + 32
+                    radius: 20
+                    color: sel ? Qt.alpha(root.accent, 0.22) : Qt.alpha(Colours.palette.m3onSurface, 0.06)
+                    border.width: 1
+                    border.color: sel ? root.accent : Qt.alpha(Colours.palette.m3onSurface, 0.12)
+
+                    StyledText {
+                        id: tabTxt
+
+                        anchors.centerIn: parent
+                        text: modelData
+                        color: sel ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.label.large
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.tabIndex = index;
+                            root.elysium.sfx("move");
+                            if (index === 1)
+                                root.elysium.loadSpotifyQueue();
+                        }
+                    }
+                }
+            }
+
+            PadGlyph {
+                letter: "RB"
+            }
+        }
+
+        // Píldora compacta de lo que está sonando ahora.
+        Rectangle {
+            Layout.alignment: Qt.AlignRight
+            visible: root.elysium.hasTrack
+            implicitHeight: 46
+            implicitWidth: Math.min(420, nowRow.implicitWidth + 28)
+            radius: 23
+            color: Qt.alpha(Colours.palette.m3surfaceContainer, 0.85)
+            border.width: 1
+            border.color: Qt.alpha(root.accent, 0.30)
+
+            RowLayout {
+                id: nowRow
+
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 16
+                spacing: 10
+
+                MaterialIcon {
+                    text: root.elysium.spotifyPlaying ? "graphic_eq" : "pause"
+                    color: root.accent
+                    fontStyle: Tokens.font.icon.builders.small.build()
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: root.elysium.trackArtist ? `${root.elysium.trackTitle} · ${root.elysium.trackArtist}` : root.elysium.trackTitle
+                    color: Colours.palette.m3onSurface
+                    font: Tokens.font.body.medium
+                    elide: Text.ElideRight
+                }
+            }
+        }
+    }
+
+    // ---------- estado: cargando playlists ----------
     Row {
         id: shimmerRow
 
-        visible: root.elysium.playlistsLoading
+        visible: !root.inPlaylist && root.tabIndex === 0 && root.elysium.playlistsLoading
         anchors.verticalCenter: parent.verticalCenter
         x: 96
         spacing: 28
@@ -196,7 +470,7 @@ Item {
 
     // ---------- estado: error / Spotify cerrado ----------
     Rectangle {
-        visible: !root.elysium.playlistsLoading && (root.elysium.playlistsError.length > 0 || root.playlists.length === 0)
+        visible: !root.inPlaylist && root.tabIndex === 0 && !root.elysium.playlistsLoading && (root.elysium.playlistsError.length > 0 || root.playlists.length === 0)
         anchors.centerIn: parent
         width: 620
         height: errCol.implicitHeight + 72
@@ -330,7 +604,7 @@ Item {
     ListView {
         id: listView
 
-        visible: !root.elysium.playlistsLoading && root.elysium.playlistsError.length === 0 && root.playlists.length > 0
+        visible: !root.inPlaylist && root.tabIndex === 0 && !root.elysium.playlistsLoading && root.elysium.playlistsError.length === 0 && root.playlists.length > 0
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
@@ -402,7 +676,6 @@ Item {
                         }
                     }
 
-                    // Portada si el CLI la proporciona.
                     StyledClippingRect {
                         anchors.fill: parent
                         anchors.margins: cardSlot.sel ? 3 : 1
@@ -423,7 +696,6 @@ Item {
                         }
                     }
 
-                    // Degradado del acento con inicial cuando no hay portada.
                     Item {
                         anchors.fill: parent
                         visible: cover.status !== Image.Ready
@@ -443,7 +715,6 @@ Item {
                             }
                         }
 
-                        // Brillo radial sutil en esquina superior izquierda.
                         Rectangle {
                             x: -40
                             y: -40
@@ -481,7 +752,6 @@ Item {
                         }
                     }
 
-                    // Overlay mientras lanza la playlist.
                     Rectangle {
                         anchors.fill: parent
                         radius: 22
@@ -511,7 +781,6 @@ Item {
                     }
                 }
 
-                // Reflejo del acento bajo la seleccionada.
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     height: 3
@@ -542,26 +811,265 @@ Item {
         }
     }
 
+    // ---------- vista 2: canciones dentro de una playlist ----------
+    ListView {
+        id: tracksView
+
+        visible: root.inPlaylist && !root.elysium.playlistTracksLoading && root.tracks.length > 0
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 96
+        anchors.rightMargin: 96
+        anchors.topMargin: 210
+        anchors.bottomMargin: 130
+        spacing: 8
+        clip: true
+        currentIndex: root.trackIndex
+        highlightMoveDuration: 180
+        preferredHighlightBegin: height * 0.25
+        preferredHighlightEnd: height * 0.65
+        highlightRangeMode: ListView.ApplyRange
+        model: root.tracks
+
+        delegate: Rectangle {
+            id: trackRow
+
+            required property var modelData
+            required property int index
+            readonly property bool sel: index === root.trackIndex
+            readonly property bool isLaunching: root.elysium.launchingTrackUri === (modelData.uri ?? "")
+            readonly property bool isCurrent: root.elysium.trackTitle.length > 0 && (modelData.nombre ?? "").toLowerCase() === root.elysium.trackTitle.toLowerCase()
+
+            width: tracksView.width
+            height: 62
+            radius: 14
+            color: sel ? Qt.alpha(root.accent, 0.16) : Qt.alpha(Colours.palette.m3onSurface, 0.035)
+            border.width: 1
+            border.color: sel ? root.accent : Qt.alpha(Colours.palette.m3onSurface, 0.06)
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
+                spacing: 16
+
+                Item {
+                    Layout.preferredWidth: 34
+                    Layout.preferredHeight: 24
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        visible: trackRow.isLaunching || trackRow.isCurrent
+                        text: trackRow.isLaunching ? "hourglass_top" : "graphic_eq"
+                        color: root.accent
+                        fontStyle: Tokens.font.icon.builders.small.build()
+                    }
+
+                    StyledText {
+                        anchors.centerIn: parent
+                        visible: !trackRow.isLaunching && !trackRow.isCurrent
+                        text: (trackRow.index + 1).toString()
+                        color: trackRow.sel ? root.accent : Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.label.large
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: trackRow.modelData.nombre ?? ""
+                        color: trackRow.isCurrent ? root.accent : Colours.palette.m3onSurface
+                        font: trackRow.sel ? Tokens.font.title.small : Tokens.font.body.large
+                        elide: Text.ElideRight
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: trackRow.modelData.artista ?? ""
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.body.small
+                        elide: Text.ElideRight
+                    }
+                }
+
+                StyledText {
+                    text: root.fmtDuration(trackRow.modelData.duracion_s)
+                    color: Colours.palette.m3onSurfaceVariant
+                    font: Tokens.font.label.medium
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (trackRow.sel)
+                        root.pad("a");
+                    else {
+                        root.trackIndex = trackRow.index;
+                        root.elysium.sfx("move");
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- pestaña 1: cola y siguientes ----------
+    ListView {
+        id: queueView
+
+        visible: !root.inPlaylist && root.tabIndex === 1 && !root.elysium.queueLoading && root.queueItems.length > 0
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 96
+        anchors.rightMargin: 96
+        anchors.topMargin: 210
+        anchors.bottomMargin: 130
+        spacing: 8
+        clip: true
+        currentIndex: root.queueIndex
+        highlightMoveDuration: 180
+        preferredHighlightBegin: height * 0.25
+        preferredHighlightEnd: height * 0.65
+        highlightRangeMode: ListView.ApplyRange
+        model: root.queueItems
+
+        delegate: Rectangle {
+            id: qRow
+
+            required property var modelData
+            required property int index
+            readonly property bool sel: index === root.queueIndex
+            readonly property bool isNow: modelData.kind === "now"
+            readonly property bool isQueued: modelData.kind === "queue"
+
+            width: queueView.width
+            height: 62
+            radius: 14
+            color: sel ? Qt.alpha(root.accent, 0.16) : isNow ? Qt.alpha(root.accent, 0.08) : Qt.alpha(Colours.palette.m3onSurface, 0.035)
+            border.width: 1
+            border.color: sel ? root.accent : isNow ? Qt.alpha(root.accent, 0.35) : Qt.alpha(Colours.palette.m3onSurface, 0.06)
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
+                spacing: 16
+
+                MaterialIcon {
+                    text: qRow.isNow ? "graphic_eq" : qRow.isQueued ? "queue_music" : "music_note"
+                    color: (qRow.isNow || qRow.isQueued) ? root.accent : Colours.palette.m3onSurfaceVariant
+                    fontStyle: Tokens.font.icon.builders.small.build()
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: qRow.modelData.nombre ?? ""
+                        color: qRow.isNow ? root.accent : Colours.palette.m3onSurface
+                        font: qRow.sel ? Tokens.font.title.small : Tokens.font.body.large
+                        elide: Text.ElideRight
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: qRow.modelData.artista ?? ""
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.body.small
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Rectangle {
+                    visible: (qRow.modelData.badge ?? "").length > 0
+                    implicitHeight: 26
+                    implicitWidth: badgeTxt.implicitWidth + 18
+                    radius: 13
+                    color: Qt.alpha(root.accent, 0.18)
+
+                    StyledText {
+                        id: badgeTxt
+
+                        anchors.centerIn: parent
+                        text: qRow.modelData.badge ?? ""
+                        color: root.accent
+                        font.family: Tokens.font.label.small.family
+                        font.pointSize: 8
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.4
+                    }
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (qRow.sel)
+                        root.pad("a");
+                    else {
+                        root.queueIndex = qRow.index;
+                        root.elysium.sfx("move");
+                    }
+                }
+            }
+        }
+    }
+
     // ---------- pistas de mando ----------
     Row {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 56
-        spacing: 30
+        spacing: 26
 
         HintRow {
-            letter: "←→"
+            letter: root.inPlaylist ? "↑↓" : (root.tabIndex === 0 ? "←→" : "↑↓")
             label: qsTr("Moverse")
         }
 
         HintRow {
+            visible: root.inPlaylist
+            letter: "LB/RB"
+            label: qsTr("Saltar 8")
+        }
+
+        HintRow {
             letter: "A"
-            label: root.elysium.playlistsNeedSpotify ? qsTr("Abrir Spotify") : qsTr("Poner playlist")
+            label: {
+                if (root.inPlaylist)
+                    return qsTr("Reproducir");
+                if (root.tabIndex === 1)
+                    return qsTr("Poner canción");
+                return root.elysium.playlistsNeedSpotify ? qsTr("Abrir Spotify") : qsTr("Ver canciones");
+            }
+        }
+
+        HintRow {
+            visible: root.inPlaylist || root.tabIndex === 0
+            letter: "X"
+            label: root.inPlaylist ? qsTr("A la cola") : qsTr("Poner playlist")
+        }
+
+        HintRow {
+            visible: root.elysium.hasTrack
+            letter: "Y"
+            label: root.elysium.spotifyPlaying ? qsTr("Pausar") : qsTr("Reanudar")
         }
 
         HintRow {
             letter: "B"
-            label: qsTr("Volver")
+            label: root.inPlaylist ? qsTr("Playlists") : qsTr("Volver")
         }
     }
 
