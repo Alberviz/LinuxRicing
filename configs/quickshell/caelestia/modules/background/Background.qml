@@ -62,8 +62,21 @@ Variants {
         anchors.left: true
         anchors.right: true
 
-        // Click-through completo: no interfiere con clics dirigidos a capas inferiores (SolarSystemLayer).
-        mask: Region {}
+        // Click-through salvo los widgets activos, para no tapar clics a SolarSystemLayer.
+        mask: Region {
+            Region {
+                item: peripheralsLoader.item
+            }
+            Region {
+                item: deckLoader.item
+            }
+            Region {
+                item: ledStripLoader.item
+            }
+            Region {
+                item: circularMediaLoader.item
+            }
+        }
 
         ShellState.ComponentRef {
             screen: win.screen
@@ -82,30 +95,32 @@ Variants {
                 asynchronous: true
 
                 anchors.fill: parent
-                // v3 (D-1): wallpaper apagado por defecto; fondo negro. Restaurable
-                // con SolarSystemModel.showWallpaper = true. No se borra Wallpaper.qml.
-                // En ahorro de energía o modo juego se muestra el wallpaper estático (coste ~0)
-                // en vez del negro: lo caro (shader del sistema solar, reloj,
-                // widgets) sigue descargado, pero el fondo deja de ser negro plano.
-                active: Config.background.wallpaperEnabled && (SolarSystemModel.showWallpaper || PowerSaving.active || GameMode.enabled)
+                active: Config.background.wallpaperEnabled && !DesktopMode.cosmosActive
 
                 sourceComponent: Wallpaper {}
             }
 
-            // v3 (D-6): fuera del árbol, .qml conservados para reactivar/reaprovechar.
-            // DesktopCircularMedia {
-            //     anchors.right: parent.right
-            //     anchors.rightMargin: Math.max(80, Math.round((parent.width - 640 - width) / 2))
-            //     anchors.verticalCenter: parent.verticalCenter
-            // }
+            Loader {
+                id: circularMediaLoader
+
+                asynchronous: false
+                active: DesktopMode.widgetsActive
+                width: item ? (item as Item).implicitWidth : 460
+                height: item ? (item as Item).implicitHeight : 0
+
+                anchors.right: parent.right
+                anchors.rightMargin: Math.max(80, Math.round((parent.width - 640 - width) / 2))
+                anchors.verticalCenter: parent.verticalCenter
+
+                sourceComponent: DesktopCircularMedia {}
+            }
         }
 
         Loader {
             id: clockLoader
 
             asynchronous: true
-            // Ahorro de energía (modo batería): fondo negro sin reloj ni widgets.
-            active: Config.background.desktopClock.enabled && !PowerSaving.active
+            active: Config.background.desktopClock.enabled && DesktopMode.clockActive
             width: item ? (item as Item).implicitWidth : implicitWidth
             height: item ? (item as Item).implicitHeight : implicitHeight
 
@@ -208,52 +223,47 @@ Variants {
             }
         }
 
-        // v3 (D-6): la columna de widgets (periféricos, deck de tareas/clima/
-        // hardware/foco, tira LED) se retira del árbol. Los .qml (DesktopPeripherals,
-        // DesktopWidgetDeck, DesktopLedStrip y sus componentes) se conservan en
-        // disco para reactivarlos o reaprovechar patrones en la tanda de interacción.
-        //
-        // Loader {
-        //     id: peripheralsLoader
-        //     asynchronous: false
-        //     active: Config.background.desktopClock.enabled
-        //     width: 640
-        //     height: item ? (item as Item).implicitHeight : 0
-        //     sourceComponent: DesktopPeripherals {
-        //         transparentWidgets: win.transparentWidgets
-        //         onToggleTransparencyRequested: win.toggleTransparency()
-        //     }
-        //     anchors.top: clockLoader.bottom
-        //     anchors.topMargin: Tokens.spacing.extraLarge
-        //     anchors.left: clockLoader.left
-        // }
-        //
-        // Loader {
-        //     id: deckLoader
-        //     asynchronous: false
-        //     active: Config.background.desktopClock.enabled
-        //     width: 640
-        //     height: item ? (item as Item).implicitHeight : 0
-        //     sourceComponent: DesktopWidgetDeck {
-        //         transparentWidgets: win.transparentWidgets
-        //     }
-        //     anchors.top: peripheralsLoader.bottom
-        //     anchors.topMargin: Tokens.spacing.large
-        //     anchors.left: clockLoader.left
-        // }
-        //
-        // Loader {
-        //     id: ledStripLoader
-        //     asynchronous: false
-        //     active: Config.background.desktopClock.enabled
-        //     width: 640
-        //     height: item ? (item as Item).implicitHeight : 0
-        //     sourceComponent: DesktopLedStrip {
-        //         transparentWidgets: win.transparentWidgets
-        //     }
-        //     anchors.top: deckLoader.bottom
-        //     anchors.topMargin: Tokens.spacing.large
-        //     anchors.left: clockLoader.left
-        // }
+        Loader {
+            id: peripheralsLoader
+            asynchronous: false
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive
+            width: 640
+            height: item ? (item as Item).implicitHeight : 0
+            sourceComponent: DesktopPeripherals {
+                transparentWidgets: win.transparentWidgets
+                onToggleTransparencyRequested: win.toggleTransparency()
+            }
+            anchors.top: clockLoader.bottom
+            anchors.topMargin: Tokens.spacing.extraLarge
+            anchors.left: clockLoader.left
+        }
+
+        Loader {
+            id: deckLoader
+            asynchronous: false
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive
+            width: 640
+            height: item ? (item as Item).implicitHeight : 0
+            sourceComponent: DesktopWidgetDeck {
+                transparentWidgets: win.transparentWidgets
+            }
+            anchors.top: peripheralsLoader.bottom
+            anchors.topMargin: Tokens.spacing.large
+            anchors.left: clockLoader.left
+        }
+
+        Loader {
+            id: ledStripLoader
+            asynchronous: false
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive
+            width: 640
+            height: item ? (item as Item).implicitHeight : 0
+            sourceComponent: DesktopLedStrip {
+                transparentWidgets: win.transparentWidgets
+            }
+            anchors.top: deckLoader.bottom
+            anchors.topMargin: Tokens.spacing.large
+            anchors.left: clockLoader.left
+        }
     }
 }

@@ -20,19 +20,9 @@ import qs.services
 Singleton {
     id: root
 
-    // Interruptor global (v1: siempre on; en v3 sustituye a los widgets).
-    // Persistido en ~/.config/caelestia/desktop-state.json y conmutable desde el
-    // popout de batería o por IPC ("solarSystem toggle"). En OFF el escritorio
-    // queda negro sin el sistema solar, PERO sin tocar el perfil de CPU ni
-    // Hyprland (eso es el modo ahorro, PowerSaving) — sólo se descarga la vista.
-    property bool enabled: true
+    readonly property bool enabled: DesktopMode.cosmosActive
     property int musicVariant: 0
     property int targetFps: 60
-
-    // v3: el wallpaper se apaga y el escritorio queda sobre fondo negro
-    // (decisión D-1, restaurable). Poner a true devuelve el wallpaper; la paleta
-    // sigue saliendo de Colours.palette en cualquier caso.
-    property bool showWallpaper: false
 
     // Disposición por defecto de la v3 (variante D). Alberto la afina por JSON en
     // ~/.config/caelestia/solarsystem.json (mismo formato).
@@ -282,7 +272,7 @@ Singleton {
     }
 
     // ---------- Adaptador: música (cava) ----------
-    ServiceRef { service: Audio.cava }
+    ServiceRef { service: root.enabled ? Audio.cava : null }
 
     // En pausa el temporizador de abajo no corre: sin esto el progreso se quedaría en 0 tras
     // reiniciar el shell (o moverse la canción) y el agujero volvería a «todo encendido».
@@ -631,23 +621,7 @@ Singleton {
         }
     }
 
-    // ---------- Estado persistido del escritorio (enabled) ----------
-    // Fichero propio y minúsculo: sólo el interruptor del sistema solar. La
-    // disposición sigue en solarsystem.json; esto es preferencia de sesión.
     property bool _stateLoaded: false
-
-    function setEnabled(v: bool): void {
-        root.enabled = v;
-        // Al apagar el sistema solar el escritorio cae al wallpaper estático, no
-        // a negro plano. Al reactivarlo el shader lo tapa: se descarga otra vez.
-        root.showWallpaper = !v;
-        root._saveState();
-    }
-
-    function toggle(): bool {
-        root.setEnabled(!root.enabled);
-        return root.enabled;
-    }
 
     function setTargetFps(fps: int): void {
         if (fps >= 15 && fps <= 240) {
@@ -659,15 +633,14 @@ Singleton {
     function _saveState(): void {
         if (!root._stateLoaded)
             return;
-        // Read-modify-write: conservar claves ajenas (p.ej. powerSavingOverride de PowerSaving.qml)
         let cur = {};
         try {
             const parsed = JSON.parse(stateView.text());
             if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
                 cur = parsed;
         } catch (e) {}
-        cur.solarSystemEnabled = root.enabled;
-        cur.showWallpaper = root.showWallpaper;
+        delete cur.solarSystemEnabled;
+        delete cur.showWallpaper;
         cur.targetFps = root.targetFps;
         stateView.setText(JSON.stringify(cur, null, 2) + "\n");
     }
@@ -682,10 +655,6 @@ Singleton {
         onLoaded: {
             try {
                 const d = JSON.parse(text());
-                if (typeof d.solarSystemEnabled === "boolean")
-                    root.enabled = d.solarSystemEnabled;
-                if (typeof d.showWallpaper === "boolean")
-                    root.showWallpaper = d.showWallpaper;
                 if (typeof d.targetFps === "number" && d.targetFps >= 15)
                     root.targetFps = d.targetFps;
             } catch (e) {
@@ -694,7 +663,6 @@ Singleton {
             root._stateLoaded = true;
         }
         onLoadFailed: err => {
-            // Sin fichero aún: el estado por defecto (enabled = true) vale.
             root._stateLoaded = true;
         }
     }
@@ -719,14 +687,6 @@ Singleton {
 
         function isEnabled(): bool {
             return root.enabled;
-        }
-
-        function setEnabled(v: bool): void {
-            root.setEnabled(v);
-        }
-
-        function toggle(): bool {
-            return root.toggle();
         }
 
         function getTargetFps(): int {

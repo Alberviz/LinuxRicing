@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escritorio · mockup de widgets</title>
+<style>
+:root{
+  --chrome:#0d0d0f; --chrome-2:#16161a; --chrome-line:#26262c; --chrome-ink:#ecebe6; --chrome-mute:#8c8c93;
+  --serif:"Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --sans:"Geist", "Instrument Sans", system-ui, sans-serif;
+  --mono:"Geist Mono", ui-monospace, monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--chrome);color:var(--chrome-ink);font-family:var(--sans)}
+::selection{background:#ecebe6;color:#0d0d0f}
+
+/* ---------- barra del mockup ---------- */
+.top{height:64px;display:flex;align-items:center;gap:28px;padding:0 28px;border-bottom:1px solid var(--chrome-line)}
+.top h1{font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:-.01em;white-space:nowrap}
+.seg{display:flex;gap:2px;background:var(--chrome-2);padding:3px;border-radius:9px}
+.seg button{font:inherit;font-size:13px;color:var(--chrome-mute);background:none;border:0;padding:7px 13px;border-radius:7px;cursor:pointer;white-space:nowrap;transition:color .15s,background .15s}
+.seg button:hover{color:var(--chrome-ink)}
+.seg button[aria-pressed=true]{background:#2a2a30;color:var(--chrome-ink)}
+.seg button:focus-visible{outline:2px solid var(--chrome-ink);outline-offset:1px}
+.lbl{font-size:12px;color:var(--chrome-mute);margin-right:-18px}
+.spacer{flex:1}
+.wrap{position:relative;height:calc(100% - 64px - 44px);display:grid;place-items:center;overflow:hidden}
+.note{height:44px;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 28px;font-size:12px;color:var(--chrome-mute);border-top:1px solid var(--chrome-line)}
+.note b{color:var(--chrome-ink);font-weight:500}
+
+/* ---------- escenario 1920x1080 ---------- */
+.stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden;border-radius:6px;background:#000 center/cover no-repeat;
+  box-shadow:0 30px 80px -20px rgba(0,0,0,.7);
+  --ink:#f2f0ea; --mute:rgba(242,240,234,.62); --faint:rgba(242,240,234,.28); --accent:#f2f0ea; --veil:transparent}
+.stage[data-bg=tree]{background-image:url(fondos/tree.webp);--ink:#111113;--mute:rgba(17,17,19,.66);--faint:rgba(17,17,19,.26);--accent:#111113}
+.stage[data-bg=lady]{background-image:url(fondos/lady.webp);--ink:#f3ebcb;--mute:rgba(243,235,203,.62);--faint:rgba(243,235,203,.24);--accent:#fff3c2}
+.stage[data-bg=noche]{background-image:url(fondos/noche.webp);--ink:#f1eaff;--mute:rgba(241,234,255,.66);--faint:rgba(241,234,255,.26);--accent:#ff5cae}
+.stage[data-bg=noche]::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,6,30,.55),rgba(8,6,30,0) 55%);pointer-events:none}
+
+/* barra de caelestia (referencia, no es parte del diseño) */
+.cbar{position:absolute;left:0;top:0;bottom:0;width:52px;background:rgba(10,10,12,.86);display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:14px}
+.cbar i{display:block;width:8px;height:8px;border-radius:50%;background:#55555c}
+.cbar i.on{background:#d9d9d9;height:22px;border-radius:5px}
+.cbar .clk{margin-top:auto;font:500 12px/1.3 var(--sans);color:#bdbdbd;text-align:center}
+
+.layer{position:absolute;inset:0;color:var(--ink);opacity:0;visibility:hidden;transition:opacity .45s var(--ease),visibility 0s .45s}
+.layer.on{opacity:1;visibility:visible;transition:opacity .45s var(--ease)}
+.serif{font-family:var(--serif);font-weight:400}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+/* zona libre del fondo: cada fondo declara dónde se puede escribir */
+.zone{position:absolute;container:zone / size;left:var(--zx);top:var(--zy);width:var(--zw);height:var(--zh)}
+.stage[data-bg=lady]{--zx:116px;--zy:84px;--zw:470px;--zh:920px}
+.stage[data-bg=tree]{--zx:132px;--zy:80px;--zw:1060px;--zh:560px}
+.stage[data-bg=noche]{--zx:116px;--zy:84px;--zw:440px;--zh:920px}
+.zone-guide .zone{outline:1px dashed rgba(255,80,80,.7);outline-offset:6px}
+.layer{position:absolute;inset:0;color:var(--ink);opacity:0;visibility:hidden;transition:opacity .45s var(--ease),visibility 0s .45s}
+.layer.on{opacity:1;visibility:visible;transition:opacity .45s var(--ease)}
+
+/* estado: música + máquina */
+.status{display:grid;gap:18px;font-size:15px;width:100%;max-width:420px}
+.song{display:grid;grid-template-columns:1fr auto;align-items:end;gap:3px 16px}
+.song .t{font-family:var(--serif);font-size:24px;line-height:1.05}
+.song .a{color:var(--mute);font-size:13px;grid-column:1}
+.song .ctl{grid-row:1 / span 2;grid-column:2;display:flex;gap:4px;opacity:0;transform:translateX(6px);transition:opacity .2s,transform .25s var(--ease)}
+.song:hover .ctl,.song:focus-within .ctl{opacity:1;transform:none}
+.song .bar{grid-column:1 / -1;height:1px;background:var(--faint);margin-top:8px;position:relative}
+.song .bar i{position:absolute;left:0;top:0;height:1px;width:38%;background:var(--ink)}
+.icon{font-family:"Material Symbols Rounded";font-weight:300;font-size:22px;line-height:1;font-variation-settings:"FILL" 0,"wght" 300,"opsz" 24;user-select:none}
+button.ib{width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--ink);cursor:pointer;display:grid;place-items:center;transition:background .15s}
+button.ib:hover{background:var(--faint)}
+button.ib:focus-visible{outline:1px solid var(--ink)}
+.machine{display:flex;justify-content:space-between;gap:12px;color:var(--mute);font-size:12px}
+.machine div{display:grid;gap:3px}
+.machine b{font:500 16px/1 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.machine b small{font-size:11px;color:var(--mute);font-weight:400}
+.machine .chg::after{content:" ↑";font-size:11px;color:var(--mute)}
+
+/* ---------- A · Esfera ---------- */
+.A{display:flex;flex-direction:column;gap:30px;height:100%}
+.A .wxl{font-size:14px;color:var(--mute)}
+.A .wxl b{font:400 15px var(--sans);color:var(--ink)}
+.A .mid{display:flex;flex-direction:column;gap:30px;flex:1;min-height:0}
+.dial{position:relative;width:min(100cqw,58cqh);aspect-ratio:1;flex:none}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.dial .ring{fill:none;stroke:var(--faint);stroke-width:1.2}
+.dial .night{fill:none;stroke:var(--faint);stroke-width:1.2;stroke-dasharray:1 7}
+.dial .tick{stroke:var(--faint);stroke-width:1.2}
+.dial .tick.major{stroke:var(--mute)}
+.dial .hl{font:400 15px var(--mono);fill:var(--mute)}
+.dial .ev{fill:none;stroke:var(--ink);stroke-width:7;stroke-linecap:round}
+.dial .ev.past{stroke:var(--faint)}
+.dial .ev.next{stroke:var(--accent);stroke-width:10}
+.dial .now{fill:var(--ink)}
+.dial .nowline{stroke:var(--ink);stroke-width:1.2;opacity:.55}
+.draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.1s var(--ease) forwards;animation-delay:var(--d,0s)}
+@keyframes draw{to{stroke-dashoffset:0}}
+.core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:74%;text-align:center}
+.core .when{font-size:14px;color:var(--mute)}
+.core .what{font-size:clamp(40px,11cqw,72px);line-height:.95;letter-spacing:-.02em;margin:12px 0;text-wrap:balance}
+.core .where{font-size:14px;color:var(--mute);text-wrap:balance}
+.A .side{display:flex;flex-direction:column;gap:30px;justify-content:space-between;min-width:0}
+.then{display:grid;gap:9px;font-size:15px}
+.then p{display:flex;gap:12px;align-items:baseline}
+.then p span:first-child{width:20px;color:var(--mute);font:400 12px var(--mono);flex:none}
+@container zone (aspect-ratio > 1.4){
+  .A .mid{flex-direction:row;align-items:center;gap:64px}
+  .dial{width:min(52cqw,100cqh - 60px)}
+  .A .side{flex:1;align-self:stretch;padding:24px 0}
+}
+
+/* ---------- B · Reloj y frase ---------- */
+.B{display:flex;flex-direction:column;height:100%}
+.B .clock{font-variant-numeric:lining-nums;font-size:clamp(150px,44cqw,250px);line-height:.8;letter-spacing:-.035em;margin-left:-.04em}
+.B .date{font-size:16px;color:var(--mute);margin:22px 0 0 4px}
+.B .sentence{font-size:clamp(30px,7.4cqw,44px);line-height:1.16;letter-spacing:-.012em;margin:44px 0 0 2px;max-width:920px;text-wrap:pretty}
+.B .sentence em{font-style:italic;color:var(--accent)}
+.B .low{margin-top:auto;display:flex;flex-direction:column;gap:34px}
+.facts{display:flex;font-size:13px;color:var(--mute)}
+.fact{position:relative;padding:0 26px;border-left:1px solid var(--faint);cursor:default;outline:none}
+.fact:first-child{padding-left:0;border-left:0}
+.fact b{display:block;font:500 20px/1.2 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink);margin-bottom:4px}
+.peek{position:absolute;left:0;bottom:calc(100% + 16px);width:330px;padding:16px 18px;border-radius:14px;background:rgba(14,14,16,.9);color:#ecebe6;font-size:13.5px;line-height:1.6;
+  box-shadow:0 18px 40px -12px rgba(0,0,0,.6);opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .18s,transform .25s var(--ease);z-index:2}
+.fact:hover .peek,.fact:focus .peek{opacity:1;transform:none}
+.peek p{display:flex;justify-content:space-between;gap:16px}
+.peek p span:last-child{color:#9a9aa2;white-space:nowrap}
+@container zone (aspect-ratio > 1.4){
+  .B .low{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:48px}
+  .B .sentence{margin-top:34px}
+}
+
+/* ---------- C · Margen ---------- */
+.Cc{display:flex;flex-direction:column;gap:40px;height:100%}
+.Cc .clock{font-size:clamp(80px,22cqw,112px);line-height:.85;letter-spacing:-.03em}
+.Cc .date{font-size:14px;color:var(--mute);margin-top:12px}
+.sec h3{font:500 11.5px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:12px}
+.nextb .what{font-size:38px;line-height:1.02;letter-spacing:-.015em}
+.nextb .meta{font-size:14px;line-height:1.55;color:var(--mute);margin-top:10px}
+.rows{display:grid}
+.row{display:grid;grid-template-columns:58px 1fr;gap:12px;align-items:baseline;font-size:15px;padding:5px 0}
+.row .num{font-size:13px;color:var(--mute)}
+.row.past{opacity:.42}
+.task{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:center;font-size:15px;padding:5px 0;cursor:pointer}
+.task .box{width:15px;height:15px;border-radius:50%;border:1px solid var(--mute);transition:background .15s,border-color .15s}
+.task:hover .box{border-color:var(--ink);background:var(--faint)}
+.task .late{font:400 11.5px var(--mono);color:var(--mute);margin-left:8px;white-space:nowrap}
+.task.p1 .t{font-weight:500}
+.Cc .grid2{display:contents}
+.Cc .status{margin-top:auto}
+@container zone (aspect-ratio > 1.4){
+  .Cc{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;column-gap:80px;row-gap:34px}
+  .Cc .head{grid-column:1;grid-row:1}
+  .Cc .nextb{grid-column:1;grid-row:2}
+  .Cc .ag{grid-column:2;grid-row:1 / span 2}
+  .Cc .fo{grid-column:2;grid-row:3}
+  .Cc .status{grid-column:1;grid-row:3;align-self:end}
+}
+
+/* ---------- Selector ---------- */
+#L-s{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .45s var(--ease)}#L-s.on{opacity:1;visibility:visible}
+.sel{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,6,8,.55);backdrop-filter:blur(28px) saturate(.9)}
+.pair{display:flex;gap:72px;align-items:flex-start}
+.pop{width:380px;border-radius:22px;background:#151517;color:#e8e6e1;padding:22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.7);font-size:14px}
+.pop header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px}
+.pop header b{font:500 30px var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pop header span{color:#9a9aa2}
+.pop .cap{font-size:12px;color:#9a9aa2;margin:18px 0 10px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mode{align-content:start;border:1px solid #2a2a2e;border-radius:14px;padding:14px 12px 12px;display:grid;gap:10px;cursor:pointer;background:transparent;color:inherit;font:inherit;text-align:left;transition:border-color .15s,background .15s}
+.mode:hover{border-color:#4a4a50}
+.mode[aria-pressed=true]{border-color:#e8e6e1;background:#1f1f22}
+.mode .pv{height:54px;border-radius:8px;position:relative;overflow:hidden}
+.mode .pv.cos{background:url(fondos/prev-cosmos.webp) center/cover}
+.mode .pv.esc{background:url(fondos/prev-escritorio.webp) center/cover}
+
+.mode .pv.lim{background:url(fondos/prev-limpio.webp) center/cover}
+.mode b{font-weight:500;font-size:14px}
+.mode small{color:#9a9aa2;font-size:12px;line-height:1.35}
+.kbd{display:flex;gap:8px;align-items:center;margin-top:16px;color:#9a9aa2;font-size:12px}
+.kbd kbd{font:500 11px var(--mono);color:#e8e6e1;border:1px solid #3a3a40;border-radius:5px;padding:2px 7px}
+.pop.off .modes{opacity:.35;pointer-events:none}
+.saver{margin-top:14px;padding:14px;border-radius:14px;background:#1d1c19;color:#e9dcae;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;font-size:13px;line-height:1.45}
+.saver .icon{font-size:24px}
+.osd{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);display:flex;gap:18px;align-items:center;padding:12px 18px 12px 14px;border-radius:999px;background:#151517;color:#e8e6e1;font-size:14px;box-shadow:0 18px 40px -12px rgba(0,0,0,.7)}
+.osd .dots{display:flex;gap:6px}
+.osd .dots i{width:7px;height:7px;border-radius:50%;background:#4a4a50}
+.osd .dots i.on{background:#e8e6e1;width:20px;border-radius:4px}
+.cap2{font:400 13px var(--sans);color:#a9a9b0;text-align:center;margin-top:16px}
+
+@media (prefers-reduced-motion:reduce){.draw{animation:none;stroke-dashoffset:0}.layer{transition:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Escritorio · widgets</h1>
+  <div class="seg" id="v">
+    <button data-v="a" aria-pressed="true">A · Esfera del día</button>
+    <button data-v="b">B · Reloj y frase</button>
+    <button data-v="c">C · Margen</button>
+    <button data-v="s">Selector de modo</button>
+  </div>
+  <span class="spacer"></span>
+  <span class="lbl">Fondo</span>
+  <div class="seg" id="bg">
+    <button data-bg="lady" aria-pressed="true">Lady</button>
+    <button data-bg="tree">Tree dark</button>
+    <button data-bg="noche">Noche</button>
+  </div>
+  <span class="lbl">Hora</span>
+  <div class="seg" id="t">
+    <button data-t="pm" aria-pressed="true">18:19</button>
+    <button data-t="am">08:05 · al abrir</button>
+  </div>
+</div>
+<div class="wrap" id="wrap">
+  <div class="stage" id="stage" data-bg="lady">
+    <div class="cbar"><i></i><i class="on"></i><i></i><i></i><span class="clk" id="barclk">18<br>19</span></div>
+
+    <div class="zone" id="zone">
+      <section class="layer on" id="L-a">
+        <div class="A">
+          <div class="wxl" id="a-wx"></div>
+          <div class="mid">
+            <div class="dial"><svg viewBox="-40 -40 860 860" id="dialsvg"></svg>
+              <div class="core"><div class="when num" id="a-when"></div><div class="what serif" id="a-what"></div><div class="where" id="a-where"></div></div>
+            </div>
+            <div class="side"><div class="then" id="a-then"></div><div class="slot-status"></div></div>
+          </div>
+        </div>
+      </section>
+      <section class="layer" id="L-b">
+        <div class="B">
+          <div class="clock serif" id="b-clock"></div>
+          <div class="date" id="b-date"></div>
+          <p class="sentence serif" id="b-sentence"></p>
+          <div class="low"><div class="facts" id="b-facts"></div><div class="slot-status"></div></div>
+        </div>
+      </section>
+      <section class="layer" id="L-c">
+        <div class="Cc">
+          <div class="head"><div class="clock serif" id="c-clock"></div><div class="date" id="c-date"></div></div>
+          <div class="sec nextb"><div class="what serif" id="c-what"></div><div class="meta" id="c-meta"></div></div>
+          <div class="sec ag"><h3>Hoy</h3><div class="rows" id="c-agenda"></div></div>
+          <div class="sec fo"><h3>Foco</h3><div class="rows" id="c-foco"></div></div>
+          <div class="slot-status status-c"></div>
+        </div>
+      </section>
+    </div>
+
+    <section id="L-s">
+      <div class="sel">
+        <div>
+          <div class="pair">
+            <div>
+              <div class="pop">
+                <header><b>84 %</b><span>Cargando · 1 h 10 min</span></header>
+                <div class="cap">Escritorio</div>
+                <div class="modes" id="modes">
+                  <button class="mode" data-m="cos"><span class="pv cos"></span><b>Cosmos</b><small>El shader del sistema solar</small></button>
+                  <button class="mode" data-m="esc" aria-pressed="true"><span class="pv esc"></span><b>Escritorio</b><small>Fondo y widgets</small></button>
+                  <button class="mode" data-m="lim"><span class="pv lim"></span><b>Limpio</b><small>Solo el fondo</small></button>
+                </div>
+                <div class="kbd"><kbd>Super</kbd><kbd>D</kbd> cambia de modo</div>
+              </div>
+              <p class="cap2">Con el cargador puesto</p>
+            </div>
+            <div>
+              <div class="pop off">
+                <header><b>63 %</b><span>Batería · 4 h 20 min</span></header>
+                <div class="cap">Escritorio</div>
+                <div class="modes">
+                  <button class="mode" tabindex="-1"><span class="pv cos"></span><b>Cosmos</b><small>El shader del sistema solar</small></button>
+                  <button class="mode" tabindex="-1"><span class="pv esc"></span><b>Escritorio</b><small>Fondo y widgets</small></button>
+                  <button class="mode" tabindex="-1" aria-pressed="true"><span class="pv lim"></span><b>Limpio</b><small>Solo el fondo</small></button>
+                </div>
+                <div class="saver"><span class="icon">energy_savings_leaf</span><span>Ahorro máximo: sin shader ni widgets hasta que enchufes. Al enchufar vuelve tu modo.</span></div>
+              </div>
+              <p class="cap2">Desenchufado</p>
+            </div>
+          </div>
+        </div>
+        <div class="osd"><span class="icon">desktop_windows</span><span>Escritorio</span><span class="dots"><i></i><i class="on"></i><i></i></span></div>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="note">
+  <span><b>Datos reales del 10 dic</b> (agenda, foco, tiempo y uso de IA, sacados de Olimpo). Música y periféricos, ilustrativos.</span>
+  <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="guide"> Ver la zona libre del fondo</label><span>Pasa el ratón por la música, las tareas y los datos de abajo de la variante B para ver las acciones.</span>
+</div>
+
+<script>
+const AG = [
+  {s:"09:45", e:"11:15", t:"Differential Geometry", short:"Geometría", where:"Czarnowiejska 70 · aula 1.1 B-7"},
+  {s:"11:30", e:"12:00", t:"Parcial de Estadística", short:"Parcial", where:"Aula 103 · A3/A4"},
+  {s:"11:30", e:"13:00", t:"Introduction to AI", short:"IA", where:"Mickiewicza 30 · aula 223 A-2"},
+  {s:"16:45", e:"18:15", t:"Software Engineering", short:"Software", where:"Reymonta 23"},
+  {s:"21:00", e:"23:00", t:"Voleibol", short:"Voleibol", where:"Hala ZSOS nr 2 · partido contra TKKF"},
+];
+const FOCO = [
+  {t:"Preparar el parcial de Probabilidad", p:1, late:"30 nov"},
+  {t:"Itinerario · visita de mis padres", p:1, late:"5 dic"},
+  {t:"Terminar lo del banco", p:2, late:"5 dic"},
+  {t:"Poner una lavadora", p:3, late:"22 nov"},
+  {t:"Limpiar la habitación", p:3, late:"22 nov"},
+];
+const WX = {pm:{temp:"3°", line:"Nublado, sensación de 0°.", wear:"Abrigo gordo, gorro y guantes."},
+            am:{temp:"2°", line:"Lluvia de 08:00 a 15:00.", wear:"Paraguas, abrigo gordo y guantes."}};
+const T = {pm:"18:19", am:"08:05"};
+const STATUS = '<div class="song" tabindex="0"><span class="t">Day One</span><span class="a">Hans Zimmer · Interstellar</span><span class="ctl"><button class="ib" aria-label="Anterior"><span class="icon">skip_previous</span></button><button class="ib" aria-label="Pausa"><span class="icon">pause</span></button><button class="ib" aria-label="Siguiente"><span class="icon">skip_next</span></button></span><span class="bar"><i></i></span></div><div class="machine"><div>Cascos<b>72<small>%</small></b></div><div>Ratón<b class="chg">45<small>%</small></b></div><div>Teclado<b>88<small>%</small></b></div><div>IA · 5 h<b>21<small>%</small></b></div></div>';
+const toMin = s => { const [h,m] = s.split(":").map(Number); return h*60+m; };
+const fmtIn = mins => { const h = Math.floor(mins/60), m = mins%60; return h ? h+" h "+String(m).padStart(2,"0")+" min" : m+" min"; };
+let st = {v:"a", bg:"lady", t:"pm"};
+
+function nextOf(now){ return AG.find(e => toMin(e.s) > now); }
+function render(){
+  const now = toMin(T[st.t]), nx = nextOf(now), wx = WX[st.t];
+  document.getElementById("barclk").innerHTML = T[st.t].replace(":","<br>");
+  // A
+  document.getElementById("a-when").textContent = nx.s + " · en " + fmtIn(toMin(nx.s)-now);
+  document.getElementById("a-what").textContent = nx.t;
+  document.getElementById("a-where").textContent = nx.where;
+  document.getElementById("a-then").innerHTML = FOCO.slice(0,3).map(f => '<p><span>P'+f.p+'</span><span>'+f.t+'</span></p>').join("");
+  document.getElementById("a-wx").innerHTML = "<b>Jueves 10 · "+wx.temp+"</b> · "+wx.line+" "+wx.wear;
+  document.querySelectorAll(".slot-status").forEach(s => { s.className = s.className.replace(/status/,""); s.classList.add("status"); s.innerHTML = STATUS; });
+  drawDial(now, nx);
+  // B
+  document.getElementById("b-clock").textContent = T[st.t];
+  document.getElementById("b-date").textContent = "Jueves, 10 de diciembre";
+  document.getElementById("b-sentence").innerHTML = st.t === "pm"
+    ? 'Voleibol a las 21:00, <em>en '+fmtIn(toMin(nx.s)-now)+'</em>. Hasta entonces, el parcial de Probabilidad. Fuera, 3° y nublado: abrigo gordo.'
+    : 'Geometría diferencial a las 09:45, <em>en '+fmtIn(toMin(nx.s)-now)+'</em>. Lleva paraguas: llueve hasta las 15:00. A las 11:30, el parcial de Estadística.';
+  const rest = AG.filter(e => toMin(e.s) > now);
+  document.getElementById("b-facts").innerHTML =
+    fact(rest.length+" más hoy", "Agenda", rest.map(e => '<p><span>'+e.t+'</span><span>'+e.s+'</span></p>').join("")) +
+    fact(FOCO.length+" en foco", "Foco", FOCO.map(f => '<p><span>'+f.t+'</span><span>P'+f.p+'</span></p>').join("")) +
+    fact("21 %", "IA · ventana de 5 h", '<p><span>Claude · cpontev</span><span>21 % · semana 60 %</span></p><p><span>Claude · albvizpon</span><span>semana 99 %</span></p><p><span>Gemini</span><span>semana 86 %</span></p>');
+  // C
+  document.getElementById("c-clock").textContent = T[st.t];
+  document.getElementById("c-date").textContent = "Jueves 10 dic · " + wx.temp + " · " + (st.t==="pm" ? "nublado" : "lluvia hasta las 15:00");
+    document.getElementById("c-what").textContent = nx.t;
+  document.getElementById("c-meta").innerHTML = "<b style=\"font-weight:500;color:var(--ink)\">" + nx.s + " · en " + fmtIn(toMin(nx.s)-now) + "</b><br>" + nx.where;
+  document.getElementById("c-agenda").innerHTML = AG.map(e => '<div class="row'+(toMin(e.e) <= now ? ' past' : '')+'"><span class="num">'+e.s+'</span><span>'+e.t+'</span></div>').join("");
+  document.getElementById("c-foco").innerHTML = FOCO.map(f => '<div class="task p'+f.p+'"><span class="box"></span><span><span class="t">'+f.t+'</span><span class="late">'+f.late+'</span></span></div>').join("");
+}
+function fact(big, small, peek){ return '<div class="fact" tabindex="0"><b>'+big+'</b>'+small+'<div class="peek">'+peek+'</div></div>'; }
+
+function drawDial(now, nx){
+  const svg = document.getElementById("dialsvg"), C = 390, R = 350;
+  const ang = m => (m/1440)*2*Math.PI + Math.PI;
+  const pt = (m, r) => [C + r*Math.sin(ang(m)), C - r*Math.cos(ang(m))];
+  const arc = (a, b, r) => { const [x1,y1] = pt(a,r), [x2,y2] = pt(b,r); const large = (b-a) > 720 ? 1 : 0; return "M"+x1.toFixed(1)+" "+y1.toFixed(1)+" A"+r+" "+r+" 0 "+large+" 1 "+x2.toFixed(1)+" "+y2.toFixed(1); };
+  let h = '<circle class="ring" cx="'+C+'" cy="'+C+'" r="'+R+'"/>';
+  h += '<path class="night" d="'+arc(15*60+41, 24*60, R-16)+'"/><path class="night" d="'+arc(0, 7*60+33, R-16)+'"/>';
+  for (let i = 0; i < 24; i++){ const major = i % 6 === 0; const [x1,y1] = pt(i*60, R+(major?10:5)), [x2,y2] = pt(i*60, R-(major?10:5));
+    h += '<line class="tick'+(major?' major':'')+'" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>';
+    if (major){ const [lx,ly] = pt(i*60, R+32); h += '<text class="hl" x="'+lx+'" y="'+(ly+4)+'" text-anchor="middle">'+String(i).padStart(2,"0")+'</text>'; } }
+  let d = 0;
+  for (const e of AG){ const a = toMin(e.s), b = toMin(e.e), r = (e.t.startsWith("Parcial") ? R-14 : R);
+    const cls = toMin(e.e) <= now ? "past" : (e === nx ? "next" : "");
+    const len = ((b-a)/1440)*2*Math.PI*r + 8;
+    h += '<path class="ev draw '+cls+'" style="--len:'+len.toFixed(0)+';--d:'+(d+=.08)+'s" d="'+arc(a, b, r)+'"/>'; }
+  const [nx1, ny1] = pt(now, R), [nx2, ny2] = pt(now, R-40);
+  h += '<line class="nowline" x1="'+nx1+'" y1="'+ny1+'" x2="'+nx2+'" y2="'+ny2+'"/><circle class="now" cx="'+nx1+'" cy="'+ny1+'" r="6"/>';
+  svg.innerHTML = h;
+}
+
+function fit(){ const w = document.getElementById("wrap"), s = Math.min((w.clientWidth-48)/1920, (w.clientHeight-48)/1080); document.getElementById("stage").style.transform = "translate(-50%,-50%) scale("+s+")"; }
+function bind(id, key){ document.getElementById(id).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+  st[key] = b.dataset[key]; [...e.currentTarget.children].forEach(x => x.setAttribute("aria-pressed", x === b)); apply(); }); }
+function apply(){
+  document.getElementById("stage").dataset.bg = st.bg;
+  ["a","b","c"].forEach(k => document.getElementById("L-"+k).classList.toggle("on", st.v === k)); document.getElementById("L-s").classList.toggle("on", st.v === "s");
+  document.getElementById("zone").style.display = (st.v === "s") ? "none" : "";
+  render();
+}
+document.getElementById("modes").addEventListener("click", e => { const b = e.target.closest(".mode"); if (!b) return;
+  [...e.currentTarget.children].forEach(x => x.setAttribute("aria-pressed", x === b));
+  const i = [...e.currentTarget.children].indexOf(b);
+  document.querySelectorAll(".osd .dots i").forEach((d,j) => d.classList.toggle("on", j === i));
+  document.querySelector(".osd span:nth-child(2)").textContent = b.querySelector("b").textContent; });
+document.getElementById("guide").addEventListener("change", e => document.getElementById("stage").classList.toggle("zone-guide", e.target.checked));
+bind("v","v"); bind("bg","bg"); bind("t","t");
+const hs = new URLSearchParams(location.hash.slice(1)); for (const k of ["v","bg","t"]) if (hs.get(k)) { st[k] = hs.get(k); const g = document.getElementById(k); [...g.children].forEach(x => x.setAttribute("aria-pressed", x.dataset[k] === st[k])); }
+addEventListener("resize", fit); fit(); apply();
+</script>
+</body>
+</html>
