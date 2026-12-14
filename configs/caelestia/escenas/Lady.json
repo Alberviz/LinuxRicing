@@ -9,6 +9,7 @@
   "blocks": [
     {
       "type": "line",
+      "for": "next",
       "x": 572,
       "y": 343,
       "w": 52,
@@ -16,18 +17,21 @@
     },
     {
       "type": "line",
+      "for": "focus",
       "x": 1296,
       "y": 103,
       "w": 52
     },
     {
       "type": "line",
+      "for": "battery",
       "x": 1296,
       "y": 515,
       "w": 52
     },
     {
       "type": "line",
+      "for": "ai",
       "x": 1296,
       "y": 755,
       "w": 52

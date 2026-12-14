@@ -49,100 +49,26 @@ StyledClippingRect {
     }
 
     Component.onCompleted: {
-        if (!gtasksProc.running) gtasksProc.running = true;
         if (!weatherProc.running) weatherProc.running = true;
         if (!hwProc.running) hwProc.running = true;
     }
 
-    // --- GOOGLE TASKS DATA ---
-    property var taskItems: []
-    property var pendingToggles: ({})
-    property string listTitle: "Google Tasks"
-    property bool isAuthenticated: false
-    property bool isSyncing: false
+    readonly property string listTitle: "Olimpo · hoy"
+    readonly property bool isAuthenticated: Tasks.loaded
+    readonly property bool isSyncing: Tasks.syncing
+    readonly property var taskItems: Tasks.tareas.map(t => ({
+        id: t.id,
+        title: t.titulo,
+        completed: false,
+        due: t.atraso > 0 ? "+" + t.atraso + " d" : ""
+    }))
 
     function toggleLocalTask(taskId) {
-        let current = deckRoot.taskItems || [];
-        let items = [];
-        for (let i = 0; i < current.length; i++) {
-            let t = Object.assign({}, current[i]);
-            if (t.id === taskId) {
-                t.completed = !t.completed;
-            }
-            items.push(t);
-        }
-        deckRoot.taskItems = items;
-        let q = Object.assign({}, deckRoot.pendingToggles);
-        if (q[taskId]) {
-            delete q[taskId];
-        } else {
-            q[taskId] = true;
-        }
-        deckRoot.pendingToggles = q;
-        debouncePushTimer.restart();
+        Tasks.cambiarEstadoId(taskId, "hecha");
     }
 
-    // Forzar un refresco manual de la lista (botón de refrescar de la tarjeta).
     function refreshTasks() {
-        if (!gtasksProc.running)
-            gtasksProc.running = true;
-    }
-
-    Timer {
-        id: debouncePushTimer
-        interval: 1200
-        repeat: false
-        onTriggered: {
-            const ids = Object.keys(deckRoot.pendingToggles);
-            if (ids.length > 0) {
-                deckRoot.isSyncing = true;
-                for (let i = 0; i < ids.length; i++) {
-                    Quickshell.execDetached(["/home/alberviz/.local/bin/gtasks", "--toggle", ids[i]]);
-                }
-                deckRoot.pendingToggles = ({});
-                syncCompleteTimer.start();
-            }
-        }
-    }
-
-    Timer {
-        id: syncCompleteTimer
-        interval: 1500
-        repeat: false
-        onTriggered: {
-            deckRoot.isSyncing = false;
-            if (!gtasksProc.running)
-                gtasksProc.running = true;
-        }
-    }
-
-    Process {
-        id: gtasksProc
-        command: ["/home/alberviz/.local/bin/gtasks", "--json"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const data = JSON.parse(text);
-                    deckRoot.isAuthenticated = data.authenticated ?? false;
-                    deckRoot.listTitle = data.listName ?? "Google Tasks";
-                    if (Object.keys(deckRoot.pendingToggles).length === 0) {
-                        deckRoot.taskItems = data.tasks ?? [];
-                    }
-                } catch (e) {}
-            }
-        }
-    }
-
-    Timer {
-        interval: 20000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!gtasksProc.running && Object.keys(deckRoot.pendingToggles).length === 0)
-                gtasksProc.running = true;
-        }
+        Tasks.refresh();
     }
 
     // --- WEATHER DATA ---

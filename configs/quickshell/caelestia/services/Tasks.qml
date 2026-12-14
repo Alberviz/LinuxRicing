@@ -1,11 +1,6 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
-// Tasks — tareas de todos los repos registrados (notas de Backlog/ de Obsidian).
-// Toda la lógica vive en `tasks-index`; aquí solo se ejecuta y se expone.
-// Sin demonio: un Timer de 30 s (parado en modo ahorro, ver docs/BATERIA.md) y un refresco tras
-// cada cambio. Quickshell no tiene ~/.local/bin en el PATH, de ahí la ruta absoluta.
-
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -13,60 +8,81 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    property var repos: []
-    property var avisos: []
-    property string hoyUri: ""
+    readonly property string tokenFile: Quickshell.env("HOME") + "/.config/olimpo/claude-code.token"
+    readonly property string helper: Quickshell.env("HOME") + "/.local/bin/escritorio-accion"
 
-    // El widget sin tarjeta de fondo (solo texto sobre el escritorio). Se persiste en un
-    // fichero propio (tasks-widget.json): desktop-state.json lo comparten otros servicios
-    // y varias instancias de Quickshell, y un snapshot viejo pisaba estas claves.
+    property var hoy: null
+    property bool loaded: false
+    property bool syncing: changeProc.running || hoyProc.running
+
     property bool widgetTransparente: false
-    // Desplegado (lista) o plegado (solo «TAREAS» y el recuento). Persistido igual.
     property bool widgetExpandido: false
     property bool _stateLoaded: false
 
-    // Lista plana: en curso primero, luego por prioridad.
+    readonly property var proyectos: {
+        const m = {};
+        for (const p of root.hoy?.proyectos ?? [])
+            m[p.proyecto.id] = p.proyecto.nombre;
+        return m;
+    }
+
     readonly property var tareas: {
+        const vistas = {};
         const out = [];
-        for (const r of repos)
-            for (const t of r.tareas)
-                out.push(Object.assign({ repo: r.nombre }, t));
-        out.sort((a, b) => ((a.estado === "en-curso") ? 0 : 1) - ((b.estado === "en-curso") ? 0 : 1)
-                           || a.prioridad - b.prioridad);
+        const hoyFecha = root.hoy?.fecha ? new Date(root.hoy.fecha + "T00:00:00") : new Date();
+        for (const t of (root.hoy?.foco?.tareas ?? []).concat(root.hoy?.vencidas ?? [])) {
+            if (vistas[t.id] || t.estado === "hecha" || t.estado === "descartada")
+                continue;
+            vistas[t.id] = true;
+            out.push({
+                id: t.id,
+                titulo: t.titulo,
+                estado: t.estado,
+                prioridad: t.prioridad ?? 9,
+                repo: root.proyectos[t.proyecto] ?? "",
+                atraso: t.fecha_limite ? Math.max(0, Math.floor((hoyFecha - new Date(t.fecha_limite + "T00:00:00")) / 86400000)) : 0
+            });
+        }
+        out.sort((a, b) => ((a.estado === "en_curso") ? 0 : 1) - ((b.estado === "en_curso") ? 0 : 1) || a.prioridad - b.prioridad);
         return out;
     }
     readonly property int pendientes: tareas.length
+    readonly property var repos: [...new Set(tareas.map(t => t.repo))].filter(r => r !== "").map(r => ({ nombre: r }))
 
     function refresh(): void {
-        if (!scanProc.running)
-            scanProc.running = true;
+        if (!hoyProc.running)
+            hoyProc.running = true;
     }
 
     function abrir(t): void {
-        Quickshell.execDetached(["xdg-open", t.uri]);
+        Quickshell.execDetached([root.helper, "olimpo", "#/tarea/" + t.id]);
     }
 
     function abrirHoy(): void {
-        if (root.hoyUri !== "")
-            Quickshell.execDetached(["xdg-open", root.hoyUri]);
+        Quickshell.execDetached([root.helper, "olimpo", "#/"]);
     }
 
-    // pendiente -> en-curso -> hecha
     function siguienteEstado(estado: string): string {
-        return estado === "pendiente" ? "en-curso" : "hecha";
+        return estado === "pendiente" ? "en_curso" : "hecha";
     }
 
     function etiquetaEstado(estado: string): string {
-        return estado === "en-curso" ? "en curso" : estado;
+        return estado === "en_curso" ? "en curso" : estado;
     }
 
     function cambiarEstado(t, estado: string): void {
-        setProc.command = ["sh", "-c", "\"$HOME/.local/bin/tasks-index\" set \"$1\" \"$2\" \"$3\"", "sh", t.repo, t.titulo, estado];
-        setProc.running = true;
+        root.cambiarEstadoId(t.id, estado);
+    }
+
+    function cambiarEstadoId(id: string, estado: string): void {
+        if (changeProc.running)
+            return;
+        changeProc.command = ["olimpo", "tarea", estado === "en_curso" ? "empezar" : "hecha", id];
+        changeProc.running = true;
     }
 
     function marcarHecha(t): void {
-        root.cambiarEstado(t, "hecha");
+        root.cambiarEstadoId(t.id, "hecha");
     }
 
     function setWidgetTransparente(v: bool): void {
@@ -82,7 +98,6 @@ Singleton {
     function _guardar(clave: string, valor): void {
         if (!root._stateLoaded)
             return;
-        // Read-modify-write: conservar las claves ajenas del fichero.
         let cur = {};
         try {
             const parsed = JSON.parse(stateView.text());
@@ -94,24 +109,26 @@ Singleton {
     }
 
     Process {
-        id: scanProc
-        command: ["sh", "-c", "\"$HOME/.local/bin/tasks-index\" scan --print"]
+        id: hoyProc
+
+        command: ["olimpo", "--json", "hoy"]
+        environment: ({ OLIMPO_TOKEN_FILE: root.tokenFile })
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    const d = JSON.parse(text);
-                    root.repos = d.repos;
-                    root.avisos = d.avisos;
-                    root.hoyUri = d.hoy || "";
+                    root.hoy = JSON.parse(text);
+                    root.loaded = true;
                 } catch (e) {
-                    console.warn("Tasks: JSON inválido de tasks-index:", e);
+                    console.warn("Tasks: JSON inválido de olimpo hoy:", e);
                 }
             }
         }
     }
 
     Process {
-        id: setProc
+        id: changeProc
+
+        environment: ({ OLIMPO_TOKEN_FILE: root.tokenFile })
         onExited: root.refresh()
     }
 
@@ -138,7 +155,7 @@ Singleton {
     }
 
     Timer {
-        interval: 30000
+        interval: 120000
         running: !PowerSaving.active
         repeat: true
         triggeredOnStart: true

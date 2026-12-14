@@ -44,7 +44,7 @@ cuenta atrás, enlaces al pasar el ratón), `hot` (avisos: batería baja, tareas
 (familias; por defecto Geist, Geist Mono, Geist Mono) y `skew` (inclinación de los segmentos, `-0.325` ≈ 18°).
 
 **Colocación** (todas las entradas): `x`, `right` (distancia al borde derecho) o `cx` (centro horizontal); `y` o
-`bottom` (distancia al borde inferior); `w` (ancho). `theme` dentro de un bloque sobrescribe el tema solo para él (útil
+`bottom` (distancia al borde inferior); `w` (ancho). `for` en un bloque decorativo (`line`, `label`) lo liga a un widget: se oculta con él (ver [ESCRITORIO-MODOS.md](ESCRITORIO-MODOS.md)). `theme` dentro de un bloque sobrescribe el tema solo para él (útil
 en fondos de dos tonos, como el Fuji: tinta oscura en el cielo y clara sobre la falda). `cy` centra en vertical. El resto
 de claves se pasan tal cual como propiedades del componente.
 

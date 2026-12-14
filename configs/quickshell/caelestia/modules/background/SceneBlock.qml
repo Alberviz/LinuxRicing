@@ -1,4 +1,5 @@
 import QtQuick
+import qs.services
 
 Loader {
     id: root
@@ -24,9 +25,11 @@ Loader {
             ring: "SceneRing.qml",
             devices: "SceneDevices.qml"
         })
-    readonly property var layoutKeys: ["type", "x", "y", "w", "right", "bottom", "cx", "cy", "behind", "theme"]
+    readonly property var layoutKeys: ["type", "x", "y", "w", "right", "bottom", "cx", "cy", "behind", "theme", "for"]
     readonly property var override: block.theme ?? ({})
 
+    active: DesktopMode.shows(block.for ?? block.type)
+    visible: active
     x: !positioned ? 0 : block.right !== undefined ? 1920 - block.right - width : block.cx !== undefined ? block.cx - width / 2 : (block.x ?? 0)
     y: !positioned ? 0 : block.bottom !== undefined ? 1080 - block.bottom - height : block.cy !== undefined ? block.cy - height / 2 : (block.y ?? 0)
     width: block.w ?? implicitWidth

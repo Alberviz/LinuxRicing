@@ -122,7 +122,7 @@ Variants {
                 id: circularMediaLoader
 
                 asynchronous: false
-                active: DesktopMode.widgetsActive && !win.sceneOn
+                active: DesktopMode.widgetsActive && !win.sceneOn && DesktopMode.shows("music")
                 width: item ? (item as Item).implicitWidth : 460
                 height: item ? (item as Item).implicitHeight : 0
 
@@ -244,7 +244,7 @@ Variants {
         Loader {
             id: peripheralsLoader
             asynchronous: false
-            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive && !win.sceneOn
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive && !win.sceneOn && DesktopMode.shows("battery")
             width: 640
             height: item ? (item as Item).implicitHeight : 0
             sourceComponent: DesktopPeripherals {
@@ -259,7 +259,7 @@ Variants {
         Loader {
             id: deckLoader
             asynchronous: false
-            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive && !win.sceneOn
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive && !win.sceneOn && DesktopMode.shows("focus")
             width: 640
             height: item ? (item as Item).implicitHeight : 0
             sourceComponent: DesktopWidgetDeck {
@@ -273,7 +273,7 @@ Variants {
         Loader {
             id: ledStripLoader
             asynchronous: false
-            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive && !win.sceneOn
+            active: Config.background.desktopClock.enabled && DesktopMode.widgetsActive && !win.sceneOn && DesktopMode.shows("leds")
             width: 640
             height: item ? (item as Item).implicitHeight : 0
             sourceComponent: DesktopLedStrip {
