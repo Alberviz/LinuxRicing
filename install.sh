@@ -384,6 +384,8 @@ if [ -f "$BASE_DIR/widgets/spotify-autoupdate" ]; then
     echo -e "  ${SUCCESS}✔ spotify-autoupdate instalado en ~/.local/bin${RESET}"
     cp -u "$BASE_DIR/widgets/spotify-reposo" "$HOME/.local/bin/spotify-reposo"
     chmod +x "$HOME/.local/bin/spotify-reposo"
+    cp -u "$BASE_DIR/widgets/karere-congelar" "$HOME/.local/bin/karere-congelar"
+    chmod +x "$HOME/.local/bin/karere-congelar"
 fi
 
 # 4d2. Enlazar caelestia-power-tweaks (lo lanza el servicio PowerSaving del shell al cambiar de batería/AC).

@@ -143,7 +143,11 @@ unidad y `off` la para (no está habilitada al arranque). Spotify gastaba ~20 % 
 
 Karere (cliente GTK con CEF) tenía `gpu-rendering false` en gsettings (`io.github.tobagin.karere`): pintaba WhatsApp Web por CPU,
 ~90 % de un núcleo, incluso escondido en `special:whatsapp`. Ahora `gpu-rendering true` y `reduce-motion true` (la iGPU, por
-`karere-wrapper`): ~55 %. Sigue alto porque CEF no se entera de que la ventana está oculta y no frena la página.
+`karere-wrapper`): ~55 %. Sigue alto porque CEF no se entera de que la ventana está oculta y no frena la página, así que en batería
+`karere-congelar` (`widgets/`, unidad `systemd/karere-congelar.service`, arrancada y parada por `caelestia-power-tweaks on/off`)
+escucha los eventos de Hyprland (`socket2`) y congela con `SIGSTOP` todo el árbol de procesos de Karere mientras ninguna de sus
+ventanas está en un workspace visible; al mostrarla (o al parar la unidad, o al enchufar) manda `SIGCONT`. Escondido gasta ~0 %.
+Mientras está congelado no llegan avisos de WhatsApp (decisión de Alberto, 2026-12-14).
 
 ## Procesos de fondo sin sondeo
 
