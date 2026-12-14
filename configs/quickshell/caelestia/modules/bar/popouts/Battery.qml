@@ -300,6 +300,24 @@ Column {
                 }
             }
 
+            Flow {
+                visible: DesktopMode.mode === "escritorio" && !DesktopMode.suspended
+                width: parent.width
+                spacing: Tokens.spacing.small
+
+                Repeater {
+                    model: DesktopMode.widgetKinds
+
+                    WidgetChip {
+                        required property var modelData
+
+                        key: modelData.key
+                        icon: modelData.icon
+                        title: modelData.label
+                    }
+                }
+            }
+
             StyledText {
                 visible: DesktopMode.suspended
                 width: parent.width
@@ -307,6 +325,48 @@ Column {
                 text: DesktopMode.saving ? qsTr("Ahorro máximo: sin shader ni widgets mientras dure el ahorro.") : qsTr("Modo juego: el escritorio está en pausa.")
                 font: Tokens.font.label.small
                 color: Colours.palette.m3onSurfaceVariant
+            }
+        }
+    }
+
+    component WidgetChip: StyledRect {
+        id: chip
+
+        required property string key
+        required property string icon
+        required property string title
+        readonly property bool shown: DesktopMode.shows(key)
+
+        implicitWidth: chipRow.implicitWidth + Tokens.padding.medium * 2
+        implicitHeight: chipRow.implicitHeight + Tokens.padding.small * 2
+        radius: Tokens.rounding.full
+        color: shown ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
+
+        StateLayer {
+            radius: chip.radius
+            color: chip.shown ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+            onClicked: DesktopMode.setWidget(chip.key, !chip.shown)
+        }
+
+        Row {
+            id: chipRow
+
+            anchors.centerIn: parent
+            spacing: Tokens.spacing.extraSmall
+
+            MaterialIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                text: chip.icon
+                fontStyle: Tokens.font.icon.small
+                fill: chip.shown ? 1 : 0
+                color: chip.shown ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+            }
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: chip.title
+                font: Tokens.font.label.medium
+                color: chip.shown ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
             }
         }
     }

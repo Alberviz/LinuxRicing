@@ -20,7 +20,7 @@ StyledRect {
     readonly property int maxRows: 8
     readonly property int extra: Math.max(0, Tasks.tareas.length - maxRows)
     readonly property bool abierto: Tasks.widgetExpandido
-    readonly property int enCurso: Tasks.tareas.filter(t => t.estado === "en-curso").length
+    readonly property int enCurso: Tasks.tareas.filter(t => t.estado === "en_curso").length
 
     // Filas: cabecera de repo ({grupo}) seguida de sus tareas ({t}).
     readonly property var filas: {

@@ -13,7 +13,7 @@ Este documento resume la arquitectura, funcionamiento, historial de cambios y es
   - Ver logs en tiempo real: `caelestia shell -l`
 - **Scripts auxiliares del sistema**:
   - Estado de periféricos (MCHOSE): `/home/alberviz/.local/bin/mchose-battery --json`
-  - Tareas de Google (gtasks): `/home/alberviz/.local/bin/gtasks` (`--json`, `--toggle <id>`)
+  - Tareas: Olimpo vía `services/Tasks.qml` (`olimpo --json hoy`; ver ESCRITORIO-MODOS.md). `gtasks` ya no se usa en el escritorio.
   - Control de tira LED MagicHome: `/home/alberviz/.local/bin/magichome-control` (`--status`, `--toggle`)
   - Sincronización de colores RGB: `/home/alberviz/.config/caelestia/sync-rgb.py`
 
@@ -36,7 +36,7 @@ El archivo define una ventana `StyledWindow` (`id: win`) con la propiedad boolea
 ### B. Notas / Google Tasks (`DesktopTasks`)
 - **Cabecera**:
   - Icono `task_alt` y título `tasksRoot.listTitle`.
-  - **Botón de Recarga**: `StyledRect` circular de 28×28 con icono `refresh` / `sync` que recarga `gtasksProc`.
+  - **Botón de Recarga**: `StyledRect` circular de 28×28 con icono `refresh` / `sync` que recarga `Tasks.refresh()`.
 - **Filas de tareas (`TaskRow`)**:
   - Casilla de verificación para marcar como completada/pendiente con debounce de 1.2s.
   - Fondo: `completed ? "transparent" : (win.transparentWidgets ? Qt.alpha(Colours.palette.m3surfaceContainerHigh, 0.4) : Colours.palette.m3surfaceContainerHigh)`.

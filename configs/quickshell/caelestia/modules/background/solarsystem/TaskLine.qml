@@ -16,7 +16,7 @@ RowLayout {
     required property var tarea
     property bool mostrarRepo: false
 
-    readonly property bool enCurso: tarea.estado === "en-curso"
+    readonly property bool enCurso: tarea.estado === "en_curso"
 
     spacing: Tokens.spacing.small
 
