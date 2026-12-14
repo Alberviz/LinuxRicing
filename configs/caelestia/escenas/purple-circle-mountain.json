@@ -14,8 +14,8 @@
       "type": "clock",
       "behind": true,
       "cx": 960,
-      "y": 176.6,
-      "size": 196,
+      "y": 167,
+      "size": 150,
       "weight": 650,
       "tracking": -0.05,
       "color": "#fff4fb",
@@ -26,10 +26,11 @@
     {
       "type": "date",
       "cx": 960,
-      "y": 128,
+      "y": 110,
       "size": 21,
       "tracking": 0.3,
-      "format": "dddd, d MMM"
+      "format": "dddd, d MMM",
+      "weather": false
     },
     {
       "type": "ring",
@@ -43,28 +44,42 @@
       "glow": "#ff5fae"
     },
     {
-      "type": "ai",
+      "type": "stack",
       "x": 110,
       "y": 96,
       "w": 400,
-      "size": 22,
-      "nameWidth": 120,
-      "valueWidth": 80,
-      "barHeight": 12,
-      "showSub": false
+      "spacing": 26,
+      "items": [
+        {
+          "type": "ai",
+          "spacing": 6,
+          "size": 22,
+          "nameWidth": 120,
+          "valueWidth": 80,
+          "barHeight": 12
+        },
+        {
+          "type": "dress",
+          "size": 26
+        },
+        {
+          "type": "inbox",
+          "size": 24
+        }
+      ]
     },
     {
       "type": "focus",
       "right": 110,
-      "bottom": 70,
-      "w": 560,
+      "bottom": 60,
+      "w": 520,
       "size": 27,
       "rowHeight": 46
     },
     {
       "type": "stack",
       "x": 110,
-      "bottom": 70,
+      "bottom": 60,
       "w": 560,
       "spacing": 34,
       "items": [
@@ -77,6 +92,11 @@
           "showLabel": false
         }
       ]
+    },
+    {
+      "type": "status",
+      "cx": 960,
+      "bottom": 22
     }
   ]
 }

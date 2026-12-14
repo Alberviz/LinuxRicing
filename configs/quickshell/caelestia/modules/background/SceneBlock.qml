@@ -23,7 +23,10 @@ Loader {
             space: "SceneSpace.qml",
             stack: "SceneStack.qml",
             ring: "SceneRing.qml",
-            devices: "SceneDevices.qml"
+            devices: "SceneDevices.qml",
+            dress: "SceneDress.qml",
+            inbox: "SceneInbox.qml",
+            status: "SceneStatus.qml"
         })
     readonly property var layoutKeys: ["type", "x", "y", "w", "right", "bottom", "cx", "cy", "behind", "theme", "for"]
     readonly property var override: block.theme ?? ({})

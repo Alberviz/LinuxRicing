@@ -56,27 +56,33 @@ queda detrás de las montañas. Se genera con `tools/escena-recorte.py` (ver «R
 |---|---|---|
 | `clock` | Hora con dos puntos que parpadean | `size`, `family`, `weight`, `tracking`, `blink`, `color`, `glow`, `glowBlur`, `glowOpacity` |
 | `ring` | Aro del día: arco recorrido, marcas y etiquetas de los eventos (el siguiente, grande y con «en N min») y punto del ahora | `cx`, `cy`, `r`, `fromHour`, `toHour`, `startAngle`, `endAngle`, `core`, `glow`, `markFill`, `markEdge`, `labelAccent`, `lineWidth`, `labelSize`, `nextSize`, `labelGap` |
-| `devices` | Batería en una sola fila («Casco 80 %  Ratón —  Mando 55 %») | `size`, `valueSize`, `gap` |
+| `devices` | Batería en una sola fila, solo lo que importa (como `battery`) | `size`, `valueSize`, `gap` |
+| `dress` | Qué ponerse hoy (frase y rango de temperatura de `olimpo tiempo`; avisa si hace falta paraguas) | `label`, `size` |
+| `inbox` | Tareas que esperan tu respuesta en Olimpo; se oculta si no hay | `label`, `maxRows`, `size` |
+| `status` | Solo aparece si Olimpo no responde o los datos tienen más de 6 min; dice desde cuándo | — |
 | `date` | Fecha y tiempo («JUE 10 DIC · 3° NUBLADO») | `size`, `tracking`, `weather`, `upper`, `format`, `color` |
-| `next` | Lo siguiente: título, «en 19 min», hora y lugar, barra de cuenta atrás | `label`, `titleSize`, `titleWeight`, `titleFamily`, `upper`, `etaSize`, `etaColor` |
+| `next` | Lo siguiente: primero «en 4 h 12» (rojo si faltan menos de 30 min), título en dos líneas como mucho, hora y lugar, barra de cuenta atrás | `label`, `titleSize`, `titleWeight`, `titleFamily`, `upper`, `etaSize`, `etaColor`, `urgentMinutes` |
 | `countdown` | Solo la barra de cuenta atrás | `count`, `fill` |
-| `day` | Eventos de hoy (ventana alrededor del siguiente) | `label`, `maxRows`, `rowHeight`, `size`, `timeWidth`, `upper` |
-| `focus` | Tareas del foco con días de retraso | `label`, `rowHeight`, `size`, `indexWidth` |
-| `music` | Carátula, canción, progreso | `coverSize`, `showLabel` |
-| `battery` | Casco, ratón y mando (apagados en gris) | `label`, `size`, `nameWidth`, `valueWidth`, `barHeight`, `spacing` |
-| `ai` | Lo que queda de cada cuenta de IA | igual que `battery` + `showSub` |
+| `day` | Lo que queda del día después del siguiente (no repite el siguiente; se oculta si no hay nada) | `label`, `maxRows`, `rowHeight`, `size`, `timeWidth`, `upper` |
+| `focus` | Tareas del foco (3 por defecto); la que está en curso lleva un punto que respira y va en negrita; el vencimiento solo avisa en rojo si es de hoy o reciente (≤ 7 d); al pasar el ratón por el número aparece ✓ y un clic la marca hecha en Olimpo; si el foco no está confirmado en Olimpo lo dice | `label`, `maxRows`, `rowHeight`, `size`, `indexWidth` |
+| `music` | Carátula, canción, progreso. Se oculta si no hay reproductor o lleva más de 10 min en pausa | `coverSize`, `showLabel`, `hideAfterMinutes` |
+| `battery` | Casco, ratón y mando, **solo los conectados con menos del 30 % o cargando** (nada si todo va bien) | `label`, `always`, `showBelow`, `size`, `nameWidth`, `valueWidth`, `barHeight`, `spacing` |
+| `ai` | Por cuenta de IA, las dos ventanas (5 h y semanal) con su porcentaje restante y cuándo renuevan; si queda ≥ 40 % de la semanal y renueva en menos de 36 h, avisa «úsala o se pierde» | `label`, `size`, `barHeight`, `valueWidth`, `spacing` |
 | `label` | Rótulo suelto con filete | `text`, `color`, `rule` |
 | `line` | Conector horizontal con punto | `dot`: `left` / `right` / `none` |
 | `stack` | Columna que apila `items` | `items`, `spacing` |
 | `space` | Hueco dentro de un `stack` | `h` |
 
+## Qué aparece y cuándo
+
+Los bloques informativos solo ocupan sitio cuando aportan: batería, música, «después», «esperan respuesta» y el aviso de conexión se ocultan solos y el resto de la columna no deja hueco. De noche (23:00–07:00) la escena baja al 70 % de opacidad.
+
 ## Interacción
 
 - **Título de lo siguiente / filas de Hoy** → Olimpo en la agenda.
 - **Lugar** → Google Maps con la dirección completa del evento.
-- **Tareas del foco** → Olimpo abierto en esa tarea (`#/tarea/<id>`).
-- **Música** → clic: reproducir/pausar; si Spotify no está abierto, lo arranca en el workspace especial de música
-  sin mostrarlo y reanuda lo último. Clic derecho: siguiente canción.
+- **Tareas del foco** → Olimpo abierto en esa tarea (`#/tarea/<id>`); el número / punto de la izquierda las marca como hechas.
+- **Música** → clic: reproducir/pausar. Clic derecho: siguiente canción. Con Spotify cerrado o pausado más de 10 min el bloque no se ve (arrancar Spotify es cosa del atajo de música).
 - Todo lo clicable cambia a `accent` al pasar el ratón.
 
 Abrir Olimpo cuando ya está abierto crea una segunda ventana: la PWA aún no declara `launch_handler`
@@ -122,7 +128,7 @@ visual (se retiró el 2026-12-11).
 
 Todos en `configs/quickshell/caelestia/modules/background/`: `DesktopScene`, `SceneBlock`, `SceneTheme`, `SceneStack`,
 `SceneSpace`, `SceneLine`, `SceneLabel`, `SceneSegments`, `SceneClock`, `SceneDate`, `SceneNext`, `SceneCountdown`,
-`SceneDayList`, `SceneFocusList`, `SceneGauge`, `SceneGaugeList`, `SceneDevices`, `SceneRing`, `SceneMusic`, `SceneLink`. Para un tipo de bloque
+`SceneDayList`, `SceneFocusList`, `SceneGauge`, `SceneGaugeList`, `SceneAccount`, `SceneDress`, `SceneInbox`, `SceneStatus`, `SceneDevices`, `SceneRing`, `SceneMusic`, `SceneLink`. Para un tipo de bloque
 nuevo: crea `Scene<Algo>.qml` con `required property SceneTheme theme`, regístralo en el mapa `files` de
 `SceneBlock.qml` y documéntalo en la tabla de arriba. Toda animación ligada a `visible` (regla de CLAUDE.md); los latidos
 continuos, con `Timer` a pocos fps y no con animaciones a 60 fps (el del aro a 60 fps costaba ~15 % de CPU; a 10 fps, ~2,5 %).

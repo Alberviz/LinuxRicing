@@ -10,7 +10,7 @@
     {
       "type": "clock",
       "cx": 975,
-      "y": 284,
+      "y": 244,
       "size": 262,
       "weight": 650,
       "tracking": -0.045,
@@ -19,22 +19,22 @@
     {
       "type": "date",
       "cx": 975,
-      "y": 282
+      "y": 236
     },
     {
       "type": "stack",
       "x": 120,
       "y": 150,
       "w": 480,
-      "spacing": 30,
+      "spacing": 28,
       "items": [
         {
           "type": "next",
-          "titleSize": 54
+          "titleSize": 42
         },
         {
           "type": "day",
-          "maxRows": 4,
+          "maxRows": 3,
           "rowHeight": 40,
           "size": 23
         }
@@ -49,10 +49,25 @@
       "rowHeight": 44
     },
     {
-      "type": "music",
+      "type": "stack",
       "x": 1370,
-      "y": 450,
-      "w": 420
+      "y": 400,
+      "w": 430,
+      "spacing": 26,
+      "items": [
+        {
+          "type": "dress",
+          "size": 27
+        },
+        {
+          "type": "inbox",
+          "size": 25
+        },
+        {
+          "type": "music",
+          "coverSize": 64
+        }
+      ]
     },
     {
       "type": "battery",
@@ -70,14 +85,22 @@
     },
     {
       "type": "ai",
+      "spacing": 6,
       "x": 1370,
-      "y": 860,
+      "y": 770,
       "w": 450,
       "size": 22,
       "nameWidth": 110,
       "barHeight": 16,
-      "spacing": 12,
-      "showSub": false,
+      "theme": {
+        "ink": "#e9e9e6",
+        "accent": "#e0574a"
+      }
+    },
+    {
+      "type": "status",
+      "cx": 960,
+      "bottom": 22,
       "theme": {
         "ink": "#e9e9e6",
         "accent": "#e0574a"

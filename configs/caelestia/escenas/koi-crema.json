@@ -22,27 +22,38 @@
       "size": 20
     },
     {
+      "type": "devices",
+      "x": 548,
+      "y": 340,
+      "size": 20,
+      "valueSize": 26
+    },
+    {
       "type": "stack",
       "x": 130,
       "y": 440,
       "w": 470,
-      "spacing": 30,
+      "spacing": 28,
       "items": [
         {
           "type": "next",
-          "titleSize": 56,
+          "titleSize": 44,
           "titleFamily": "Noto Serif Display",
           "titleWeight": 700,
-          "upper": false,
-          "etaSize": 36
+          "etaSize": 56
         },
         {
           "type": "day",
-          "maxRows": 4,
+          "maxRows": 3,
           "rowHeight": 40,
           "size": 23
         }
       ]
+    },
+    {
+      "type": "status",
+      "cx": 960,
+      "bottom": 22
     },
     {
       "type": "focus",
@@ -53,37 +64,42 @@
       "rowHeight": 44
     },
     {
-      "type": "music",
-      "x": 1380,
-      "y": 530,
-      "w": 440,
-      "coverSize": 64
-    },
-    {
       "type": "stack",
-      "x": 1160,
-      "y": 804,
-      "w": 290,
-      "spacing": 12,
+      "x": 1380,
+      "y": 490,
+      "w": 470,
+      "spacing": 26,
       "items": [
         {
-          "type": "battery",
-          "size": 21,
-          "nameWidth": 96,
-          "valueWidth": 78,
-          "barHeight": 13,
-          "spacing": 4
+          "type": "dress",
+          "size": 27
         },
         {
-          "type": "ai",
-          "size": 21,
-          "nameWidth": 96,
-          "valueWidth": 78,
-          "barHeight": 13,
-          "spacing": 4,
-          "showSub": false
+          "type": "inbox",
+          "size": 25
+        },
+        {
+          "type": "day",
+          "maxRows": 3,
+          "rowHeight": 38,
+          "size": 22
+        },
+        {
+          "type": "music",
+          "coverSize": 64
         }
       ]
+    },
+    {
+      "type": "ai",
+      "spacing": 6,
+      "x": 130,
+      "y": 770,
+      "w": 440,
+      "size": 21,
+      "nameWidth": 96,
+      "valueWidth": 78,
+      "barHeight": 13
     }
   ]
 }

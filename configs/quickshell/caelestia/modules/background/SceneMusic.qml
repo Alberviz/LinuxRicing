@@ -13,7 +13,22 @@ Item {
     readonly property MprisPlayer player: Players.active
     readonly property bool playing: player?.isPlaying ?? false
 
-    implicitHeight: col.implicitHeight
+    property int pausedMinutes: 0
+    property int hideAfterMinutes: 10
+
+    readonly property bool shown: player !== null && (playing || pausedMinutes < hideAfterMinutes)
+
+    visible: shown
+    implicitHeight: shown ? col.implicitHeight : 0
+
+    onPlayingChanged: pausedMinutes = 0
+
+    Timer {
+        interval: 60000
+        repeat: true
+        running: root.player !== null && !root.playing
+        onTriggered: root.pausedMinutes++
+    }
 
     function mmss(s: real): string {
         const t = Math.max(0, Math.floor(s || 0));
