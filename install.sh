@@ -21,7 +21,7 @@
 #    configs/system/90-caelestia-wifi-powersave -> /etc/NetworkManager/dispatcher.d/ ; configs/system/wifi-powersave.conf -> /etc/NetworkManager/conf.d/
 #    widgets/escritorio-accion      -> ~/.local/bin/  (clics de las escenas: Olimpo, Maps, Spotify)
 #    configs/caelestia/escenas/*.{json,png} -> ~/.config/caelestia/escenas/ (escenas por fondo y sus primeros planos; docs/ESCRITORIO-ESCENAS.md)
-#    widgets/{gtasks,tasks-index,gym-health,desktop-deck-helper,display-selector,display-mode,magichome-control,lenovo-battery-control,spotify-autoupdate} -> ~/.local/bin/
+#    widgets/{gtasks,tasks-index,gym-health,desktop-deck-helper,display-selector,display-mode,magichome-control,lenovo-battery-control,spotify-autoupdate,spotify-reposo} -> ~/.local/bin/
 #    configs/applications/lenovo-battery-control.desktop -> ~/.local/share/applications/
 #    configs/udev/99-lenovo-conservation.rules -> /etc/udev/rules.d/  (manual, con sudo)
 #    rgb/{sync-rgb,argb-wave}.py     -> ~/.config/caelestia/
@@ -382,6 +382,8 @@ if [ -f "$BASE_DIR/widgets/spotify-autoupdate" ]; then
     cp -u "$BASE_DIR/widgets/spotify-autoupdate" "$HOME/.local/bin/spotify-autoupdate"
     chmod +x "$HOME/.local/bin/spotify-autoupdate"
     echo -e "  ${SUCCESS}✔ spotify-autoupdate instalado en ~/.local/bin${RESET}"
+    cp -u "$BASE_DIR/widgets/spotify-reposo" "$HOME/.local/bin/spotify-reposo"
+    chmod +x "$HOME/.local/bin/spotify-reposo"
 fi
 
 # 4d2. Enlazar caelestia-power-tweaks (lo lanza el servicio PowerSaving del shell al cambiar de batería/AC).
@@ -521,6 +523,9 @@ if [ "$SELECTED_RGB" = true ]; then
         systemctl --user enable --now $UNITS 2>/dev/null || true
         if [ -f "$BASE_DIR/widgets/spotify-autoupdate" ]; then
             systemctl --user enable spotify-autoupdate.service 2>/dev/null || true
+        fi
+        if [ -f "$BASE_DIR/widgets/spotify-reposo" ]; then
+            systemctl --user enable --now spotify-reposo.service 2>/dev/null || true
         fi
         # cast-helper: daemon de usuario (solo se habilita; no se arranca en cada instalación)
         if [ -f "$BASE_DIR/widgets/cast-helper" ] && [ -f "$BASE_DIR/systemd/cast-helper.service" ]; then

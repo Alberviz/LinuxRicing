@@ -76,12 +76,10 @@ causa de la carrera al enchufar (el kernel aún no marcaba el cargador como onli
   (600 s, `dpms off`). Con `PowerSaving.active`, los temporizadores con `idleAction: "dpms off"` usan
   `min(timeout, PowerSaving.batteryDpmsTimeout)` (180 s). El JSON del usuario no se toca; al enchufar manda otra vez su valor.
 
-## Disco externo (sin cambios)
+## Disco externo (a mano)
 
-`disco-externo-automount.timer` (30 s) ejecuta `~/.local/bin/mount-disco`, que hace ping a `100.82.69.90` y monta `/media/DiscoExterno`:
-es un recurso CIFS de otra máquina por Tailscale, no un disco USB. No hay evento udev al que engancharse, así que no se cambia.
-Alternativa si molesta el sondeo: `x-systemd.automount` en la línea de `/etc/fstab` (monta al primer acceso y desaparece el temporizador,
-pero también la notificación «DiscoExterno conectado»). Decisión de Alberto, no aplicada.
+`/media/DiscoExterno` es un recurso CIFS de otra máquina por Tailscale (`100.82.69.90`), no un disco USB. Se usa casi nunca, así que
+`disco-externo-automount.timer` (un ping cada 30 s) está deshabilitado (Alberto, 2026-12-14). Montar a voluntad: `mount-disco`.
 
 ## Wifi
 
@@ -126,6 +124,12 @@ y aunque se pusiera la activación por socket, el primer `docker` que se ejecuta
   parar el demonio (apagado, reinicio) para antes los contenedores con la etiqueta `com.supabase.cli.project`. Un
   contenedor parado así cuenta como parado a mano, y `unless-stopped` no lo revive.
 - Uso: `cd ~/proyectos/krakount && supabase start` cuando haga falta; `supabase stop` o reiniciar para quitarlo.
+
+## Spotify en reposo
+
+`spotify-reposo` (`widgets/`, unidad `systemd/spotify-reposo.service`) sigue el estado de Spotify por MPRIS (`playerctl --follow`,
+sin sondeo) y lo cierra cuando lleva 60 s en pausa o parado (`SPOTIFY_REPOSO_S`), con o sin cargador. Spotify gastaba ~20 % de CPU
+abierto en batería. Nada lo abre solo: `spotify-sync-youtube` solo actúa `--si-abierto`.
 
 ## Medir
 
