@@ -70,7 +70,7 @@ def revisar():
     if any(v["workspace"]["name"] in visibles for v in ventanas):
         descongelar()
     elif not congelados:
-        pids = {p for v in ventanas for p in arbol(v["pid"])}
+        pids = {p for v in ventanas for p in arbol(v["pid"]) if p != v["pid"]}
         enviar(pids, signal.SIGSTOP)
         congelados.update(pids)
 
