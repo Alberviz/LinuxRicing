@@ -85,7 +85,7 @@ Los bloques informativos solo ocupan sitio cuando aportan: batería, música, «
 - **Música** → clic: reproducir/pausar. Clic derecho: siguiente canción. Con Spotify cerrado o pausado más de 10 min el bloque no se ve (arrancar Spotify es cosa del atajo de música).
 - Todo lo clicable cambia a `accent` al pasar el ratón.
 
-Abrir Olimpo cuando ya está abierto crea una segunda ventana: la PWA aún no declara `launch_handler`
+Abrir Olimpo con la app ya abierta reutiliza su ventana y navega a la ruta pedida: el manifiesto de la PWA declara `launch_handler` (`navigate-existing`) desde el 2026-12-14. Si Chromium no lo respeta tras reinstalar la PWA, el arreglo está en cómo `widgets/escritorio-accion` lanza la ventana.
 (`navigate-existing`) en su manifiesto.
 
 ## Receta para una escena nueva
