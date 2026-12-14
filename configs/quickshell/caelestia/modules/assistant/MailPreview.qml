@@ -17,7 +17,7 @@ Rectangle {
     clip: true
     Behavior on implicitHeight {
         NumberAnimation {
-            duration: 200
+            duration: PowerSaving.active ? 0 : 200
             easing.type: Easing.OutCubic
         }
     }

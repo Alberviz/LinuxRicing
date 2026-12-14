@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import qs.components
 import qs.components.containers
 import qs.modules.assistant
+import qs.services
 
 // Convergencia «a»: la luz de borde recorre el perímetro desde el centro del
 // borde inferior en las dos direcciones y se enrolla en un punto del borde
@@ -61,7 +62,7 @@ StyledWindow {
         property: "u"
         from: 0
         to: 1
-        duration: 1400
+        duration: PowerSaving.active ? 0 : 1400
         onFinished: win.on = false
     }
 

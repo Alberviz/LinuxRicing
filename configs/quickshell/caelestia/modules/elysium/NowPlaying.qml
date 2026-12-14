@@ -195,7 +195,7 @@ ColumnLayout {
 
                         Behavior on width {
                             NumberAnimation {
-                                duration: 300
+                                duration: PowerSaving.active ? 0 : 300
                                 easing.type: Easing.OutCubic
                             }
                         }
@@ -302,12 +302,12 @@ ColumnLayout {
 
         Behavior on color {
             ColorAnimation {
-                duration: 120
+                duration: PowerSaving.active ? 0 : 120
             }
         }
         Behavior on scale {
             NumberAnimation {
-                duration: 100
+                duration: PowerSaving.active ? 0 : 100
             }
         }
 

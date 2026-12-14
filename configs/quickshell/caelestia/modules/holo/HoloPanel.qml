@@ -289,26 +289,26 @@ Item {
             target: root
             property: "opacity"
             to: 0.55
-            duration: 40
+            duration: PowerSaving.active ? 0 : 40
         }
         NumberAnimation {
             target: root
             property: "opacity"
             to: 1
-            duration: 50
+            duration: PowerSaving.active ? 0 : 50
         }
         NumberAnimation {
             target: root
             property: "opacity"
             to: 0.8
-            duration: 35
+            duration: PowerSaving.active ? 0 : 35
         }
         ParallelAnimation {
             NumberAnimation {
                 target: root
                 property: "opacity"
                 to: 1
-                duration: 80
+                duration: PowerSaving.active ? 0 : 80
             }
             NumberAnimation {
                 target: root
@@ -373,13 +373,13 @@ Item {
             target: root
             property: "opacity"
             to: 0.45
-            duration: 45
+            duration: PowerSaving.active ? 0 : 45
         }
         NumberAnimation {
             target: root
             property: "opacity"
             to: 0.95
-            duration: 45
+            duration: PowerSaving.active ? 0 : 45
         }
         ParallelAnimation {
             NumberAnimation {
@@ -421,7 +421,7 @@ Item {
                 target: root
                 property: "sube"
                 to: 1
-                duration: 460
+                duration: PowerSaving.active ? 0 : 460
                 easing.type: HoloGeo.curvaSale
             }
             SequentialAnimation {
@@ -432,7 +432,7 @@ Item {
                     target: root
                     property: "opacity"
                     to: 0
-                    duration: 220
+                    duration: PowerSaving.active ? 0 : 220
                 }
             }
         }
@@ -602,7 +602,7 @@ Item {
                     property: "crece"
                     from: 0
                     to: 1
-                    duration: 230
+                    duration: PowerSaving.active ? 0 : 230
                     easing.type: HoloGeo.curvaEntra
                 }
                 SequentialAnimation {
@@ -613,7 +613,7 @@ Item {
                         target: rayoItem
                         property: "cola"
                         to: 1
-                        duration: 330
+                        duration: PowerSaving.active ? 0 : 330
                         easing.type: HoloGeo.curvaCambia
                     }
                 }
@@ -625,7 +625,7 @@ Item {
                         target: rayoItem
                         property: "opacity"
                         to: 0
-                        duration: 140
+                        duration: PowerSaving.active ? 0 : 140
                     }
                 }
             }

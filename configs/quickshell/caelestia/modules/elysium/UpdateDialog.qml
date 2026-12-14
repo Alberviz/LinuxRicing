@@ -18,7 +18,7 @@ Item {
 
     Behavior on opacity {
         NumberAnimation {
-            duration: 220
+            duration: PowerSaving.active ? 0 : 220
         }
     }
 
@@ -42,7 +42,7 @@ Item {
 
         Behavior on scale {
             NumberAnimation {
-                duration: 320
+                duration: PowerSaving.active ? 0 : 320
                 easing.type: Easing.OutBack
                 easing.overshoot: 1.4
             }

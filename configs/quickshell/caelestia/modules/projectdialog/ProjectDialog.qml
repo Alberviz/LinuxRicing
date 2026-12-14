@@ -80,7 +80,7 @@ Scope {
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: 150
+                            duration: PowerSaving.active ? 0 : 150
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -102,14 +102,14 @@ Scope {
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: 180
+                            duration: PowerSaving.active ? 0 : 180
                             easing.type: Easing.OutCubic
                         }
                     }
 
                     Behavior on scale {
                         NumberAnimation {
-                            duration: 180
+                            duration: PowerSaving.active ? 0 : 180
                             easing.type: Easing.OutBack
                             easing.overshoot: 1.05
                         }

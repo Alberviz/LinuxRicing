@@ -36,13 +36,13 @@ Item {
     opacity: active ? 1 : 0
     Behavior on implicitHeight {
         NumberAnimation {
-            duration: 420
+            duration: PowerSaving.active ? 0 : 420
             easing.type: Easing.OutExpo
         }
     }
     Behavior on opacity {
         NumberAnimation {
-            duration: 220
+            duration: PowerSaving.active ? 0 : 220
         }
     }
 
@@ -141,7 +141,7 @@ Item {
                 property: "t"
                 from: 0
                 to: 1
-                duration: 620
+                duration: PowerSaving.active ? 0 : 620
                 easing.type: Easing.OutQuint
             }
 
@@ -205,7 +205,7 @@ Item {
                 property: "t"
                 from: 0
                 to: 1
-                duration: 700
+                duration: PowerSaving.active ? 0 : 700
                 easing.type: Easing.OutCubic
             }
 
@@ -237,7 +237,7 @@ Item {
                         color: Qt.alpha(Colours.palette.m3surface, play.paused ? 0.55 : 0.25)
                         Behavior on color {
                             ColorAnimation {
-                                duration: 300
+                                duration: PowerSaving.active ? 0 : 300
                             }
                         }
                     }
@@ -291,7 +291,7 @@ Item {
                         opacity: play.paused ? 0.45 : 1
                         Behavior on height {
                             NumberAnimation {
-                                duration: 260
+                                duration: PowerSaving.active ? 0 : 260
                                 easing.type: Easing.OutCubic
                             }
                         }
@@ -334,7 +334,7 @@ Item {
                 id: meterAnim
                 target: meter
                 property: "v"
-                duration: 650
+                duration: PowerSaving.active ? 0 : 650
                 easing.type: Easing.OutExpo
             }
 
@@ -350,7 +350,7 @@ Item {
                     scale: meterAnim.running ? 1.08 : 1
                     Behavior on scale {
                         NumberAnimation {
-                            duration: 300
+                            duration: PowerSaving.active ? 0 : 300
                             easing.type: Easing.OutBack
                         }
                     }
@@ -395,7 +395,7 @@ Item {
                         opacity: Math.abs(meter.v - meter.from) > 1 ? 0.55 : 0
                         Behavior on opacity {
                             NumberAnimation {
-                                duration: 200
+                                duration: PowerSaving.active ? 0 : 200
                             }
                         }
                     }
@@ -443,7 +443,7 @@ Item {
                 property: "t"
                 from: 0
                 to: 1
-                duration: 600
+                duration: PowerSaving.active ? 0 : 600
                 easing.type: Easing.OutBack
                 easing.overshoot: 2.2
             }
@@ -500,7 +500,7 @@ Item {
                 id: togAnim
                 target: tog
                 property: "k"
-                duration: 520
+                duration: PowerSaving.active ? 0 : 520
                 easing.type: Easing.OutBack
                 easing.overshoot: 1.6
             }
@@ -591,7 +591,7 @@ Item {
                 property: "k"
                 from: 0
                 to: 1
-                duration: 900
+                duration: PowerSaving.active ? 0 : 900
                 easing.type: Easing.OutCubic
             }
 
@@ -694,7 +694,7 @@ Item {
                 property: "t"
                 from: 0
                 to: 1
-                duration: 560
+                duration: PowerSaving.active ? 0 : 560
                 easing.type: Easing.OutCubic
             }
 

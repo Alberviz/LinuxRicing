@@ -75,7 +75,7 @@ PanelWindow {
         property: "ringFrac"
         from: 1.0
         to: 0.0
-        duration: 6000
+        duration: PowerSaving.active ? 0 : 6000
     }
 
     onRingFracChanged: {
@@ -102,14 +102,14 @@ PanelWindow {
 
         Behavior on y {
             NumberAnimation {
-                duration: 380
+                duration: PowerSaving.active ? 0 : 380
                 easing.type: Easing.OutExpo
             }
         }
 
         Behavior on opacity {
             NumberAnimation {
-                duration: 380
+                duration: PowerSaving.active ? 0 : 380
                 easing.type: Easing.OutExpo
             }
         }
@@ -297,7 +297,7 @@ PanelWindow {
 
                             Behavior on width {
                                 NumberAnimation {
-                                    duration: 280
+                                    duration: PowerSaving.active ? 0 : 280
                                     easing.type: Easing.OutCubic
                                 }
                             }

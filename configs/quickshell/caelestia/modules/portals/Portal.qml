@@ -167,7 +167,7 @@ Item {
 
             Behavior on border.color {
                 ColorAnimation {
-                    duration: 160
+                    duration: PowerSaving.active ? 0 : 160
                 }
             }
             Behavior on height {

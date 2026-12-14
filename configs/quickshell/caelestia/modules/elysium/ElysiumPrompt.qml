@@ -26,7 +26,7 @@ StyledRect {
         x: card.shown ? 0 : 60
         Behavior on x {
             NumberAnimation {
-                duration: 420
+                duration: PowerSaving.active ? 0 : 420
                 easing.type: Easing.OutExpo
             }
         }
@@ -34,7 +34,7 @@ StyledRect {
 
     Behavior on opacity {
         NumberAnimation {
-            duration: 260
+            duration: PowerSaving.active ? 0 : 260
         }
     }
 
@@ -160,7 +160,7 @@ StyledRect {
         Behavior on width {
             enabled: card.shown
             NumberAnimation {
-                duration: 6000
+                duration: PowerSaving.active ? 0 : 6000
             }
         }
     }
@@ -181,7 +181,7 @@ StyledRect {
 
         Behavior on color {
             ColorAnimation {
-                duration: 120
+                duration: PowerSaving.active ? 0 : 120
             }
         }
 

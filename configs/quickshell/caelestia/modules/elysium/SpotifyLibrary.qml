@@ -242,7 +242,7 @@ Item {
 
     Behavior on opacity {
         NumberAnimation {
-            duration: 320
+            duration: PowerSaving.active ? 0 : 320
             easing.type: Easing.OutCubic
         }
     }
@@ -620,7 +620,7 @@ Item {
         preferredHighlightBegin: Math.max(96, width * 0.22)
         preferredHighlightEnd: Math.max(360, width * 0.45)
         highlightRangeMode: ListView.ApplyRange
-        highlightMoveDuration: 340
+        highlightMoveDuration: PowerSaving.active ? 0 : 340
         model: root.playlists
 
         delegate: Item {
@@ -644,7 +644,7 @@ Item {
 
                 Behavior on y {
                     NumberAnimation {
-                        duration: 320
+                        duration: PowerSaving.active ? 0 : 320
                         easing.type: Easing.OutCubic
                     }
                 }
@@ -664,7 +664,7 @@ Item {
 
                     Behavior on scale {
                         NumberAnimation {
-                            duration: 320
+                            duration: PowerSaving.active ? 0 : 320
                             easing.type: Easing.OutBack
                             easing.overshoot: 1.4
                         }
@@ -672,7 +672,7 @@ Item {
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: 240
+                            duration: PowerSaving.active ? 0 : 240
                         }
                     }
 
@@ -790,7 +790,7 @@ Item {
 
                     Behavior on width {
                         NumberAnimation {
-                            duration: 320
+                            duration: PowerSaving.active ? 0 : 320
                             easing.type: Easing.OutExpo
                         }
                     }
@@ -827,7 +827,7 @@ Item {
         spacing: 8
         clip: true
         currentIndex: root.trackIndex
-        highlightMoveDuration: 180
+        highlightMoveDuration: PowerSaving.active ? 0 : 180
         preferredHighlightBegin: height * 0.25
         preferredHighlightEnd: height * 0.65
         highlightRangeMode: ListView.ApplyRange
@@ -935,7 +935,7 @@ Item {
         spacing: 8
         clip: true
         currentIndex: root.queueIndex
-        highlightMoveDuration: 180
+        highlightMoveDuration: PowerSaving.active ? 0 : 180
         preferredHighlightBegin: height * 0.25
         preferredHighlightEnd: height * 0.65
         highlightRangeMode: ListView.ApplyRange

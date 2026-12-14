@@ -398,7 +398,7 @@ Scope {
 
     Behavior on musicLevel {
         NumberAnimation {
-            duration: 1600
+            duration: PowerSaving.active ? 0 : 1600
             easing.type: Easing.InOutSine
         }
     }
@@ -447,7 +447,7 @@ Scope {
 
             Behavior on volume {
                 NumberAnimation {
-                    duration: 500
+                    duration: PowerSaving.active ? 0 : 500
                 }
             }
         }

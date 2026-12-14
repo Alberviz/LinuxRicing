@@ -11,7 +11,7 @@ ASPM_POLICY="/sys/module/pcie_aspm/parameters/policy"
 RGB_USB_ID="048d:c996"
 ACTIVE_MARK="$STATE_DIR/active"
 UNITS_FILE="$STATE_DIR/units"
-SYSTEM_UNITS=(ollama.service httpd.service cloudflared-web.service playit.service)
+SYSTEM_UNITS=(ollama.service httpd.service cloudflared-web.service playit.service nvidia-powerd.service)
 WIFI_HOOK="/etc/NetworkManager/dispatcher.d/90-caelestia-wifi-powersave"
 
 current_value() {
@@ -63,6 +63,10 @@ deep_idle_on() {
     for d in /sys/class/scsi_host/host*; do
         set_saving "$d/link_power_management_policy" med_power_with_dipm
     done
+    for d in /sys/bus/pci/devices/*/ata*; do
+        set_saving "$d/power/control" auto
+    done
+    set_saving /proc/sys/vm/dirty_writeback_centisecs 1500
     for d in $(usb_device_dir "$RGB_USB_ID"); do
         set_saving "$d/power/control" auto
     done

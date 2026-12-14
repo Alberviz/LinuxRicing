@@ -55,7 +55,7 @@ StyledClippingRect {
 
         Behavior on animatedHeight {
             NumberAnimation {
-                duration: 1000
+                duration: PowerSaving.active ? 0 : 1000
                 easing.type: Easing.OutCubic
             }
         }

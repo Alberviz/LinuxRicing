@@ -415,7 +415,7 @@ Singleton {
 
     Behavior on amplitude {
         NumberAnimation {
-            duration: 90
+            duration: PowerSaving.active ? 0 : 90
             easing.type: Easing.OutQuad
         }
     }

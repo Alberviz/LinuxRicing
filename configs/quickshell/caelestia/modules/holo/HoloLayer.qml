@@ -522,7 +522,7 @@ PanelWindow {
                 running: false
                 from: 0
                 to: 1
-                duration: 900
+                duration: PowerSaving.active ? 0 : 900
                 easing.type: Easing.InOutSine
             }
         }
@@ -587,7 +587,7 @@ PanelWindow {
                     target: papelera
                     property: "golpe"
                     to: 1
-                    duration: 90
+                    duration: PowerSaving.active ? 0 : 90
                     easing.type: HoloGeo.curvaEntra
                 }
                 NumberAnimation {

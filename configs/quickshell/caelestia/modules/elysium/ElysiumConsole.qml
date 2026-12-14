@@ -260,7 +260,7 @@ PanelWindow {
 
         Behavior on opacity {
             NumberAnimation {
-                duration: 450
+                duration: PowerSaving.active ? 0 : 450
                 easing.type: Easing.OutCubic
             }
         }
@@ -338,7 +338,7 @@ PanelWindow {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: 900
+                    duration: PowerSaving.active ? 0 : 900
                 }
             }
         }
@@ -394,7 +394,7 @@ PanelWindow {
                 y: win.shown ? 0 : win.height * 0.28
                 Behavior on y {
                     NumberAnimation {
-                        duration: 1400
+                        duration: PowerSaving.active ? 0 : 1400
                         easing.type: Easing.OutQuart
                     }
                 }
@@ -456,7 +456,7 @@ PanelWindow {
 
                 Behavior on bassMod {
                     NumberAnimation {
-                        duration: 120
+                        duration: PowerSaving.active ? 0 : 120
                         easing.type: Easing.OutQuad
                     }
                 }
@@ -562,7 +562,7 @@ PanelWindow {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: 600
+                    duration: PowerSaving.active ? 0 : 600
                 }
             }
 
@@ -585,7 +585,7 @@ PanelWindow {
 
                 Behavior on font.letterSpacing {
                     NumberAnimation {
-                        duration: 1100
+                        duration: PowerSaving.active ? 0 : 1100
                         easing.type: Easing.OutExpo
                     }
                 }
@@ -601,7 +601,7 @@ PanelWindow {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: 600
+                    duration: PowerSaving.active ? 0 : 600
                 }
             }
 
@@ -682,7 +682,7 @@ PanelWindow {
                 x: win.shown ? 0 : -40
                 Behavior on x {
                     NumberAnimation {
-                        duration: 900
+                        duration: PowerSaving.active ? 0 : 900
                         easing.type: Easing.OutExpo
                     }
                 }
@@ -690,7 +690,7 @@ PanelWindow {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: 700
+                    duration: PowerSaving.active ? 0 : 700
                 }
             }
 
@@ -760,7 +760,7 @@ PanelWindow {
 
                         Behavior on width {
                             NumberAnimation {
-                                duration: 280
+                                duration: PowerSaving.active ? 0 : 280
                                 easing.type: Easing.OutCubic
                             }
                         }
@@ -1016,7 +1016,7 @@ PanelWindow {
                                 duration: win.shown ? 300 + slot.index * 80 : 0
                             }
                             NumberAnimation {
-                                duration: 700
+                                duration: PowerSaving.active ? 0 : 700
                                 easing.type: Easing.OutBack
                                 easing.overshoot: 1.2
                             }
@@ -1025,7 +1025,7 @@ PanelWindow {
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: 300
+                            duration: PowerSaving.active ? 0 : 300
                         }
                     }
 
@@ -1045,7 +1045,7 @@ PanelWindow {
 
                         Behavior on scale {
                             NumberAnimation {
-                                duration: 320
+                                duration: PowerSaving.active ? 0 : 320
                                 easing.type: Easing.OutBack
                                 easing.overshoot: 1.6
                             }
@@ -1053,7 +1053,7 @@ PanelWindow {
 
                         Behavior on lift {
                             NumberAnimation {
-                                duration: 320
+                                duration: PowerSaving.active ? 0 : 320
                                 easing.type: Easing.OutCubic
                             }
                         }
@@ -1220,7 +1220,7 @@ PanelWindow {
 
                         Behavior on width {
                             NumberAnimation {
-                                duration: 380
+                                duration: PowerSaving.active ? 0 : 380
                                 easing.type: Easing.OutExpo
                             }
                         }
@@ -1239,7 +1239,7 @@ PanelWindow {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: 800
+                    duration: PowerSaving.active ? 0 : 800
                 }
             }
 
@@ -1280,7 +1280,7 @@ PanelWindow {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: 200
+                    duration: PowerSaving.active ? 0 : 200
                 }
             }
 
@@ -1301,7 +1301,7 @@ PanelWindow {
 
                 Behavior on scale {
                     NumberAnimation {
-                        duration: 260
+                        duration: PowerSaving.active ? 0 : 260
                         easing.type: Easing.OutBack
                         easing.overshoot: 1.4
                     }
@@ -1497,26 +1497,26 @@ PanelWindow {
             property: "scale"
             from: 0
             to: Math.hypot(win.width, win.height) / 18
-            duration: 650
+            duration: PowerSaving.active ? 0 : 650
             easing.type: Easing.InQuart
         }
         NumberAnimation {
             target: blackout
             property: "opacity"
             to: 1
-            duration: 250
+            duration: PowerSaving.active ? 0 : 250
         }
         NumberAnimation {
             target: launchText
             property: "opacity"
             to: 1
-            duration: 400
+            duration: PowerSaving.active ? 0 : 400
         }
         NumberAnimation {
             target: launchSub
             property: "opacity"
             to: 0.7
-            duration: 300
+            duration: PowerSaving.active ? 0 : 300
         }
         ScriptAction {
             script: win.elysium.launch(win.current)
@@ -1560,7 +1560,7 @@ PanelWindow {
             target: blackout
             property: "opacity"
             to: 0
-            duration: 300
+            duration: PowerSaving.active ? 0 : 300
         }
         ScriptAction {
             script: win.resetLaunch()

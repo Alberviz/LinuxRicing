@@ -37,7 +37,7 @@ Rectangle {
     border.color: okCol
     Behavior on color {
         ColorAnimation {
-            duration: 400
+            duration: PowerSaving.active ? 0 : 400
         }
     }
 

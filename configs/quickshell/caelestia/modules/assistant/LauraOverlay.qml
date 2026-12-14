@@ -176,22 +176,22 @@ StyledWindow {
     property color c3: pal[3]
     Behavior on c0 {
         ColorAnimation {
-            duration: 500
+            duration: PowerSaving.active ? 0 : 500
         }
     }
     Behavior on c1 {
         ColorAnimation {
-            duration: 500
+            duration: PowerSaving.active ? 0 : 500
         }
     }
     Behavior on c2 {
         ColorAnimation {
-            duration: 500
+            duration: PowerSaving.active ? 0 : 500
         }
     }
     Behavior on c3 {
         ColorAnimation {
-            duration: 500
+            duration: PowerSaving.active ? 0 : 500
         }
     }
 
@@ -199,7 +199,7 @@ StyledWindow {
     property real glowVal: (listening || speaking) ? Laura.amplitude : 0.22
     Behavior on glowVal {
         NumberAnimation {
-            duration: 120
+            duration: PowerSaving.active ? 0 : 120
         }
     }
 
@@ -246,7 +246,7 @@ StyledWindow {
         opacity: hasContent ? 1 : 0
         Behavior on opacity {
             NumberAnimation {
-                duration: 280
+                duration: PowerSaving.active ? 0 : 280
             }
         }
 
@@ -254,13 +254,13 @@ StyledWindow {
         height: motionTray.implicitHeight + (motionOnly ? 0 : col.implicitHeight + pad * 1.4 + 6)
         Behavior on width {
             NumberAnimation {
-                duration: 350
+                duration: PowerSaving.active ? 0 : 350
                 easing.type: Easing.OutCubic
             }
         }
         Behavior on height {
             NumberAnimation {
-                duration: 350
+                duration: PowerSaving.active ? 0 : 350
                 easing.type: Easing.OutCubic
             }
         }
@@ -314,7 +314,7 @@ StyledWindow {
             opacity: pill.motionOnly ? 0 : 1
             Behavior on opacity {
                 NumberAnimation {
-                    duration: 160
+                    duration: PowerSaving.active ? 0 : 160
                 }
             }
 

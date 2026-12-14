@@ -94,13 +94,13 @@ Item {
     implicitHeight: body.implicitHeight
     Behavior on implicitWidth {
         NumberAnimation {
-            duration: 200
+            duration: PowerSaving.active ? 0 : 200
             easing.type: Easing.OutCubic
         }
     }
     Behavior on implicitHeight {
         NumberAnimation {
-            duration: 220
+            duration: PowerSaving.active ? 0 : 220
             easing.type: Easing.OutCubic
         }
     }
@@ -116,13 +116,13 @@ Item {
             target: card
             property: "opacity"
             to: 1
-            duration: 300
+            duration: PowerSaving.active ? 0 : 300
         }
         NumberAnimation {
             target: card
             property: "scale"
             to: 1
-            duration: 380
+            duration: PowerSaving.active ? 0 : 380
             easing.type: Easing.OutBack
         }
     }
@@ -190,12 +190,12 @@ Item {
         border.color: card.flash ? card.agentCol : card.cfm ? Qt.alpha(Laura.cWait, 0.75) : "transparent"
         Behavior on color {
             ColorAnimation {
-                duration: 150
+                duration: PowerSaving.active ? 0 : 150
             }
         }
         Behavior on border.color {
             ColorAnimation {
-                duration: 600
+                duration: PowerSaving.active ? 0 : 600
             }
         }
 

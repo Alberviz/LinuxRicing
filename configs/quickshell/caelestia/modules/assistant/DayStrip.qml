@@ -153,7 +153,7 @@ Item {
                 scale: root.created ? 1 : 0.2
                 Behavior on scale {
                     NumberAnimation {
-                        duration: 420
+                        duration: PowerSaving.active ? 0 : 420
                         easing.type: Easing.OutBack
                         easing.overshoot: 2
                     }

@@ -139,7 +139,7 @@ StyledRect {
 
             Behavior on Layout.preferredHeight {
                 NumberAnimation {
-                    duration: 180
+                    duration: PowerSaving.active ? 0 : 180
                     easing.type: Easing.OutCubic
                 }
             }

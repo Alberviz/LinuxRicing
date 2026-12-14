@@ -23,7 +23,7 @@ StyledRect {
 
         const newStart = activeWs.LazyListView.layoutY;
         const goingUp = newStart < start;
-        const leadingDuration = Tokens.anim.durations.expressiveDefaultSpatial;
+        const leadingDuration = PowerSaving.active ? 0 : Tokens.anim.durations.expressiveDefaultSpatial;
         const trailingDuration = leadingDuration * (Config.bar.workspaces.activeTrail ? 1.5 : 1);
 
         startAnim.stop();

@@ -34,7 +34,9 @@ El paquete del procesador no bajaba de PC2/PC3 por ASPM apagado, SATA en `max_pe
 
 - `/sys/module/pcie_aspm/parameters/policy` pasa a `powersupersave`.
 - `power/control=auto` en todos los dispositivos PCI (la NVIDIA ya estaba en `auto`).
-- `link_power_management_policy=med_power_with_dipm` en los hosts SATA.
+- `link_power_management_policy=med_power_with_dipm` en los hosts SATA y `power/control=auto` en sus puertos `ata*` (no hay discos SATA:
+  el controlador puede dormir). `host0`–`host3` no admiten el cambio y avisan; es inofensivo.
+- `vm.dirty_writeback_centisecs=1500`: el disco se despierta para escribir cada 15 s en vez de cada 5 s.
 - `power/control=auto` del controlador RGB ITE `048d:c996` (OpenRGB está parado en batería).
 - Turbo apagado, ahorro de audio y teclado retroiluminado a 0 (como antes).
 
@@ -52,7 +54,7 @@ parada (Laura apagada a mano, p. ej.) sigue parada al enchufar.
 | Quién | Lista (orden de arranque; se paran al revés) | Estado |
 |---|---|---|
 | `caelestia-power-tweaks` (usuario) | `openrgb`, `argb-wave`, `laura`, `minecraft-telegram-bot`, servicio de MATLAB (`app-mathworks\x2dservice\x2dhost@autostart`) | `$XDG_RUNTIME_DIR/caelestia-power/{active,units}` |
-| `caelestia-power-root` (sistema) | `ollama`, `httpd`, `cloudflared-web`, `playit` | `/run/caelestia-power/{active,units}` |
+| `caelestia-power-root` (sistema) | `ollama`, `httpd`, `cloudflared-web`, `playit`, `nvidia-powerd` (Dynamic Boost: solo sirve con cargador) | `/run/caelestia-power/{active,units}` |
 
 Orden: en `on` se paran las unidades de usuario y después se llama al helper; en `off` el helper arranca primero Ollama y luego
 las unidades de usuario (Laura lo necesita). Bluetooth: solo se vuelve a encender si el ahorro lo apagó. Se siguen ejecutando en
@@ -108,8 +110,9 @@ lleva `running` atado a visibilidad real y a `!PowerSaving.active`; los sondeos 
 - **Tareas** (`Tasks.qml`): el escaneo de `tasks-index` cada 30 s se para en modo ahorro. No se puede quitar de raíz mientras el widget de
   tareas del sistema solar (`modules/background/solarsystem/Tasks*.qml`) lo siga consumiendo.
 - **Transiciones**: `Anim` y `CAnim` valen 0 ms con `PowerSaving.active`. Toda duración que lea `Tokens.anim.durations` por su cuenta
-  (popouts de la barra, ripple de `StateLayer`, interruptores, deslizadores, listas…) lleva `PowerSaving.active ? 0 : …`.
-  `tools/check-anim-ahorro` falla si aparece una nueva sin ese corte. Los bucles infinitos no se ponen a 0 (girarían sin pausa): se paran con `running`.
+  (popouts de la barra, ripple de `StateLayer`, la bola de workspace activo, interruptores, deslizadores, listas…) y toda duración fija
+  (`duration: 300`) lleva `PowerSaving.active ? 0 : …`. `tools/check-anim-ahorro` falla si aparece una nueva sin ese corte y
+  `tools/check-anim-ahorro --arreglar` la corta sola. Los bucles infinitos no se ponen a 0 (girarían sin pausa): se paran con `running`.
 - **Barra**: el pulso del contador de agentes, el borde de actividad oculta, el parpadeo del Bluetooth al conectar y el reloj de los orbes
   de Laura se paran en modo ahorro (`PowerSaving.active`).
 - **Elysium / mando** (parches pendientes en `docs/plans/parches-pendientes/`): `gamepad-watch` y el sondeo de actualización de Hookshot
@@ -135,6 +138,12 @@ y aunque se pusiera la activación por socket, el primer `docker` que se ejecuta
 sin sondeo) y lo cierra cuando lleva 60 s en pausa o parado (`SPOTIFY_REPOSO_S`). Solo en batería: `caelestia-power-tweaks on` arranca la
 unidad y `off` la para (no está habilitada al arranque). Spotify gastaba ~20 % de CPU abierto en batería. Nada lo abre solo:
 `spotify-sync-youtube` solo actúa `--si-abierto`. Para escuchar gastando poco: `ncspot` (cliente de terminal en Rust, paquete `ncspot`).
+
+## WhatsApp (Karere)
+
+Karere (cliente GTK con CEF) tenía `gpu-rendering false` en gsettings (`io.github.tobagin.karere`): pintaba WhatsApp Web por CPU,
+~90 % de un núcleo, incluso escondido en `special:whatsapp`. Ahora `gpu-rendering true` y `reduce-motion true` (la iGPU, por
+`karere-wrapper`): ~55 %. Sigue alto porque CEF no se entera de que la ventana está oculta y no frena la página.
 
 ## Procesos de fondo sin sondeo
 
