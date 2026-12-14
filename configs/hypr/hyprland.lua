@@ -92,3 +92,10 @@ require("hyprland.keybinds")
 -- User configs
 maybe_create(home .. "/.config/caelestia/hypr-user.lua")
 require("hypr-user")
+
+-- Modo ahorro en batería: docs/BATERIA.md (Pantalla)
+local ahorro = io.open((os.getenv("XDG_RUNTIME_DIR") or "") .. "/caelestia-power/active")
+if ahorro then
+    ahorro:close()
+    hl.monitor({ output = "eDP-2", mode = "1920x1080@60" })
+end

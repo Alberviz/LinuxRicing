@@ -64,6 +64,11 @@ causa de la carrera al enchufar (el kernel aún no marcaba el cargador como onli
 
 ## Pantalla
 
+- **Refresco:** `caelestia-power-tweaks on` baja el panel interno a 60 Hz nada más crear la marca `active` (antes de los pasos
+  lentos de LEDs y sudo); `off` vuelve a 144 Hz. Como cualquier recarga de Hyprland reaplica las reglas de monitor (y HyprMod
+  recarga Hyprland al abrirse, con `eDP-2` a 144 Hz en `~/.config/hypr/hyprland-gui.lua`), el final de `hyprland.lua` vuelve a
+  fijar `eDP-2` a 60 Hz mientras exista `$XDG_RUNTIME_DIR/caelestia-power/active`. Ese bloque tiene que quedar **después** del
+  `require("hyprland-gui")` para ganar a la regla de HyprMod.
 - **Brillo:** la primera vez que llega `on`, `caelestia-power-tweaks` guarda el brillo bruto de `nvidia_wmi_ec_backlight`
   (`brightnessctl`, sin root vía logind) en `$XDG_RUNTIME_DIR/caelestia-power/brightness` y lo baja al 25 % (`BATTERY_BRIGHTNESS_PCT`);
   si ya estaba por debajo no lo sube. `off` lo devuelve al valor guardado aunque se haya tocado a mano mientras tanto.

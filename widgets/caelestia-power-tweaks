@@ -125,6 +125,7 @@ case "${1:-status}" in
             dim_screen
             touch "$ACTIVE_MARK"
         fi
+        set_refresh_rate 60
 
         if command -v openrgb >/dev/null 2>&1; then
             openrgb --mode static --color 000000 >/dev/null 2>&1 || true
@@ -139,7 +140,6 @@ case "${1:-status}" in
         fi
 
         set_gpu_env
-        set_refresh_rate 60
 
         if command -v bluetoothctl >/dev/null 2>&1; then
             if bluetoothctl show 2>/dev/null | grep -q "Powered: yes" \
