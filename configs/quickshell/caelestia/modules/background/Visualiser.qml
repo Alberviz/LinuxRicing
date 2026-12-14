@@ -67,7 +67,7 @@ Item {
                     secondaryColor: Qt.alpha(Colours.palette.m3inversePrimary, 0.7)
                     rounding: Tokens.rounding.medium * Config.background.visualiser.rounding
                     spacing: Tokens.spacing.extraSmall * Config.background.visualiser.spacing
-                    animationDuration: Tokens.anim.durations.normal
+                    animationDuration: PowerSaving.active ? 0 : Tokens.anim.durations.normal
 
                     Behavior on anchors.leftMargin {
                         Anim {}

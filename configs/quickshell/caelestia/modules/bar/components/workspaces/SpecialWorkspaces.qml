@@ -153,7 +153,7 @@ Item {
 
         cullDelegates: false
         spacing: Tokens.spacing.small
-        removeDuration: Tokens.anim.durations.expressiveDefaultEffects
+        removeDuration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveDefaultEffects
 
         onContentHeightChanged: root.ensureVisible()
 

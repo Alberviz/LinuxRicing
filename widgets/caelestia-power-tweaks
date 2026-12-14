@@ -11,7 +11,7 @@ BT_MARK="$STATE_DIR/bluetooth-off"
 BACKLIGHT="nvidia_wmi_ec_backlight"
 BRIGHTNESS_FILE="$STATE_DIR/brightness"
 BATTERY_BRIGHTNESS_PCT=25
-USER_UNITS=(openrgb.service argb-wave.service laura.service minecraft-telegram-bot.service)
+USER_UNITS=(openrgb.service argb-wave.service laura.service minecraft-telegram-bot.service 'app-mathworks\x2dservice\x2dhost@autostart.service')
 
 stop_units() {
     local u i
@@ -126,6 +126,7 @@ case "${1:-status}" in
             touch "$ACTIVE_MARK"
         fi
         set_refresh_rate 60
+        systemctl --user start spotify-reposo.service
 
         if command -v openrgb >/dev/null 2>&1; then
             openrgb --mode static --color 000000 >/dev/null 2>&1 || true
@@ -156,6 +157,7 @@ case "${1:-status}" in
 
         unset_gpu_env
         set_refresh_rate 144
+        systemctl --user stop spotify-reposo.service
 
         if [ -e "$BT_MARK" ]; then
             bluetoothctl power on >/dev/null 2>&1 && rm -f "$BT_MARK"

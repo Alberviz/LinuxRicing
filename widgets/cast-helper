@@ -2643,18 +2643,10 @@ class Daemon:
         threading.Thread(target=go, daemon=True).start()
 
     def ticker(self):
-        ticks = 0
         while not self._stop.wait(1.0):
-            ticks += 1
             s = self.active
             if s and s.state in ("PLAYING", "BUFFERING"):
                 self.publish()
-            elif ticks % 10 == 0:
-                self.refresh_devices_online()
-                mons = list_monitors()
-                if mons != self.monitors:
-                    self.monitors = mons
-                    self.publish()
 
     # -- comandos --
     def handle(self, req):

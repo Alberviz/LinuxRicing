@@ -51,7 +51,7 @@ parada (Laura apagada a mano, p. ej.) sigue parada al enchufar.
 
 | Quién | Lista (orden de arranque; se paran al revés) | Estado |
 |---|---|---|
-| `caelestia-power-tweaks` (usuario) | `openrgb`, `argb-wave`, `laura`, `minecraft-telegram-bot` | `$XDG_RUNTIME_DIR/caelestia-power/{active,units}` |
+| `caelestia-power-tweaks` (usuario) | `openrgb`, `argb-wave`, `laura`, `minecraft-telegram-bot`, servicio de MATLAB (`app-mathworks\x2dservice\x2dhost@autostart`) | `$XDG_RUNTIME_DIR/caelestia-power/{active,units}` |
 | `caelestia-power-root` (sistema) | `ollama`, `httpd`, `cloudflared-web`, `playit` | `/run/caelestia-power/{active,units}` |
 
 Orden: en `on` se paran las unidades de usuario y después se llama al helper; en `off` el helper arranca primero Ollama y luego
@@ -79,7 +79,8 @@ causa de la carrera al enchufar (el kernel aún no marcaba el cargador como onli
 ## Disco externo (a mano)
 
 `/media/DiscoExterno` es un recurso CIFS de otra máquina por Tailscale (`100.82.69.90`), no un disco USB. Se usa casi nunca, así que
-`disco-externo-automount.timer` (un ping cada 30 s) está deshabilitado (Alberto, 2026-12-14). Montar a voluntad: `mount-disco`.
+`disco-externo-automount.timer` (un ping cada 30 s) está deshabilitado (Alberto, 2026-12-14). Montar a voluntad: en Nautilus aparece
+«DiscoExterno» (la línea de `/etc/fstab` lleva `user` y `x-gvfs-show`) y se monta al pulsarlo, sin contraseña; o `mount-disco`.
 
 ## Wifi
 
@@ -106,6 +107,9 @@ lleva `running` atado a visibilidad real y a `!PowerSaving.active`; los sondeos 
   tráfico) mientras el servicio no está apagado.
 - **Tareas** (`Tasks.qml`): el escaneo de `tasks-index` cada 30 s se para en modo ahorro. No se puede quitar de raíz mientras el widget de
   tareas del sistema solar (`modules/background/solarsystem/Tasks*.qml`) lo siga consumiendo.
+- **Transiciones**: `Anim` y `CAnim` valen 0 ms con `PowerSaving.active`. Toda duración que lea `Tokens.anim.durations` por su cuenta
+  (popouts de la barra, ripple de `StateLayer`, interruptores, deslizadores, listas…) lleva `PowerSaving.active ? 0 : …`.
+  `tools/check-anim-ahorro` falla si aparece una nueva sin ese corte. Los bucles infinitos no se ponen a 0 (girarían sin pausa): se paran con `running`.
 - **Barra**: el pulso del contador de agentes, el borde de actividad oculta, el parpadeo del Bluetooth al conectar y el reloj de los orbes
   de Laura se paran en modo ahorro (`PowerSaving.active`).
 - **Elysium / mando** (parches pendientes en `docs/plans/parches-pendientes/`): `gamepad-watch` y el sondeo de actualización de Hookshot
@@ -128,8 +132,16 @@ y aunque se pusiera la activación por socket, el primer `docker` que se ejecuta
 ## Spotify en reposo
 
 `spotify-reposo` (`widgets/`, unidad `systemd/spotify-reposo.service`) sigue el estado de Spotify por MPRIS (`playerctl --follow`,
-sin sondeo) y lo cierra cuando lleva 60 s en pausa o parado (`SPOTIFY_REPOSO_S`), con o sin cargador. Spotify gastaba ~20 % de CPU
-abierto en batería. Nada lo abre solo: `spotify-sync-youtube` solo actúa `--si-abierto`.
+sin sondeo) y lo cierra cuando lleva 60 s en pausa o parado (`SPOTIFY_REPOSO_S`). Solo en batería: `caelestia-power-tweaks on` arranca la
+unidad y `off` la para (no está habilitada al arranque). Spotify gastaba ~20 % de CPU abierto en batería. Nada lo abre solo:
+`spotify-sync-youtube` solo actúa `--si-abierto`. Para escuchar gastando poco: `ncspot` (cliente de terminal en Rust, paquete `ncspot`).
+
+## Procesos de fondo sin sondeo
+
+- `cast-helper` ya no comprueba cada 10 s los Chromecast (conexión TCP a cada uno) ni las pantallas (`gpu-screen-recorder
+  --list-monitors`): la tarjeta de Chromecast y el diálogo de proyectar piden `devices` al abrirse, y el diálogo pide las pantallas.
+- `musica-marco` (`~/proyectos/web-laura/scripts/musica-portatil.sh`) espera a Spotify con `playerctl --follow` en vez de preguntar cada
+  10 s, y mata su seguidor de `playerctl` al cerrar cada sesión (antes se quedaba huérfano y se acumulaban decenas).
 
 ## Medir
 

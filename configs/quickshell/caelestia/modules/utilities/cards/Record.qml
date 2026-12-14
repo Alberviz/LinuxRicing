@@ -151,7 +151,7 @@ StyledRect {
                     ParallelAnimation {
                         SequentialAnimation {
                             PauseAnimation {
-                                duration: 100
+                                duration: PowerSaving.active ? 0 : 100
                             }
                             PropertyAction {
                                 target: locHeightAnim

@@ -155,7 +155,7 @@ StyledClippingRect {
             implicitHeight: contentHeight
 
             spacing: Tokens.spacing.extraSmall
-            removeDuration: Tokens.anim.durations.expressiveDefaultEffects
+            removeDuration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveDefaultEffects
 
             model: ScriptModel {
                 values: root.wsIds

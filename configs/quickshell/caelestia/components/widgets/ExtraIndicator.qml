@@ -39,7 +39,7 @@ StyledRect {
     Behavior on opacity {
         Anim {
             type: Anim.DefaultEffects
-            duration: Tokens.anim.durations.expressiveFastSpatial
+            duration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveFastSpatial
         }
     }
 

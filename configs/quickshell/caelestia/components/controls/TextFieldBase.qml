@@ -78,7 +78,7 @@ TextField {
         Behavior on x {
             Anim {
                 easing.bezierCurve: [0.2, 1, 0.21, 1, 1, 1] // Damped variant of fast spatial curve
-                duration: Tokens.anim.durations.expressiveFastEffects
+                duration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveFastEffects
             }
         }
 

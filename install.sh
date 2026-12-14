@@ -524,9 +524,6 @@ if [ "$SELECTED_RGB" = true ]; then
         if [ -f "$BASE_DIR/widgets/spotify-autoupdate" ]; then
             systemctl --user enable spotify-autoupdate.service 2>/dev/null || true
         fi
-        if [ -f "$BASE_DIR/widgets/spotify-reposo" ]; then
-            systemctl --user enable --now spotify-reposo.service 2>/dev/null || true
-        fi
         # cast-helper: daemon de usuario (solo se habilita; no se arranca en cada instalación)
         if [ -f "$BASE_DIR/widgets/cast-helper" ] && [ -f "$BASE_DIR/systemd/cast-helper.service" ]; then
             systemctl --user enable cast-helper.service 2>/dev/null || true

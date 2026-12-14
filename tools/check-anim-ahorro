@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+# Documentación: docs/BATERIA.md (Shell en reposo)
+import re
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent / "configs/quickshell/caelestia"
+CLAVE = re.compile(r"^\s*(duration|removeDuration|highlightMoveDuration|animationDuration|property int animLength|animLength =)[: ].*Tokens\.anim\.durations")
+EXENTOS = {"CircularIndicator.qml", "InputField.qml", "LoadingIndicator.qml"}
+
+fallos = []
+for qml in sorted(RAIZ.rglob("*.qml")):
+    if qml.name in EXENTOS:
+        continue
+    lineas = qml.read_text(encoding="utf-8").splitlines()
+    for i, linea in enumerate(lineas):
+        if not CLAVE.search(linea) or "PowerSaving.active" in linea:
+            continue
+        if any("Animation.Infinite" in l for l in lineas[max(0, i - 12):i]):
+            continue
+        fallos.append(f"{qml.relative_to(RAIZ)}:{i + 1}: {linea.strip()}")
+
+if fallos:
+    print("Duraciones que se saltan el modo ahorro (usa Anim/CAnim o PowerSaving.active ? 0 : …):")
+    print("\n".join(fallos))
+    sys.exit(1)
+print("ok")

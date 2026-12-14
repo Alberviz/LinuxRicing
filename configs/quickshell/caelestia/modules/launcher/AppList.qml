@@ -137,7 +137,7 @@ StyledListView {
                     property: "opacity"
                     from: 1
                     to: 0
-                    duration: Tokens.anim.durations.small
+                    duration: PowerSaving.active ? 0 : Tokens.anim.durations.small
                     easing: Tokens.anim.standardAccel
                 }
                 Anim {
@@ -145,7 +145,7 @@ StyledListView {
                     property: "scale"
                     from: 1
                     to: 0.9
-                    duration: Tokens.anim.durations.small
+                    duration: PowerSaving.active ? 0 : Tokens.anim.durations.small
                     easing: Tokens.anim.standardAccel
                 }
             }
@@ -167,7 +167,7 @@ StyledListView {
                     property: "opacity"
                     from: 0
                     to: 1
-                    duration: Tokens.anim.durations.small
+                    duration: PowerSaving.active ? 0 : Tokens.anim.durations.small
                     easing: Tokens.anim.standardDecel
                 }
                 Anim {
@@ -175,7 +175,7 @@ StyledListView {
                     property: "scale"
                     from: 0.9
                     to: 1
-                    duration: Tokens.anim.durations.small
+                    duration: PowerSaving.active ? 0 : Tokens.anim.durations.small
                     easing: Tokens.anim.standardDecel
                 }
             }
