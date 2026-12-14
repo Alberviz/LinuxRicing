@@ -10,6 +10,14 @@ Item {
 
     width: 1920
     height: 1080
+    opacity: DesktopData.night ? 0.7 : 1
+
+    Behavior on opacity {
+        NumberAnimation {
+            duration: 1500
+            easing.type: Easing.InOutSine
+        }
+    }
 
     component Blocks: Repeater {
         delegate: SceneBlock {

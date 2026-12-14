@@ -13,6 +13,7 @@ Singleton {
 
     property var hoy: null
     property bool loaded: false
+    property bool failed: false
     property bool syncing: changeProc.running || hoyProc.running
 
     property bool widgetTransparente: false
@@ -118,7 +119,9 @@ Singleton {
                 try {
                     root.hoy = JSON.parse(text);
                     root.loaded = true;
+                    root.failed = false;
                 } catch (e) {
+                    root.failed = true;
                     console.warn("Tasks: JSON inválido de olimpo hoy:", e);
                 }
             }

@@ -30,7 +30,7 @@ En modo Escritorio cada widget se puede ocultar. La lista de ocultos (`hidden`) 
 
 | Clave | Qué oculta |
 |---|---|
-| `clock`, `ring`, `date`, `next`, `day`, `focus`, `music`, `battery`, `devices`, `ai` | El bloque de escena del mismo `type` (y sus conectores: un bloque `line` con `"for": "<clave>"` sigue a su widget) |
+| `clock`, `ring`, `date`, `next`, `day`, `focus`, `music`, `battery`, `devices`, `ai`, `dress`, `inbox` | El bloque de escena del mismo `type` (y sus conectores: un bloque `line` con `"for": "<clave>"` sigue a su widget) |
 | `focus` / `battery` / `music` / `leds` | En el escritorio clásico (sin escena): tarjetas de tareas, periféricos, música circular y tira de luces |
 
 - Chips en el popout de batería, bajo el selector de modo.

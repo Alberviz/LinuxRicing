@@ -21,6 +21,8 @@ Singleton {
         { key: "battery", label: "Periféricos", icon: "battery_horiz_075" },
         { key: "devices", label: "Batería en fila", icon: "devices" },
         { key: "ai", label: "Cuentas IA", icon: "smart_toy" },
+        { key: "dress", label: "Qué ponerse", icon: "checkroom" },
+        { key: "inbox", label: "Esperan respuesta", icon: "reply" },
         { key: "leds", label: "Luces", icon: "lightbulb" }
     ]
 

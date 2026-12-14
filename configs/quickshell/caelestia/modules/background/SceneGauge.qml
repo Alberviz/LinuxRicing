@@ -9,6 +9,7 @@ Item {
     property bool on: true
     property string offText: "apagado"
     property string sub
+    property bool subHighlight: false
     property int lowAt: 20
     property int size: 24
     property int nameWidth: 150
@@ -59,7 +60,7 @@ Item {
         anchors.top: bar.bottom
         anchors.topMargin: 2
         text: root.sub
-        color: root.theme.faint
+        color: root.subHighlight ? root.theme.accent : root.theme.faint
         font.family: root.theme.mono
         font.pixelSize: 16
         font.letterSpacing: 1

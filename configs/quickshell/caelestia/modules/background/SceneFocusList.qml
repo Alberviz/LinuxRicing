@@ -1,87 +1,168 @@
 import QtQuick
 import qs.services
 
-Column {
+Item {
     id: root
 
     required property SceneTheme theme
     property string label: "Foco"
+    property int maxRows: 3
     property int rowHeight: 46
     property int size: 27
     property int indexWidth: 44
 
-    SceneLabel {
+    implicitHeight: col.implicitHeight
+
+    Column {
+        id: col
+
         width: root.width
-        theme: root.theme
-        text: root.label
-    }
 
-    Item {
-        width: 1
-        height: 8
-    }
-
-    Repeater {
-        model: DesktopData.tasks
+        SceneLabel {
+            width: root.width
+            theme: root.theme
+            text: root.label
+        }
 
         Item {
-            id: row
+            width: 1
+            height: 8
+        }
 
-            required property var modelData
-            required property int index
+        Repeater {
+            model: DesktopData.tasks.slice(0, root.maxRows)
 
-            width: root.width
-            height: root.rowHeight
+            Item {
+                id: row
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: String(row.index + 1).padStart(2, "0")
-                color: root.theme.accent
-                font.family: root.theme.mono
-                font.pixelSize: root.size - 4
-            }
+                required property var modelData
+                required property int index
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                x: root.indexWidth
-                width: root.width - root.indexWidth - (late.visible ? late.implicitWidth + 16 : 0)
-                elide: Text.ElideRight
-                text: row.modelData.title
-                color: link.containsMouse ? root.theme.accent : root.theme.ink
-                font.family: root.theme.sans
-                font.pixelSize: root.size
-                font.weight: Font.Medium
-                font.underline: link.containsMouse
-            }
+                readonly property int dueIn: modelData.dueIn ?? 99
+                readonly property bool overdue: dueIn < 0
+                readonly property bool recent: overdue && -dueIn <= 7
+                readonly property string dueText: overdue ? -dueIn + " d" : dueIn === 0 ? "hoy" : dueIn === 1 ? "mañana" : ""
 
-            Text {
-                id: late
+                width: root.width
+                height: root.rowHeight
 
-                visible: row.modelData.late > 0
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: row.modelData.late + " d"
-                color: root.theme.hot
-                font.family: root.theme.sans
-                font.pixelSize: root.size - 6
-                font.weight: Font.Bold
-            }
+                Item {
+                    id: mark
 
-            SceneLink {
-                id: link
+                    width: root.indexWidth
+                    height: parent.height
 
-                anchors.fill: parent
-                onClicked: DesktopData.openTask(row.modelData.id)
+                    Rectangle {
+                        id: dot
+
+                        visible: row.modelData.active && !check.containsMouse
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 13
+                        height: 13
+                        radius: 7
+                        color: root.theme.accent
+
+                        SequentialAnimation on opacity {
+                            running: dot.visible && root.visible
+                            loops: Animation.Infinite
+
+                            NumberAnimation {
+                                from: 1
+                                to: 0.3
+                                duration: 1100
+                                easing.type: Easing.InOutSine
+                            }
+
+                            NumberAnimation {
+                                from: 0.3
+                                to: 1
+                                duration: 1100
+                                easing.type: Easing.InOutSine
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: !row.modelData.active && !check.containsMouse
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: String(row.index + 1).padStart(2, "0")
+                        color: root.theme.accent
+                        font.family: root.theme.mono
+                        font.pixelSize: root.size - 4
+                    }
+
+                    Text {
+                        visible: check.containsMouse
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "check_circle"
+                        color: root.theme.accent
+                        font.family: root.theme.icons
+                        font.pixelSize: root.size
+                    }
+
+                    SceneLink {
+                        id: check
+
+                        anchors.fill: parent
+                        onClicked: DesktopData.completeTask(row.modelData.id)
+                    }
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: root.indexWidth
+                    width: root.width - root.indexWidth - (due.visible ? due.implicitWidth + 16 : 0)
+                    elide: Text.ElideRight
+                    text: row.modelData.title
+                    color: link.containsMouse ? root.theme.accent : root.theme.ink
+                    font.family: root.theme.sans
+                    font.pixelSize: root.size
+                    font.weight: row.modelData.active ? Font.Bold : Font.Medium
+                    font.underline: link.containsMouse
+                }
+
+                Text {
+                    id: due
+
+                    visible: row.dueText !== ""
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.dueText
+                    color: row.dueIn <= 0 && (row.recent || !row.overdue) ? root.theme.hot : row.dueIn === 1 ? root.theme.accent : root.theme.dim
+                    font.family: root.theme.sans
+                    font.pixelSize: root.size - 6
+                    font.weight: Font.Bold
+                }
+
+                SceneLink {
+                    id: link
+
+                    anchors.left: parent.left
+                    anchors.leftMargin: root.indexWidth
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    onClicked: DesktopData.openTask(row.modelData.id)
+                }
             }
         }
-    }
 
-    Text {
-        visible: DesktopData.tasks.length === 0
-        topPadding: 8
-        text: "Foco libre"
-        color: root.theme.faint
-        font.family: root.theme.sans
-        font.pixelSize: root.size
+        Text {
+            visible: DesktopData.tasks.length === 0
+            topPadding: 8
+            text: "Foco libre"
+            color: root.theme.faint
+            font.family: root.theme.sans
+            font.pixelSize: root.size
+        }
+
+        Text {
+            visible: !DesktopData.focoConfirmed && DesktopData.tasks.length > 0
+            topPadding: 10
+            text: "foco sin confirmar · propuesto por reglas"
+            color: root.theme.faint
+            font.family: root.theme.mono
+            font.pixelSize: 16
+        }
     }
 }

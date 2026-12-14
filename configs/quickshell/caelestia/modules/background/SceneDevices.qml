@@ -1,44 +1,57 @@
 import QtQuick
 import qs.services
 
-Row {
+Item {
     id: root
 
     required property SceneTheme theme
     property int size: 22
     property int valueSize: 28
     property int gap: 34
+    property bool always: false
+    property int showBelow: 30
 
-    spacing: root.gap
+    readonly property var items: DesktopData.devices.filter(d => root.always || (d.on && (d.charging || d.value < root.showBelow)))
+    readonly property bool shown: items.length > 0
 
-    Repeater {
-        model: DesktopData.devices
+    visible: shown
+    implicitWidth: shown ? row.implicitWidth : 0
+    implicitHeight: shown ? row.implicitHeight : 0
 
-        Row {
-            id: dev
+    Row {
+        id: row
 
-            required property var modelData
-            readonly property bool low: modelData.on && modelData.value < 20
+        spacing: root.gap
 
-            spacing: 8
+        Repeater {
+            model: root.items
 
-            Text {
-                anchors.baseline: val.baseline
-                text: dev.modelData.name
-                color: root.theme.dim
-                font.family: root.theme.sans
-                font.pixelSize: root.size
-                font.weight: Font.Medium
-            }
+            Row {
+                id: dev
 
-            Text {
-                id: val
+                required property var modelData
+                readonly property bool low: modelData.on && modelData.value < 20
 
-                text: dev.modelData.on ? Math.round(dev.modelData.value) + "%" : "—"
-                color: !dev.modelData.on ? root.theme.faint : dev.low ? root.theme.hot : root.theme.ink
-                font.family: root.theme.sans
-                font.pixelSize: root.valueSize
-                font.weight: Font.Bold
+                spacing: 8
+
+                Text {
+                    anchors.baseline: val.baseline
+                    text: dev.modelData.name
+                    color: root.theme.dim
+                    font.family: root.theme.sans
+                    font.pixelSize: root.size
+                    font.weight: Font.Medium
+                }
+
+                Text {
+                    id: val
+
+                    text: dev.modelData.on ? Math.round(dev.modelData.value) + "%" : "—"
+                    color: !dev.modelData.on ? root.theme.faint : dev.low ? root.theme.hot : root.theme.ink
+                    font.family: root.theme.sans
+                    font.pixelSize: root.valueSize
+                    font.weight: Font.Bold
+                }
             }
         }
     }

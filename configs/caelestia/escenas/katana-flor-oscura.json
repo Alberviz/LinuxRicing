@@ -33,47 +33,54 @@
       "x": 140,
       "y": 440,
       "w": 520,
-      "titleSize": 62
+      "titleSize": 46
     },
     {
       "type": "stack",
       "x": 760,
-      "y": 440,
+      "y": 400,
       "w": 520,
-      "spacing": 18,
+      "spacing": 32,
       "items": [
         {
-          "type": "battery",
+          "type": "dress"
+        },
+        {
+          "type": "inbox"
+        },
+        {
+          "type": "devices",
           "size": 21,
-          "nameWidth": 110,
-          "valueWidth": 84,
-          "barHeight": 14,
-          "spacing": 8
+          "valueSize": 26
         },
         {
           "type": "ai",
+          "spacing": 10,
           "size": 21,
           "nameWidth": 110,
           "valueWidth": 84,
-          "barHeight": 14,
-          "spacing": 8,
-          "showSub": false
+          "barHeight": 14
         }
       ]
     },
     {
       "type": "day",
       "x": 140,
-      "y": 770,
+      "y": 790,
       "w": 520,
-      "maxRows": 4,
+      "maxRows": 3,
       "rowHeight": 42
     },
     {
       "type": "music",
       "x": 760,
-      "y": 770,
+      "y": 860,
       "w": 520
+    },
+    {
+      "type": "status",
+      "cx": 960,
+      "bottom": 22
     }
   ]
 }

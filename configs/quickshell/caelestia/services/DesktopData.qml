@@ -15,7 +15,14 @@ Singleton {
     readonly property string helper: Quickshell.env("HOME") + "/.local/bin/escritorio-accion"
 
     property var agenda: null
-    property var foco: null
+    readonly property var foco: Tasks.hoy?.foco ?? null
+    readonly property bool focoConfirmed: root.foco?.aceptado ?? true
+    property date updated: new Date(0)
+    readonly property bool hasData: root.updated.getTime() > 0
+    readonly property bool offline: !agendaProc.ok || Tasks.failed
+    readonly property bool stale: root.offline || (root.now - root.updated) > 360000
+    readonly property int staleMinutes: Math.round((root.now - root.updated) / 60000)
+    readonly property bool night: root.now.getHours() < 7 || root.now.getHours() >= 23
     property var uso: null
     property var tiempo: null
     property var mchose: null
@@ -48,23 +55,53 @@ Singleton {
 
     readonly property var tasks: {
         const n = root.now;
-        return (root.foco?.tareas ?? []).filter(t => t.estado !== "hecha").sort((a, b) => (a.prioridad ?? 9) - (b.prioridad ?? 9)).slice(0, 5).map(t => ({
+        const today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+        const active = t => t.estado === "en_curso" ? 0 : 1;
+        return (root.foco?.tareas ?? []).filter(t => t.estado !== "hecha" && t.estado !== "descartada").sort((a, b) => active(a) - active(b) || (a.prioridad ?? 9) - (b.prioridad ?? 9)).slice(0, 5).map(t => ({
             id: t.id,
             title: root.clean(t.titulo),
             urgent: t.prioridad === 1,
-            late: t.fecha_limite ? Math.floor((n - new Date(t.fecha_limite + "T23:59:59")) / 86400000) + 1 : 0
+            active: t.estado === "en_curso",
+            dueIn: t.fecha_limite ? Math.round((new Date(t.fecha_limite + "T00:00:00") - today) / 86400000) : null
         }));
     }
 
+    readonly property var waiting: (Tasks.hoy?.espera_alberto ?? []).map(t => ({
+            id: t.id,
+            title: root.clean(t.titulo)
+        }))
+
+    readonly property var dress: {
+        const h = root.tiempo?.hoy;
+        return h ? {
+            phrase: h.frase ?? "",
+            umbrella: !!h.paraguas,
+            min: Math.round(h.min),
+            max: Math.round(h.max)
+        } : null;
+    }
+
     readonly property var accounts: (root.uso?.cuentas ?? []).map(c => {
-        const w = tp => (c.ventanas ?? []).find(v => v.tipo === tp);
-        const l5 = w("5h") ? 100 - Math.round(w("5h").usado_pct) : 100;
-        const lw = w("semanal") ? 100 - Math.round(w("semanal").usado_pct) : 100;
+        const win = (tipo, tag) => {
+            const w = (c.ventanas ?? []).find(v => v.tipo === tipo);
+            if (!w)
+                return null;
+            const ms = w.reinicia_en ? new Date(w.reinicia_en) - root.now : 0;
+            const h = Math.round(ms / 3600000);
+            return {
+                tag: tag,
+                left: 100 - Math.round(w.usado_pct),
+                ms: ms,
+                reset: ms <= 0 ? "" : h >= 48 ? Math.round(h / 24) + " d" : h >= 1 ? h + " h" : Math.max(1, Math.round(ms / 60000)) + " min"
+            };
+        };
+        const windows = [win("5h", "5 h"), win("semanal", "sem")].filter(w => w !== null);
+        const weekly = windows.find(w => w.tag === "sem");
         const parts = c.nombre.split(" · ");
         return {
             name: parts[0] === "Claude" ? (parts[1] ?? parts[0]) : parts[0],
-            left: Math.min(l5, lw),
-            weekly: lw <= l5
+            windows: windows,
+            useIt: !!weekly && weekly.left >= 40 && weekly.ms > 0 && weekly.ms <= 36 * 3600000
         };
     })
 
@@ -92,18 +129,22 @@ Singleton {
     }
 
     function clean(t: string): string {
-        return (t ?? "").replace(/^CW[A-Z]? - /, "").split(" — ")[0].split(" (")[0].replace(/ - partido.*/, "");
+        return (t ?? "").replace(/^(CW|LAB|W|L|P|S)[A-Z]? - /, "").split(" — ")[0].split(" (")[0].replace(/ - partido.*/, "");
     }
 
     function refresh(): void {
         agendaProc.running = true;
-        focoProc.running = true;
+        Tasks.refresh();
         usoProc.running = true;
         tiempoProc.running = true;
     }
 
     function openTask(id: string): void {
         Quickshell.execDetached([root.helper, "olimpo", "#/tarea/" + id]);
+    }
+
+    function completeTask(id: string): void {
+        Tasks.cambiarEstadoId(id, "hecha");
     }
 
     function openAgenda(): void {
@@ -146,6 +187,7 @@ Singleton {
         id: proc
 
         required property string what
+        property bool ok: true
         signal parsed(var value)
 
         command: ["olimpo", "--json", what]
@@ -154,7 +196,11 @@ Singleton {
             onStreamFinished: {
                 try {
                     proc.parsed(JSON.parse(text));
-                } catch (e) {}
+                    proc.ok = true;
+                } catch (e) {
+                    proc.ok = false;
+                    console.warn("DesktopData: olimpo " + proc.what + " sin respuesta válida:", e);
+                }
             }
         }
     }
@@ -163,14 +209,10 @@ Singleton {
         id: agendaProc
 
         what: "agenda"
-        onParsed: v => root.agenda = v
-    }
-
-    OlimpoProc {
-        id: focoProc
-
-        what: "foco"
-        onParsed: v => root.foco = v
+        onParsed: v => {
+            root.agenda = v;
+            root.updated = new Date();
+        }
     }
 
     OlimpoProc {
