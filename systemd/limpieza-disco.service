@@ -1,0 +1,9 @@
+[Unit]
+Description=Limpieza de lo regenerable y aviso de disco lleno (docs/ALMACENAMIENTO.md)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:%h/.local/share/pnpm/bin:%h/.local/share/pnpm:/usr/local/bin:/usr/bin
+ExecStart=%h/.local/bin/limpieza-disco
+Nice=19
+IOSchedulingClass=idle

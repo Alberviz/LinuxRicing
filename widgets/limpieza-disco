@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""docs/ALMACENAMIENTO.md"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+HOME = Path.home()
+PROYECTOS = Path(os.environ.get("LIMPIEZA_PROYECTOS", HOME / "proyectos"))
+DIAS_SIN_TOCAR = 14
+NEXT_MAXIMO_GB = 5
+AVISO_PORCENTAJE = 85
+DISCOS = ["/", "/mnt/datos"]
+NO_ENTRAR = {"node_modules", ".git", ".venv", ".pnpm-store"}
+
+
+def gb(n):
+    return f"{n / 1e9:.1f} GB"
+
+
+def peso(ruta):
+    total = 0
+    for base, _, ficheros in os.walk(ruta):
+        for f in ficheros:
+            try:
+                total += os.lstat(os.path.join(base, f)).st_blocks * 512
+            except OSError:
+                pass
+    return total
+
+
+def tocado_desde(ruta, dias):
+    limite = time.time() - dias * 86400
+    for base, dirs, ficheros in os.walk(ruta):
+        for nombre in ficheros + dirs:
+            try:
+                if os.lstat(os.path.join(base, nombre)).st_mtime > limite:
+                    return True
+            except OSError:
+                pass
+    return os.lstat(ruta).st_mtime > limite
+
+
+def carpetas_en_uso():
+    usadas = set()
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            usadas.add(os.readlink(proc / "cwd"))
+        except OSError:
+            pass
+    return usadas
+
+
+def raiz_de_proyecto(ruta):
+    for padre in ruta.parents:
+        if (padre / ".git").exists():
+            return padre
+        if padre == PROYECTOS:
+            break
+    return ruta.parent
+
+
+def en_uso(ruta, usadas):
+    raiz = str(raiz_de_proyecto(ruta))
+    return any(u == raiz or u.startswith(raiz + "/") for u in usadas)
+
+
+def compilaciones():
+    for base, dirs, _ in os.walk(PROYECTOS):
+        base = Path(base)
+        seguir = []
+        for d in dirs:
+            ruta = base / d
+            if d in {".next", ".next-mock"} and (base / "package.json").is_file():
+                yield "next", ruta
+            elif d == "target" and (base / "Cargo.toml").is_file() and (ruta / "CACHEDIR.TAG").is_file():
+                yield "rust", ruta
+            elif d not in NO_ENTRAR and not d.startswith("venv") and not ruta.is_symlink():
+                seguir.append(d)
+        dirs[:] = seguir
+
+
+def borrar(ruta, motivo, simular):
+    ocupa = peso(ruta)
+    print(f"{'borraría' if simular else 'borrado'} {ruta} ({gb(ocupa)}, {motivo})")
+    if not simular:
+        shutil.rmtree(ruta, ignore_errors=True)
+
+
+def limpiar_proyectos(simular):
+    usadas = carpetas_en_uso()
+    for tipo, ruta in list(compilaciones()):
+        if en_uso(ruta, usadas):
+            print(f"en uso, se deja {ruta}")
+            continue
+        vieja = not tocado_desde(ruta, DIAS_SIN_TOCAR)
+        if tipo == "next":
+            if vieja:
+                borrar(ruta, f"sin tocar {DIAS_SIN_TOCAR} días", simular)
+            elif peso(ruta) > NEXT_MAXIMO_GB * 1e9:
+                for cache in (ruta / "cache", ruta / "dev" / "cache"):
+                    if cache.is_dir():
+                        borrar(cache, f"caché de Next por encima de {NEXT_MAXIMO_GB} GB", simular)
+        elif vieja:
+            for nombre in ("deps", "build", "incremental", ".fingerprint"):
+                for sobra in [*ruta.glob(f"*/{nombre}"), *ruta.glob(f"*/*/{nombre}")]:
+                    if sobra.is_dir():
+                        borrar(sobra, f"Rust sin compilar en {DIAS_SIN_TOCAR} días", simular)
+
+
+def orden(args, simular, cwd=HOME):
+    if not shutil.which(args[0]):
+        return
+    print(f"{'ejecutaría' if simular else 'ejecuta'} {' '.join(args)}")
+    if simular:
+        return
+    try:
+        r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=900,
+                           env={**os.environ, "UV_LOCK_TIMEOUT": "60"})
+    except subprocess.TimeoutExpired:
+        print("  sin terminar en 15 min, se deja")
+        return
+    salida = (r.stdout + r.stderr).strip().splitlines()
+    print("  " + (salida[-1] if salida else f"código {r.returncode}"))
+
+
+def restos(carpeta, patron, dias, simular):
+    for ruta in carpeta.glob(patron):
+        if ruta.is_symlink() or tocado_desde(ruta, dias):
+            continue
+        if ruta.is_dir():
+            borrar(ruta, f"sin tocar {dias} días", simular)
+        elif not simular:
+            ruta.unlink(missing_ok=True)
+
+
+def limpiar_caches(simular):
+    orden(["pnpm", "store", "prune"], simular)
+    if PROYECTOS.is_dir():
+        orden(["pnpm", "store", "prune"], simular, cwd=PROYECTOS)
+    orden(["uv", "cache", "prune"], simular)
+    if peso(HOME / ".npm" / "_cacache") > 2e9:
+        orden(["npm", "cache", "clean", "--force"], simular)
+    if subprocess.run(["systemctl", "is-active", "--quiet", "docker.service"]).returncode == 0:
+        orden(["docker", "builder", "prune", "-af", "--filter", "until=168h"], simular)
+    restos(HOME / ".cache" / "chromium-headless", "scoped_dir*", 2, simular)
+    restos(HOME / ".cache" / "yay", "*", DIAS_SIN_TOCAR, simular)
+    restos(HOME / "apps" / "earshot" / ".cache" / "decoded", "*", DIAS_SIN_TOCAR, simular)
+
+
+def avisar(simular):
+    llenos = []
+    for disco in DISCOS:
+        if not os.path.isdir(disco):
+            continue
+        uso = shutil.disk_usage(disco)
+        pct = round(100 * uso.used / (uso.used + uso.free))
+        print(f"{disco}: {pct} % usado, {gb(uso.free)} libres")
+        if pct >= AVISO_PORCENTAJE:
+            llenos.append(f"{disco} al {pct} % ({gb(uso.free)} libres)")
+    if llenos and not simular and shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-u", "critical", "-a", "Limpieza de disco",
+                        "Disco casi lleno", "\n".join(llenos)])
+
+
+def main():
+    p = argparse.ArgumentParser(description="Borra solo lo que se regenera y avisa si un disco se llena.")
+    p.add_argument("--simular", action="store_true", help="enseña lo que haría sin borrar nada")
+    p.add_argument("--parte", choices=["proyectos", "caches", "aviso"], help="ejecuta solo una parte")
+    a = p.parse_args()
+    partes = {"proyectos": limpiar_proyectos, "caches": limpiar_caches, "aviso": avisar}
+    for nombre, funcion in partes.items():
+        if a.parte in (None, nombre):
+            funcion(a.simular)
+
+
+if __name__ == "__main__":
+    main()

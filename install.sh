@@ -285,6 +285,19 @@ if [ "$SELECTED_WIDGETS" = true ]; then
         fi
     fi
 
+    # 3e1. Mantenimiento de disco (docs/ALMACENAMIENTO.md).
+    if command -v paccache >/dev/null 2>&1 && [ -f /etc/conf.d/pacman-contrib ]; then
+        sudo sed -i 's/^PACCACHE_ARGS=.*/PACCACHE_ARGS="-k1"/' /etc/conf.d/pacman-contrib
+        sudo systemctl enable --now paccache.timer
+    fi
+    if [ "$(findmnt -no FSTYPE /)" = "btrfs" ]; then
+        sudo systemctl enable --now 'btrfs-scrub@-.timer'
+        mountpoint -q /mnt/datos && sudo systemctl enable --now 'btrfs-scrub@mnt-datos.timer'
+    fi
+    if [ -f /etc/snapper/configs/root ]; then
+        sudo snapper -c root set-config NUMBER_LIMIT=5 NUMBER_LIMIT_IMPORTANT=2
+    fi
+
     # 3e2. Docker bajo demanda (docs/BATERIA.md): solo arranca por socket y supabase no revive al reiniciar el demonio.
     if [ -f "$BASE_DIR/configs/system/docker-bajo-demanda.conf" ] && command -v docker >/dev/null 2>&1; then
         sudo install -D -m 0644 -o root -g root "$BASE_DIR/configs/system/docker-bajo-demanda.conf" /etc/systemd/system/docker.service.d/bajo-demanda.conf
@@ -501,6 +514,10 @@ if [ "$SELECTED_RGB" = true ]; then
         fi
     done
 
+    if [ -f "$BASE_DIR/widgets/limpieza-disco" ]; then
+        install -m 0755 "$BASE_DIR/widgets/limpieza-disco" "$HOME/.local/bin/limpieza-disco"
+    fi
+
     # 6d. Unidades systemd de usuario
     if [ -d "$BASE_DIR/systemd" ]; then
         mkdir -p "$HOME/.config/systemd/user"
@@ -533,6 +550,9 @@ if [ "$SELECTED_RGB" = true ]; then
         # drag-watch: sin él los portales de arrastre no aparecen
         if [ -f "$BASE_DIR/widgets/drag-watch" ] && [ -f "$BASE_DIR/systemd/drag-watch.service" ]; then
             systemctl --user enable --now drag-watch.service 2>/dev/null || true
+        fi
+        if [ -f "$BASE_DIR/widgets/limpieza-disco" ]; then
+            systemctl --user enable --now limpieza-disco.timer 2>/dev/null || true
         fi
         # spotify-sync-youtube: timer para sincronizar playlists de YouTube periódicamente
         if [ -f "$BASE_DIR/systemd/spotify-sync-youtube.timer" ]; then
