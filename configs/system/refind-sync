@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+DATOS = Path("/usr/local/share/refind-gargantua")
+BINARIO = Path("/usr/share/refind/refind_x64.efi")
+CERTIFICADO = Path("/var/lib/sbctl/keys/db/db.pem")
+SELLO = Path("/var/lib/refind-gargantua/origen.sha256")
+HERRAMIENTAS = ["firmware", "reboot", "shutdown"]
+HUECOS_HERRAMIENTAS = 12
+RUTA_EFI = r"\EFI\refind\refind_x64.efi"
+FIRMWARE = {
+    "eac": r"\EFI\cachyos-eac\systemd-bootx64.efi",
+    "windows": r"\EFI\Microsoft\Boot\bootmgfw.efi",
+    "limine": r"\EFI\limine\limine_x64.efi",
+    "refind": RUTA_EFI,
+}
+
+
+def orden(*args):
+    r = subprocess.run(args, text=True, capture_output=True)
+    if r.returncode:
+        sys.exit(f"refind-sync: falló {' '.join(map(str, args))}\n{r.stdout}{r.stderr}")
+    return r.stdout
+
+
+def entradas_firmware():
+    salida = orden("efibootmgr", "-v")
+    encontradas = {}
+    for linea in salida.splitlines():
+        m = re.match(r"Boot([0-9A-Fa-f]{4})\*? ", linea)
+        if not m:
+            continue
+        for clave, ruta in FIRMWARE.items():
+            if ruta.lower() in linea.lower():
+                encontradas.setdefault(clave, m[1].upper())
+    m = re.search(r"^BootOrder: (.*)$", salida, re.M)
+    return encontradas, m[1].strip().upper().split(",") if m else []
+
+
+def kernels(esp):
+    encontrados, actual = {}, {}
+    for linea in (esp / "limine.conf").read_text().splitlines():
+        linea = linea.strip()
+        if linea.startswith("/"):
+            actual = {}
+        elif m := re.match(r"comment: kernel-id=(\S+)", linea):
+            encontrados.setdefault(m[1], actual)
+        elif m := re.match(r"(module_path|path|cmdline): (.*)", linea):
+            valor = m[2].strip()
+            if m[1] != "cmdline":
+                valor = re.sub(r"^boot\(\):", "", valor).split("#")[0]
+            actual[m[1]] = valor
+    return {k: v for k, v in encontrados.items() if {"path", "module_path", "cmdline"} <= v.keys()}
+
+
+def firmado(fichero):
+    return subprocess.run(["sbverify", "--cert", CERTIFICADO, fichero], capture_output=True).returncode == 0
+
+
+def escribir(destino, datos):
+    if destino.exists() and destino.read_bytes() == datos:
+        return False
+    nuevo = destino.with_name(destino.name + ".nuevo")
+    with open(nuevo, "wb") as f:
+        f.write(datos)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(nuevo, destino)
+    return True
+
+
+def arranque_linux(k, sangria, opciones=None):
+    cmd = (opciones or k["cmdline"]).replace('"', '""')
+    return [f'{sangria}loader {k["path"]}', f'{sangria}initrd {k["module_path"]}',
+            f'{sangria}options "{cmd}"', f"{sangria}graphics on"]
+
+
+def configuracion(esp, tema, firmware):
+    ks = kernels(esp)
+    if "linux-cachyos" not in ks:
+        sys.exit("refind-sync: limine.conf no tiene el kernel linux-cachyos; no se toca nada")
+    ancho, alto = tema["pantalla"]
+    lineas = [
+        "# Generado por refind-sync. Ver docs/REFIND.md",
+        f"timeout {tema['espera']}",
+        "use_nvram false",
+        f"resolution {ancho} {alto}",
+        "banner tema/fondo.png",
+        "banner_scale fillscreen",
+        "icons_dir tema",
+        f"big_icon_size {tema['iconos']['grande']}",
+        f"small_icon_size {tema['iconos']['pequeno']}",
+        "selection_big tema/seleccion_grande.png",
+        "selection_small tema/seleccion_pequena.png",
+        "font tema/fuente.png",
+        "hideui label,hints,arrows,badges,singleuser,safemode,hwtest,editor",
+        "showtools " + ",".join(HERRAMIENTAS + ["gdisk"] * (HUECOS_HERRAMIENTAS - len(HERRAMIENTAS))),
+        "scanfor manual",
+        'default_selection "CachyOS"',
+    ]
+    normal = ks["linux-cachyos"]
+    mudo = {"quiet", "splash"}
+    detalle = " ".join(p for p in normal["cmdline"].split() if p not in mudo)
+    cuerpos = {"cachyos": arranque_linux(normal, "    ")}
+    if "linux-cachyos-lts" in ks:
+        cuerpos["cachyos"] += ['    submenuentry "CachyOS LTS" {',
+                               *arranque_linux(ks["linux-cachyos-lts"], "        "), "    }"]
+    cuerpos["cachyos"] += ['    submenuentry "CachyOS mostrando mensajes" {',
+                           *arranque_linux(normal, "        ", detalle), "    }"]
+    for clave in ("eac", "windows"):
+        if clave in firmware:
+            cuerpos[clave] = [f"    firmware_bootnum {firmware[clave]}"]
+    if (esp / "EFI/limine/limine_x64.efi").exists():
+        cuerpos["rescate"] = ["    loader /EFI/limine/limine_x64.efi"]
+    for mundo in tema["mundos"]:
+        if mundo["id"] in cuerpos:
+            lineas += ["", f'menuentry "{mundo["nombre"]}" {{',
+                       f"    icon /EFI/refind/tema/mundo_{mundo['id']}.png", *cuerpos[mundo["id"]], "}"]
+    return "\n".join(lineas) + "\n", normal
+
+
+def sincronizar(args, firmware):
+    esp = args.esp
+    destino = esp / "EFI/refind"
+    tema = json.loads((args.datos / "tema.json").read_text())
+    conf, normal = configuracion(esp, tema, firmware)
+    if not firmado(esp / normal["path"].lstrip("/")):
+        sys.exit("refind-sync: el kernel linux-cachyos no está firmado con la clave de sbctl; no se toca nada")
+    (destino / "tema").mkdir(parents=True, exist_ok=True)
+    cambios = []
+    origen = sorted((args.datos / "tema").glob("*.png"))
+    for png in origen:
+        if escribir(destino / "tema" / png.name, png.read_bytes()):
+            cambios.append(png.name)
+    for viejo in (destino / "tema").iterdir():
+        if viejo.name not in {p.name for p in origen}:
+            viejo.unlink()
+    binario = destino / "refind_x64.efi"
+    huella = hashlib.sha256(args.binario.read_bytes()).hexdigest()
+    sello = args.sello.read_text() if args.sello.exists() else ""
+    if huella != sello or not binario.exists() or not firmado(binario):
+        nuevo = destino / "refind_x64.nuevo.efi"
+        shutil.copyfile(args.binario, nuevo)
+        orden("sbctl", "sign", str(nuevo))
+        if not firmado(nuevo):
+            nuevo.unlink()
+            sys.exit("refind-sync: la firma de rEFInd no se verifica; se conserva el binario anterior")
+        os.replace(nuevo, binario)
+        args.sello.parent.mkdir(parents=True, exist_ok=True)
+        args.sello.write_text(huella)
+        cambios.append("refind_x64.efi (firmado)")
+    if escribir(destino / "refind.conf", conf.encode()):
+        cambios.append("refind.conf")
+    os.sync()
+    print("rEFInd al día" if not cambios else "rEFInd actualizado: " + ", ".join(cambios))
+
+
+def primero(clave, firmware, secuencia):
+    num = firmware.get(clave)
+    if not num:
+        sys.exit(f"refind-sync: no hay entrada UEFI de {clave}")
+    orden("efibootmgr", "-o", ",".join([num] + [n for n in secuencia if n != num]))
+    print(f"Arranca primero: {clave} (Boot{num})")
+
+
+def crear_entrada(esp):
+    parte = orden("findmnt", "-no", "SOURCE", str(esp)).strip()
+    disco = "/dev/" + orden("lsblk", "-no", "PKNAME", parte).strip()
+    numero = orden("lsblk", "-no", "PARTN", parte).strip()
+    orden("efibootmgr", "--create", "--disk", disco, "--part", numero, "--label", "rEFInd", "--loader", RUTA_EFI)
+
+
+def main():
+    p = argparse.ArgumentParser(description="Despliega rEFInd con el tema Gargantua. Ver docs/REFIND.md")
+    p.add_argument("accion", nargs="?", default="sincronizar", choices=["sincronizar", "activar", "limine", "estado"])
+    p.add_argument("--esp", type=Path, default=Path("/boot"))
+    p.add_argument("--datos", type=Path, default=DATOS)
+    p.add_argument("--binario", type=Path, default=BINARIO)
+    p.add_argument("--sello", type=Path, default=SELLO)
+    args = p.parse_args()
+    if os.geteuid():
+        sys.exit("refind-sync: hace falta sudo")
+    firmware, secuencia = entradas_firmware()
+    if args.accion == "limine":
+        return primero("limine", firmware, secuencia)
+    if args.accion == "estado":
+        binario = args.esp / "EFI/refind/refind_x64.efi"
+        print("Orden UEFI:", ",".join(secuencia))
+        print("Entradas:", ", ".join(f"{k}=Boot{v}" for k, v in firmware.items()))
+        print("rEFInd firmado:", "sí" if firmado(binario) else "NO")
+        for nombre, k in kernels(args.esp).items():
+            print(f"{nombre}: {'firmado con sbctl' if firmado(args.esp / k['path'].lstrip('/')) else 'sin firma de sbctl'}")
+        return
+    sincronizar(args, firmware)
+    if args.accion == "activar":
+        if "refind" not in firmware:
+            crear_entrada(args.esp)
+            firmware, secuencia = entradas_firmware()
+        primero("refind", firmware, secuencia)
+
+
+if __name__ == "__main__":
+    main()

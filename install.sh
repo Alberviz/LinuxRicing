@@ -33,6 +33,7 @@
 #    widgets/warp                   -> ~/.local/bin/  (Warp: texto y archivos al móvil; docs/WARP.md)
 #    widgets/drag-watch             -> ~/.local/bin/  (vigilante de arrastres; portales de Quickshell, requiere grupo input)
 #    systemd/*.service              -> ~/.config/systemd/user/
+#    configs/refind/ + configs/system/{refind-sync,95-refind-sync.hook} -> /usr/local, /etc y ESP (sudo; configs/refind/instalar.sh, docs/REFIND.md)
 # ==============================================================================
 
 set -e
@@ -79,6 +80,8 @@ SELECTED_GTASKS=true
 SELECTED_SPICETIFY=true
 SELECTED_RGB=true
 SELECTED_LAPTOP_OPTS=false
+SELECTED_BOOT=false
+[ -x /usr/local/bin/refind-sync ] && SELECTED_BOOT=true
 
 if [ "$IS_LAPTOP" = true ]; then
     SELECTED_RGB=false
@@ -97,11 +100,12 @@ if command -v zenity >/dev/null 2>&1 && [ -n "$DISPLAY$WAYLAND_DISPLAY" ]; then
         TRUE "SPICE" "Spotify / Spicetify Auto-Sync con Material You" \
         $([ "$SELECTED_RGB" = true ] && echo "TRUE" || echo "FALSE") "RGB" "Control Hardware RGB (OpenRGB, MCHOSE, MagicHome, Akko)" \
         $([ "$SELECTED_LAPTOP_OPTS" = true ] && echo "TRUE" || echo "FALSE") "LAPTOP" "Optimizaciones de Portátil (Ahorro energía, gestos)" \
+        $([ "$SELECTED_BOOT" = true ] && echo "TRUE" || echo "FALSE") "BOOT" "Menú de arranque rEFInd con tema Gargantua (Secure Boot, sudo)" \
         --width=650 --height=400 --separator=":")
 
     if [ -n "$CHOICES" ]; then
         SELECTED_HYPR=false; SELECTED_CAELESTIA=false; SELECTED_WIDGETS=false
-        SELECTED_GTASKS=false; SELECTED_SPICETIFY=false; SELECTED_RGB=false; SELECTED_LAPTOP_OPTS=false
+        SELECTED_GTASKS=false; SELECTED_SPICETIFY=false; SELECTED_RGB=false; SELECTED_LAPTOP_OPTS=false; SELECTED_BOOT=false
         [[ "$CHOICES" =~ "HYPR" ]] && SELECTED_HYPR=true
         [[ "$CHOICES" =~ "CAEL" ]] && SELECTED_CAELESTIA=true
         [[ "$CHOICES" =~ "WIDG" ]] && SELECTED_WIDGETS=true
@@ -109,6 +113,7 @@ if command -v zenity >/dev/null 2>&1 && [ -n "$DISPLAY$WAYLAND_DISPLAY" ]; then
         [[ "$CHOICES" =~ "SPICE" ]] && SELECTED_SPICETIFY=true
         [[ "$CHOICES" =~ "RGB" ]] && SELECTED_RGB=true
         [[ "$CHOICES" =~ "LAPTOP" ]] && SELECTED_LAPTOP_OPTS=true
+        [[ "$CHOICES" =~ "BOOT" ]] && SELECTED_BOOT=true
     fi
 fi
 
@@ -119,7 +124,8 @@ echo -e " • Desktop Widgets:  $([ "$SELECTED_WIDGETS" = true ] && echo -e "${S
 echo -e " • Google Tasks:     $([ "$SELECTED_GTASKS" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")"
 echo -e " • Spicetify Sync:   $([ "$SELECTED_SPICETIFY" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")"
 echo -e " • RGB Hardware:     $([ "$SELECTED_RGB" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")"
-echo -e " • Laptop Opts:      $([ "$SELECTED_LAPTOP_OPTS" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")\n"
+echo -e " • Laptop Opts:      $([ "$SELECTED_LAPTOP_OPTS" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")"
+echo -e " • Arranque rEFInd:  $([ "$SELECTED_BOOT" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")\n"
 
 # Crear carpetas base
 mkdir -p "$HOME/.config" "$HOME/.local/bin" "$HOME/.cache"
@@ -633,6 +639,11 @@ if [ "$SELECTED_RGB" = true ]; then
     echo -e "  ${SUCCESS}✔ Controladores RGB y batería instalados${RESET}"
 else
     echo -e "${WARNING}ℹ Componentes RGB omitidos para este dispositivo.${RESET}"
+fi
+
+if [ "$SELECTED_BOOT" = true ]; then
+    bash "$BASE_DIR/configs/refind/instalar.sh"
+    echo -e "  ${SUCCESS}✔ rEFInd desplegado y firmado (docs/REFIND.md)${RESET}"
 fi
 
 # Recargar Caelestia si está en ejecución

@@ -1,0 +1,10 @@
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/share/refind/refind_x64.efi
+
+[Action]
+Description = Firmando y desplegando rEFInd...
+When = PostTransaction
+Exec = /usr/local/bin/refind-sync
