@@ -84,10 +84,10 @@ def c1():
         sup = a_srgb(x1 * (2.51 * x1 + .03) / (x1 * (2.43 * x1 + .59) + .14) + color("#050304"))
         img = img * (1 - dentro[..., None]) + sup * dentro[..., None]
         borde = np.clip((x * lx + y * ly) / np.maximum(d, 1e-6), 0, 1)
-        aro = np.exp(-((d - 1) * R / 2.6) ** 2) * (.15 + .85 * borde)
-        luzl = halo(aro, (1, 1.0), (7, 1.2), (24, 1.6)) * (1 - .55 * dentro)
-        estela = np.exp(-np.abs(np.hypot((X - 960) / M, (Y - 196) / M / np.sin(cam.el)) - r0) / .22) * np.exp(-np.abs(X - cx) / 80) * (1 - dentro)
-        masc.append(luzl + .75 * estela)
+        aro = np.exp(-((d - 1) * R / 3.2) ** 2) * (.6 + .4 * borde)
+        luzl = halo(aro, (1, 1.3), (7, 2.0), (22, 3.0)) * (1 - .6 * dentro)
+        estela = np.exp(-np.abs(np.hypot((X - 960) / M, (Y - 196) / M / np.sin(cam.el)) - r0) / .22) * np.exp(-np.abs(X - cx) / 120) * (1 - dentro)
+        masc.append(luzl + 1.1 * estela)
     t = [(n, x, 196 + r0 * M * np.cos(a) * np.sin(cam.el) + R + 46, "") for n, x, a, R in zip(NOMBRES, CENTROS, angs, radios)]
     letra = texto(t, 27)
     img = img * (1 - .72 * np.clip(halo(letra, (9, 2.4)), 0, 1))[..., None]
@@ -203,10 +203,10 @@ def c3():
         masc.append(np.clip(m, 0, 1) + haz * (1 - frente))
     luz = estrellas(luz, (paso if SS == 1 else baja(paso, SS)) > .995) if False else luz
     img = revela(luz, 1.0, (.14, .10, .05))
-    t = texto([(n, x, 736, "") for n, x in zip(NOMBRES, CENTROS)], 27)
+    t = texto([(n, x, 690, "") for n, x in zip(NOMBRES, CENTROS)], 27)
     img = img * (1 - .7 * np.clip(halo(t, (9, 2.2)), 0, 1))[..., None]
     img = img * (1 - t[..., None]) + np.array([240, 222, 198]) / 255 * t[..., None]
-    entrega("monolitos", herramientas(img, 128), masc, SALIDA)
+    entrega("monolitos", herramientas(img), masc, SALIDA)
 
 
 def c4():
@@ -269,10 +269,10 @@ def c5():
 
 def c6():
     hor = 596
-    cam = Camara(960, 208, 150, 5.5, -11, ss=SS)
+    cam = Camara(960, 176, 126, 5.5, -11, ss=SS)
     luz, paso, _ = disco(cam, 4.6, 17, 31, None, caida=8, brillo=.42, cola=.05, contraste=1.35, doppler=.35)
     luz, paso = baja(luz, SS), baja(paso, SS)
-    rad = np.hypot(*np.meshgrid(np.arange(W) - 960, np.arange(H) - 208))
+    rad = np.hypot(*np.meshgrid(np.arange(W) - 960, np.arange(H) - 176))
     luz = estrellas(luz, (paso > .97) & (rad > 330), 12, 420)
     Y, X = np.mgrid[0:H, 0:W] + .5
     bruma = np.exp(-np.abs(hor - Y) / 70) * np.exp(-((X - 960) / 620) ** 2) * .055 + np.exp(-np.abs(hor - Y) / 16) * np.exp(-((X - 960) / 760) ** 2) * .05
@@ -287,8 +287,8 @@ def c6():
     px, pz = (X - 960) * z * 34, z * 5200
     ola = sum(p * (ruido(px * f + 400, pz * f * .55 + 30, rng) - .5) for f, p in ((.10, 1.0), (.26, .5), (.7, .2)))
     prox = np.clip((Y - hor) / (H - hor), 0, 1)
-    dy = ola * (9 + 62 * prox)
-    dx = ola * (3 + 10 * prox)
+    dy = ola * (7 + 20 * prox)
+    dx = ola * (2 + 8 * prox)
 
     def refleja(img):
         ys = np.clip(hor - (Y - hor) * 1.0 + dy, 0, hor - 1)

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Menú de arranque · seis conceptos</title>
+<style>
+:root { --tinta: #f0dec6; --apagada: #a08d78; --brasa: #f0a068; --barra: 104px }
+* { box-sizing: border-box }
+html, body { margin: 0; height: 100%; background: #050304; color: var(--tinta); font: 500 15px/1.45 Geist, sans-serif; overflow: hidden }
+main { position: absolute; inset: 0 0 var(--barra); overflow: hidden }
+#pantalla { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; background-size: 100% 100% }
+#pantalla button { position: absolute; padding: 0; border: 0; background: none center / 100% 100% no-repeat; cursor: pointer; outline: none }
+#pantalla .util.activa { background-image: radial-gradient(closest-side, #f7e9d44d, #f0a06826 55%, transparent) }
+footer { position: absolute; inset: auto 0 0; height: var(--barra); display: flex; align-items: center; justify-content: space-between; gap: 40px; padding: 0 28px }
+h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.01em }
+p { margin: 2px 0 0; color: var(--apagada); max-width: 62ch; text-wrap: pretty }
+nav { display: flex; gap: 10px; flex: none }
+nav button { width: 112px; height: 63px; padding: 0; border: 0; border-radius: 4px; background: center / cover; opacity: .5; cursor: pointer; outline: 1.5px solid transparent; outline-offset: 3px; transition: opacity .16s ease-out, outline-color .16s ease-out }
+nav button:hover, nav button:focus-visible { opacity: .85 }
+nav button[aria-current=true] { opacity: 1; outline-color: var(--brasa) }
+:fullscreen { --barra: 0px }
+:fullscreen footer { display: none }
+@media (max-width: 1250px) { nav button { width: 80px; height: 45px } }
+</style>
+<main><div id="pantalla"></div></main>
+<footer><div><h1 id="nombre"></h1><p id="idea"></p></div><nav aria-label="Conceptos"></nav></footer>
+<script>
+const CONCEPTOS = [
+  ['surco', 'Surco', 'Cada sistema es una luna que abre su camino en el disco y proyecta sombra sobre él. Al elegirla, se enciende ella y el surco que deja.'],
+  ['eclipses', 'Eclipses', 'Los símbolos tapan la luz del disco. Al elegir uno, la luz se le escapa por los bordes.'],
+  ['monolitos', 'Monolitos', 'Cuatro losas de pie sobre el disco, a contraluz, con el símbolo calado. Al elegir una, la luz la atraviesa.'],
+  ['escrito', 'Escrito', 'Sin iconos: los nombres están escritos en el propio gas, siguiendo la órbita.'],
+  ['trazo', 'Trazo', 'Solo el anillo de luz del agujero negro, con una perla por sistema.'],
+  ['marea', 'Marea', 'El planeta del agua: los símbolos se apoyan en el horizonte y el mar los refleja junto a Gargantua.']
+]
+const CENTROS = [384, 768, 1152, 1536]
+const UTILES = ['Ajustes de la UEFI', 'Reiniciar', 'Apagar']
+const NOMBRES = ['CachyOS', 'Juegos EAC', 'Windows', 'Rescate']
+const pantalla = document.getElementById('pantalla'), nav = document.querySelector('nav')
+let concepto = 0, elegida = 0
+const opciones = [...NOMBRES.map((n, i) => [n, CENTROS[i] - 167, 373, 334, '']), ...UTILES.map((n, i) => [n, 856 + i * 72, 744, 64, 'util'])]
+  .map(([n, x, y, t, clase], i) => {
+    const b = document.createElement('button')
+    b.className = clase
+    b.tabIndex = -1
+    b.setAttribute('aria-label', n)
+    b.style.cssText = `left:${x}px;top:${y}px;width:${t}px;height:${t}px`
+    b.onmouseenter = () => { elegida = i; pinta() }
+    pantalla.append(b)
+    return b
+  })
+const pestanas = CONCEPTOS.map(([id, n], i) => {
+  const b = document.createElement('button')
+  b.style.backgroundImage = `url(img/${id}.webp)`
+  b.setAttribute('aria-label', n)
+  b.title = `${n} (${i + 1})`
+  b.onclick = () => { concepto = i; b.blur(); pinta() }
+  nav.append(b)
+  for (let k = 0; k < 4; k++) new Image().src = `img/${id}_${k}.webp`
+  return b
+})
+function pinta() {
+  const [id, n, idea] = CONCEPTOS[concepto]
+  pantalla.style.backgroundImage = `url(img/${id}.webp)`
+  opciones.forEach((b, i) => {
+    b.classList.toggle('activa', i === elegida)
+    if (i < 4) b.style.backgroundImage = i === elegida ? `url(img/${id}_${i}.webp)` : 'none'
+  })
+  pestanas.forEach((b, i) => b.setAttribute('aria-current', i === concepto))
+  nombre.textContent = `${concepto + 1}. ${n}`
+  window.idea.textContent = idea
+  history.replaceState(null, '', '#' + id)
+}
+function encaja() {
+  const m = document.querySelector('main'), z = Math.min(m.clientWidth / 1920, m.clientHeight / 1080)
+  pantalla.style.transform = `scale(${z}) translate(-50%, -50%)`
+}
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  const k = e.key
+  if (k === 'ArrowRight') elegida = Math.min(elegida + 1, 6)
+  else if (k === 'ArrowLeft') elegida = Math.max(elegida - 1, 0)
+  else if (k === 'ArrowDown') elegida = Math.max(elegida, 4)
+  else if (k === 'ArrowUp') elegida = elegida > 3 ? 0 : elegida
+  else if (k >= '1' && k <= '6') concepto = k - 1
+  else if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+  else return
+  e.preventDefault()
+  pinta()
+})
+addEventListener('resize', encaja)
+document.addEventListener('fullscreenchange', encaja)
+concepto = Math.max(0, CONCEPTOS.findIndex(c => c[0] === location.hash.slice(1)))
+encaja()
+pinta()
+</script>
+</html>

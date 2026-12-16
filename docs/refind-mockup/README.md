@@ -27,7 +27,6 @@ Punto de retomada, 2026-12-16. Lo instalado en el portátil sigue siendo el tema
 
 ## Cómo seguir
 
-1. `python3 conceptos.py --fino` genera `img/` (fondo y cuatro luces por concepto). Sin `--fino` es más rápido.
-2. La segunda ronda está renderizada en `img/` y vista en miniatura. Los más integrados: surco, eclipses y monolitos. Por pulir: en marea el reflejo sigue irregular y las herramientas lo pisan; en monolitos las herramientas quedan muy separadas.
-3. Falta el visor HTML: pantalla completa, flechas para moverse por las opciones y teclas 1-6 para cambiar de concepto. Abrirlo en el navegador de Alberto.
-4. Con su elección, llevarlo a `tools/refind-tema.py`, probarlo en la VM e instalarlo.
+1. `python3 conceptos.py --fino` genera `img/` (fondo y cuatro luces por concepto). Se pueden pasar nombres sueltos; sin `--fino` es más rápido.
+2. Abrir `index.html`: flechas o ratón para elegir opción, teclas 1-6 para cambiar de concepto, F para pantalla completa a tamaño real.
+3. Con la elección de Alberto, llevarlo a `tools/refind-tema.py`, probarlo en la VM e instalarlo.
