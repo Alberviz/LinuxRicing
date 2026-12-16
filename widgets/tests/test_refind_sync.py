@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import struct
 import tempfile
 import unittest
 from importlib.machinery import SourceFileLoader
@@ -61,6 +62,17 @@ class Configuracion(unittest.TestCase):
         nombres = ["fondo", "fuente", "seleccion_grande", "seleccion_pequena", "vol_efi"]
         nombres += [f"mundo_{m['id']}" for m in TEMA["mundos"]] + [h["fichero"] for h in TEMA["herramientas"]]
         self.assertEqual(sorted(nombres), sorted(p.stem for p in tema.glob("*.png")))
+
+    def test_los_iconos_miden_lo_que_dibuja_refind_sin_escalar(self):
+        def medida(nombre):
+            return struct.unpack(">II", (REPO / f"configs/refind/tema/{nombre}.png").read_bytes()[16:24])
+
+        grande, pequeno = TEMA["iconos"]["grande"], TEMA["iconos"]["pequeno"]
+        esperadas = {"fondo": tuple(TEMA["pantalla"]), "seleccion_grande": (grande * 9 // 8,) * 2,
+                     "seleccion_pequena": (pequeno * 4 // 3,) * 2}
+        esperadas |= {f"mundo_{m['id']}": (grande, grande) for m in TEMA["mundos"]}
+        esperadas |= {h["fichero"]: (pequeno, pequeno) for h in TEMA["herramientas"]}
+        self.assertEqual(esperadas, {n: medida(n) for n in esperadas})
 
 
 if __name__ == "__main__":

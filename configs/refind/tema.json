@@ -4,19 +4,24 @@
     1080
   ],
   "iconos": {
-    "grande": 208,
+    "grande": 334,
     "pequeno": 48
   },
   "agujero": {
     "cx": 960,
-    "cy": 702,
-    "sombra": 520,
-    "elevacion": 6,
-    "giro": 0,
+    "cy": 188,
+    "sombra": 112,
+    "elevacion": 5.5,
+    "giro": -11,
+    "distancia": 1000,
     "disco_interior": 4.6,
-    "disco_exterior": 15.5,
-    "semilla": 11,
-    "brillo": 0.36
+    "disco_exterior": 17,
+    "semilla": 31,
+    "brillo": 0.42,
+    "caida": 8,
+    "cola": 0.05,
+    "contraste": 1.35,
+    "doppler": 0.35
   },
   "paleta": {
     "tinta": "#f7e9d4",
@@ -28,7 +33,9 @@
       "#f0a068",
       "#ffdcb8",
       "#fff5ea"
-    ]
+    ],
+    "estrella_fria": "#b9cdf5",
+    "encendido": "#fff3e2"
   },
   "tipografia": {
     "etiqueta": "Geist",
@@ -42,30 +49,22 @@
     {
       "id": "cachyos",
       "nombre": "CachyOS",
-      "glifo": "cachyos",
-      "atmosfera": "#4fe0c0",
-      "semilla": 3
+      "glifo": "cachyos"
     },
     {
       "id": "eac",
       "nombre": "Juegos EAC",
-      "glifo": "mando",
-      "atmosfera": "#ff7a45",
-      "semilla": 8
+      "glifo": "mando"
     },
     {
       "id": "windows",
       "nombre": "Windows",
-      "glifo": "windows",
-      "atmosfera": "#62b4ff",
-      "semilla": 21
+      "glifo": "windows"
     },
     {
       "id": "rescate",
       "nombre": "Rescate",
-      "glifo": "rescate",
-      "atmosfera": "#d9c8ff",
-      "semilla": 34
+      "glifo": "rescate"
     }
   ],
   "herramientas": [
@@ -82,13 +81,23 @@
       "glifo": "apagar"
     }
   ],
-  "mundos_geometria": {
-    "cy": 78,
-    "radio": 66,
-    "glifo": 70,
-    "base_texto": 184,
-    "anillo": 78,
-    "grosor_anillo": 4
+  "mar": {
+    "horizonte": 586,
+    "orilla": 601,
+    "foco": 1400,
+    "oleaje": 0.0048,
+    "reflejo": 0.42,
+    "reflejo_encendido": 0.72,
+    "semilla": 77
+  },
+  "estrellas": {
+    "cantidad": 620,
+    "semilla": 12
+  },
+  "simbolos": {
+    "tamano": 98,
+    "base_texto": 740,
+    "herramienta": 30
   },
   "espera": 8
 }
