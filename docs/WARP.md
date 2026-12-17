@@ -34,9 +34,10 @@ notifican** (pueden ser claves): solo «Texto · N caracteres».
 El puente (`olimpo-puente.service`) copia el texto con `wl-copy` y añade una línea a
 `$XDG_RUNTIME_DIR/olimpo-puente/llegadas.jsonl` (`{"tipo":"texto","texto","caracteres","copiado","ts"}`; los archivos
 siguen siendo `{"ruta","nombre","tamano","mime","ts"}`). `modules/whitehole/WhiteHole.qml` abre el agujero blanco
-(`shaders/whitehole.frag`) y suelta una tarjeta: «Copiado al portapapeles» (clic = copiar otra vez) o el archivo (clic
-abrir, derecho carpeta, arrastrar). Si hay un arrastre en curso, las llegadas esperan a que acabe. El fichero vive en
-tmpfs y el puente lo vacía al arrancar y al pasar de 256 KiB.
+(`shaders/whitehole.frag`, port a Qt 6 de `AE1_BLANCO` en `olimpo/app/src/warp/shaders.ts`: disco trazado con geodésicas,
+cielo divergente, núcleo blanco opaco, onda y chispas en `pulse` y destello en `closing`) y suelta una tarjeta: «Copiado al
+portapapeles» (clic = copiar otra vez) o el archivo (clic abrir, derecho carpeta, arrastrar). Si hay un arrastre en curso,
+las llegadas esperan a que acabe. El fichero vive en tmpfs y el puente lo vacía al arrancar y al pasar de 256 KiB.
 
 ## Órdenes remotas (seguridad)
 
