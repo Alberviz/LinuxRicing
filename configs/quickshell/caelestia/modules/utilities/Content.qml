@@ -15,8 +15,7 @@ Item {
     required property BarPopouts.Wrapper popouts
     required property matrix4x4 deformMatrix
 
-    readonly property int enabledCards: (idleInhibit.active ? 1 : 0) + (record.active ? 1 : 0) + (teleCard.active ? 1 : 0) + (toggles.active ? 1 : 0) + (cast.active ? 1 : 0)
-    readonly property real nonAnimHeight: ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((record.item as Record)?.nonAnimHeight ?? 0) + ((teleCard.item as TeleCard)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + ((cast.item as Chromecast)?.nonAnimHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
+    readonly property real nonAnimHeight: ((toggles.item as MorphToggles)?.nonAnimHeight ?? 0) + ((screens.item as ScreensCard)?.nonAnimHeight ?? 0) + ((atmoEnergy.item as AtmoEnergyRow)?.nonAnimHeight ?? 0) + ((recordDock.item as RecordDock)?.nonAnimHeight ?? 0) + layout.spacing * 3
 
     implicitWidth: layout.implicitWidth
     implicitHeight: layout.implicitHeight
@@ -25,61 +24,7 @@ Item {
         id: layout
 
         anchors.fill: parent
-        spacing: Tokens.spacing.medium
-
-        Loader {
-            id: idleInhibit
-
-            Layout.fillWidth: true
-            active: Config.utilities.cards.keepAwake
-            visible: active
-
-            sourceComponent: IdleInhibit {
-                objectName: "utilitiesKeepAwake"
-            }
-        }
-
-        Loader {
-            id: record
-
-            Layout.fillWidth: true
-            active: Config.utilities.cards.recorder
-            visible: active
-            z: 1
-
-            sourceComponent: Record {
-                objectName: "utilitiesScreenRecorder"
-
-                props: root.props
-                screenState: root.screenState
-            }
-        }
-
-        // Tarjeta Tele unificada (HDMI > Wi-Fi, Personal / Agentes / Juegos)
-        Loader {
-            id: teleCard
-
-            Layout.fillWidth: true
-            active: true
-            visible: active
-
-            sourceComponent: TeleCard {
-                objectName: "utilitiesTele"
-            }
-        }
-
-        // Tarjeta Chromecast: sin interruptor en Config (es C++), siempre activa.
-        Loader {
-            id: cast
-
-            Layout.fillWidth: true
-            active: true
-            visible: active
-
-            sourceComponent: Chromecast {
-                objectName: "utilitiesChromecast"
-            }
-        }
+        spacing: 14
 
         Loader {
             id: toggles
@@ -88,11 +33,48 @@ Item {
             active: Config.utilities.cards.quickToggles
             visible: active
 
-            sourceComponent: Toggles {
+            sourceComponent: MorphToggles {
                 objectName: "utilitiesQuickToggles"
-
                 screenState: root.screenState
-                popouts: root.popouts
+            }
+        }
+
+        Loader {
+            id: screens
+
+            Layout.fillWidth: true
+            active: true
+            visible: active
+
+            sourceComponent: ScreensCard {
+                objectName: "utilitiesScreens"
+                props: root.props
+            }
+        }
+
+        Loader {
+            id: atmoEnergy
+
+            Layout.fillWidth: true
+            active: true
+            visible: active
+
+            sourceComponent: AtmoEnergyRow {
+                objectName: "utilitiesAtmoEnergy"
+            }
+        }
+
+        Loader {
+            id: recordDock
+
+            Layout.fillWidth: true
+            active: Config.utilities.cards.recorder
+            visible: active
+
+            sourceComponent: RecordDock {
+                objectName: "utilitiesScreenRecorder"
+                props: root.props
+                screenState: root.screenState
             }
         }
     }

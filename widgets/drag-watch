@@ -217,9 +217,9 @@ def daemon():
 
     while True:
         dragging = state.get("dragging")
-        timeout = TICK if (pressed or dragging) and not sim else 3.0
+        timeout = TICK if (pressed or dragging) and not sim else 60.0
         rl, _, _ = select.select([srv, ctl, *fds, *clients], [], [], timeout)
-        if time.monotonic() - ultimo_rescan >= 3.0:
+        if time.monotonic() - ultimo_rescan >= 60.0:
             ultimo_rescan = time.monotonic()
             refresh_pointers(fds)
         for r in rl:

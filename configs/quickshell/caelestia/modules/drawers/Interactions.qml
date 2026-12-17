@@ -233,7 +233,8 @@ CustomMouseArea {
 
         // Show utilities on hover
         const showCast = screenState.cast && inBottomPanel(panels.castDrawer, x, y, true);
-        const showUtilities = !screenState.cast && inBottomPanel(panels.utilities, x, y, true);
+        const inWing = panels.screensWing.visible && withinPanelWidth(panels.screensWing, x, y) && withinPanelHeight(panels.screensWing, x, y);
+        const showUtilities = !screenState.cast && (inBottomPanel(panels.utilities, x, y, true) || inWing);
 
         // El drawer «Proyectar» comparte hueco con utilities; solo se abre por atajo, y se cierra al
         // salir el ratón de él (igual que utilities abierto con atajo)

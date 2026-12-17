@@ -22,10 +22,15 @@ Item {
         property bool recordingListExpanded: false
         property string recordingConfirmDelete
         property string recordingMode
+        property bool screensWingOpen: false
 
         reloadableId: "utilities"
     }
     readonly property bool shouldBeActive: screenState.sidebar || (screenState.utilities && Config.utilities.enabled && !(screenState.session && Config.session.enabled))
+    onShouldBeActiveChanged: {
+        if (!shouldBeActive)
+            props.screensWingOpen = false;
+    }
     readonly property real totalPadding: content.anchors.margins + CUtils.clamp(content.anchors.margins - Config.border.thickness, 0, content.anchors.margins)
     readonly property real nonAnimHeight: ((content.item as Content)?.nonAnimHeight ?? 0) + totalPadding
     property real offsetScale: shouldBeActive ? 0 : 1
@@ -34,7 +39,7 @@ Item {
     visible: offsetScale < 1
     anchors.bottomMargin: (-implicitHeight - 5) * offsetScale
     implicitHeight: content.implicitHeight + totalPadding
-    implicitWidth: sidebar.width * (1 - sidebar.offsetScale) * horizontalStretch * sidebarLerp + Tokens.sizes.utilities.width * (1 - sidebarLerp)
+    implicitWidth: sidebar.width * (1 - sidebar.offsetScale) * horizontalStretch * sidebarLerp + Math.max(436, Tokens.sizes.utilities.width) * (1 - sidebarLerp)
     opacity: 1 - offsetScale
 
     states: State {
@@ -76,7 +81,7 @@ Item {
 
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.margins: Tokens.padding.large
+        anchors.margins: Tokens.padding.large + 4
 
         asynchronous: true
         active: root.shouldBeActive || root.visible
