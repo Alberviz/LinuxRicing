@@ -207,11 +207,11 @@ if [ "$SELECTED_WIDGETS" = true ]; then
         echo -e "  ${SUCCESS}✔ Selector de pantallas (Win+P) instalado en ~/.local/bin${RESET}"
     fi
 
-    # 3d. Tele en el sofá y Escaparate (tele, tele-agent, tele-window, escaparate)
-    for bin in tele tele-agent tele-window escaparate; do
+    # 3d. Tele en el sofá, Centro de Pantallas y Escaparate
+    for bin in tele tele-agent tele-window escaparate screens-ctl caelestia-tablet-display; do
         if [ -f "$BASE_DIR/widgets/$bin" ]; then
-            cp -u "$BASE_DIR/widgets/$bin" "$HOME/.local/bin/$bin"
-            chmod +x "$HOME/.local/bin/$bin"
+            ln -sfn "$BASE_DIR/widgets/$bin" "$HOME/.local/bin/$bin"
+            chmod +x "$BASE_DIR/widgets/$bin"
         fi
     done
     if [ -f "$BASE_DIR/systemd/tele-watch.service" ]; then

@@ -32,6 +32,7 @@ Item {
     readonly property alias popouts: popoutsWrapper.content
     readonly property alias popoutsWrapper: popoutsWrapper
     readonly property alias utilities: utilities
+    readonly property alias screensWing: screensWing
     readonly property alias castDrawer: castDrawer
     readonly property alias toasts: toasts
     readonly property alias sidebar: sidebar
@@ -134,6 +135,18 @@ Item {
 
         anchors.bottom: parent.bottom
         anchors.right: parent.right
+    }
+
+    Utilities.ScreensWing {
+        id: screensWing
+
+        screenState: root.screenState
+        utilitiesWrapper: utilities
+
+        anchors.right: utilities.left
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: Tokens.spacing.medium
+        anchors.bottomMargin: Tokens.padding.large
     }
 
     CastDrawer.Wrapper {
