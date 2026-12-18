@@ -35,9 +35,14 @@ El puente (`olimpo-puente.service`) copia el texto con `wl-copy` y añade una l�
 `$XDG_RUNTIME_DIR/olimpo-puente/llegadas.jsonl` (`{"tipo":"texto","texto","caracteres","copiado","ts"}`; los archivos
 siguen siendo `{"ruta","nombre","tamano","mime","ts"}`). `modules/whitehole/WhiteHole.qml` abre el agujero blanco
 (`shaders/whitehole.frag`, port a Qt 6 de `AE1_BLANCO` en `olimpo/app/src/warp/shaders.ts`: disco trazado con geodésicas,
-cielo divergente, núcleo blanco opaco, onda y chispas en `pulse` y destello en `closing`) y suelta una tarjeta: «Copiado al
-portapapeles» (clic = copiar otra vez) o el archivo (clic abrir, derecho carpeta, arrastrar). Si hay un arrastre en curso,
-las llegadas esperan a que acabe. El fichero vive en tmpfs y el puente lo vacía al arrancar y al pasar de 256 KiB.
+lente gravitatoria real sobre una captura congelada de la pantalla tomada justo antes de mostrarse, cielo divergente de
+respaldo sin captura, núcleo blanco incandescente, onda y chispas en `pulse` con empujón radial en la lente y destello en
+`closing`) y suelta una tarjeta: «Copiado al portapapeles» (clic = copiar otra vez) o el archivo (clic abrir, derecho
+carpeta, arrastrar). Por fuera la lente sigue la misma métrica de Schwarzschild que el agujero negro (anillo de Einstein e
+imagen secundaria cerca del borde, desvaneciéndose antes de ~6 radios para mantener legible el resto de la pantalla), pero en
+vez de oscurecer hacia una sombra, la luz que pasa cerca sale desplazada al azul y más brillante alrededor del núcleo
+incandescente. Si hay un arrastre en curso, las llegadas esperan a que acabe. El fichero vive en tmpfs y el puente lo vacía
+al arrancar y al pasar de 256 KiB.
 
 ## Órdenes remotas (seguridad)
 

@@ -86,6 +86,11 @@ Scope {
             property real pull: 0
             property real tsec: 0
             property bool holeOn: false
+            readonly property bool conLente: width >= 1400
+            readonly property real fuerza: Math.max(0, Math.min(1, (width - 1280) / 640))
+            property bool capturaLista: false
+            property bool capturando: false
+            readonly property bool holeVivo: holeOn || show > 0.003 || closing > 0
             readonly property int holdMs: 3500                                // tiempo abierto tras la última expulsión
             readonly property real u: width / 1280
             readonly property real holeR: 30 * u                              // mismo tamaño que el negro
@@ -112,6 +117,13 @@ Scope {
                 holdTimer.stop();
                 preCloseTimer.stop();
                 if (!holeOn) {                        // primero se abre; escupe cuando ya está abierto (una sola espera)
+                    if (conLente && !capturaLista && !capturando) {
+                        capturando = true;
+                        capFallbackTimer.restart();
+                        return;
+                    }
+                    if (capturando)
+                        return;
                     holeOn = true;
                     openTimer.restart();
                     return;
@@ -124,6 +136,23 @@ Scope {
                     spitTimer.restart();
                 else
                     holdTimer.restart();
+            }
+
+            function finishCapture(ok: bool): void {
+                capFallbackTimer.stop();
+                capturaLista = ok;
+                if (capturando) {
+                    capturando = false;
+                    if (pending.length > 0 && !DragWatch.dragging && !holeOn) {
+                        holeOn = true;
+                        openTimer.restart();
+                    }
+                }
+            }
+
+            onHoleVivoChanged: {
+                if (!holeVivo && !capturando)
+                    capturaLista = false;
             }
 
             function flash(): void {
@@ -303,6 +332,42 @@ Scope {
                 }
             }
 
+            Timer {
+                id: capFallbackTimer
+
+                interval: 150
+                onTriggered: win.finishCapture(false)
+            }
+
+            Loader {
+                id: capLoader
+
+                active: (win.capturando || win.holeVivo) && win.conLente
+                sourceComponent: ScreencopyView {
+                    captureSource: win.screen
+                    live: false
+                    paintCursor: false
+                    visible: false
+                    width: win.width
+                    height: win.height
+                    onHasContentChanged: {
+                        if (hasContent)
+                            capTex.scheduleUpdate();
+                    }
+                }
+            }
+
+            ShaderEffectSource {
+                id: capTex
+
+                sourceItem: capLoader.item
+                live: false
+                visible: false
+                width: win.width
+                height: win.height
+                onScheduledUpdateCompleted: win.finishCapture(!!capLoader.item && capLoader.item.hasContent)
+            }
+
             ShaderEffect {
                 readonly property real half: 9 * win.holeR
                 x: win.holeCx - half
@@ -310,7 +375,7 @@ Scope {
                 width: half * 2
                 height: half * 2
                 // durante un arrastre el portal del móvil (Portals) pinta el agujero negro en ese sitio: no se mezclan
-                visible: (win.show > 0.003 || win.closing > 0) && !DragWatch.dragging
+                visible: (win.show > 0.003 || win.closing > 0) && !DragWatch.dragging && !win.capturando
 
                 property vector2d size: Qt.vector2d(width, height)
                 property real rad: win.holeR * Math.max(0.04, win.show)  // v2.16: nace desde un punto
@@ -322,6 +387,11 @@ Scope {
                 property real pull: win.pull
                 property real tsec: win.tsec
                 property real closing: win.closing
+                property var bg: capTex
+                property vector2d quadPos: Qt.vector2d(x, y)
+                property vector2d scrSize: Qt.vector2d(win.width, win.height)
+                property real lente: win.capturaLista ? 1 : 0
+                property real fuerza: win.fuerza
 
                 fragmentShader: Qt.resolvedUrl("shaders/whitehole.frag.qsb")
             }
@@ -405,7 +475,7 @@ Scope {
                 height: 88
                 x: lx
                 y: -40 * win.u + (ly + 40 * win.u) * t - 18 * win.u * out
-                visible: active
+                visible: active && !win.capturando
                 opacity: 0
                 // Sale disparada del agujero: diminuta y estirada en vertical hasta su tamaño (con un leve rebote)
                 transform: Scale {

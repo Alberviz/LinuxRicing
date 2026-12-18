@@ -1,5 +1,5 @@
 #version 440
-// Fuente de verdad: olimpo/app/src/warp/shaders.ts (AE1_BLANCO)
+// Fuente de verdad: olimpo/app/src/warp/shaders.ts (AE1_BLANCO) y docs/WARP.md
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
@@ -15,7 +15,12 @@ layout(std140, binding = 0) uniform buf {
     float pull;
     float tsec;
     float closing;
+    vec2  quadPos;
+    vec2  scrSize;
+    float lente;
+    float fuerza;
 };
+layout(binding = 1) uniform sampler2D bg;
 
 #define R rad
 #define U upx
@@ -27,6 +32,8 @@ const float discoReposo = 0.0;
 const float TILT = -0.29670597;
 const float RIN = 3.0;
 const float ROUT = 10.5;
+const float LENTE_TE = 1.38;
+const float LENTE_RMAX = 5.8;
 
 float sm(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 float h11(float n){ return fract(sin(n * 127.1) * 43758.5453); }
@@ -127,17 +134,55 @@ vec4 trazar(vec2 s, float dir, float flujo, float brillo, out float tr){
     return vec4(col, cap);
 }
 
+float desvio(float s){
+    float c = LENTE_TE / -log(1.0 - 1.0 / LENTE_TE);
+    return -c * log(1.0 - 1.0 / max(s, 1.004)) * (1.0 - sm(LENTE_TE, LENTE_RMAX, s));
+}
+
+float empujePulso(float s, float rw){
+    return pulse * 0.34 * exp(-pow((s - rw) / 0.55, 2.0)) * sm(1.0, 1.3, s) * (1.0 - sm(5.4, 6.6, s));
+}
+
+vec3 muestra(vec2 q){
+    vec2 uv = (quadPos + size * 0.5 + q) / scrSize;
+    return texture(bg, clamp(1.0 - abs(1.0 - abs(uv)), 0.0, 1.0)).rgb;
+}
+
 void main(){
     vec2 p = (qt_TexCoord0 - 0.5) * size;
     float g = 1.0 + 0.09 * sin(3.14159 * pulse);
     vec2 s = p / (R * g);
     float r = length(s);
     if (r > 9.0){ fragColor = vec4(0.0); return; }
+    float b = bordes(p);
     float tr = 1.0;
     vec4 d = vec4(0.0);
     if (r < 4.6) d = trazar(s, -1.0, -T * 0.45 - pull * 1.2, vis * (0.5 + 0.8 * en), tr);
     vec3 rgb = d.rgb;
-    rgb += (1.0 - d.a) * tr * (vec3(0.6, 0.74, 1.0) * vis * ((0.12 + 0.1 * en) * exp(-max(r - 0.9, 0.0) * 0.9) + 0.06 * exp(-max(r - 1.0, 0.0) * 0.3) * sm(9.0, 5.0, r)) + cielo(p, 1.5 * R, -1.0, -1.0 - 3.0 * pulse) * vis * 0.8);
+    float a = 0.0;
+    vec3 cap = vec3(0.0);
+    if (lente > 0.001){
+        float Rg = R * g;
+        float kv = min(vis, 1.0);
+        float rw = 1.08 + (1.0 - pulse) * 5.5;
+        float dl = (desvio(r) + empujePulso(r, rw)) * kv;
+        float b0 = r - dl;
+        float r1 = r + 1.0 / max(Rg, 1.0);
+        float b1 = r1 - (desvio(r1) + empujePulso(r1, rw)) * kv;
+        float huella = clamp(abs(b1 - b0) * Rg, 1.0, 14.0) - 1.0;
+        vec2 dir = s / max(r, 0.001);
+        for (int i = 0; i < 5; i++) cap += muestra(dir * (b0 * Rg + (float(i) - 2.0) * 0.25 * huella));
+        cap *= 0.2;
+        float cerca = exp(-max(r - 1.0, 0.0) * 1.45) * kv;
+        float anillo = exp(-pow((r - LENTE_TE) / 0.22, 2.0)) * kv;
+        float lum = dot(cap, vec3(0.2126, 0.7152, 0.0722));
+        vec3 shift = mix(vec3(1.0), vec3(0.72, 0.94, 1.40), clamp(cerca * 0.85 + anillo * 0.25, 0.0, 1.0));
+        cap = cap * shift * (1.0 + cerca * (0.48 + 0.32 * pulse) + anillo * 0.16)
+            + vec3(0.18, 0.38, 0.70) * lum * (cerca * 0.52 + anillo * 0.15);
+        a = lente * sm(0.5, 3.0, abs(dl) * Rg) * b;
+    }
+    vec3 fondo = cielo(p, 1.5 * R, -1.0, -1.0 - 3.0 * pulse) * vis * 0.8 * (1.0 - a);
+    rgb += (1.0 - d.a) * tr * (vec3(0.6, 0.74, 1.0) * vis * ((0.12 + 0.1 * en) * exp(-max(r - 0.9, 0.0) * 0.9) + 0.06 * exp(-max(r - 1.0, 0.0) * 0.3) * sm(9.0, 5.0, r)) + fondo);
     if (pulse > 0.0){
         float k = 1.0 - pulse;
         float w1 = 2.0 * U * pulse + 0.5;
@@ -147,7 +192,8 @@ void main(){
     if (closing > 0.0) rgb += vec3(1.0) * closing * exp(-r * r * (1.6 - closing)) * 0.9;
     rgb = 1.0 - exp(-rgb * 1.2);
     float nucleo = (1.0 - sm(0.84, 1.0, r)) * d.a * vis;
-    rgb = mix(rgb, vec3(1.0), nucleo);
-    float b = bordes(p);
-    fragColor = vec4(max((rgb + trama()) * b, 0.0), max(nucleo, d.a * vis * 0.35) * b) * qt_Opacity;
+    float paso = (1.0 - nucleo) * mix(1.0, tr, fuerza);
+    rgb = mix(rgb + paso * a * cap, vec3(1.0), nucleo);
+    float alfa = clamp(max(1.0 - paso * (1.0 - a), max(nucleo, d.a * vis * 0.35)), 0.0, 1.0);
+    fragColor = vec4(max((rgb + trama()) * b, 0.0), alfa * b) * qt_Opacity;
 }
