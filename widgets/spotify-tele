@@ -252,10 +252,44 @@ async function setVol(x) {
   await sleep(700);
 }
 function localDev() { return P.ConnectAPI.getState().devices.find(d => d.isLocal || d.id === "local_device"); }
+function resolveImgUrl(images) {
+  if (!Array.isArray(images) || !images.length) return "";
+  const pref = ["large", "xlarge", "standard", "small"];
+  let picked = null;
+  for (const lbl of pref) {
+    picked = images.find(x => x && x.label === lbl && x.url);
+    if (picked) break;
+  }
+  const raw = (picked || images.find(x => x && x.url) || {}).url || "";
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const img = raw.match(/^spotify:image:([A-Za-z0-9]+)$/);
+  if (img) return `https://i.scdn.co/image/${img[1]}`;
+  const mos = raw.match(/^spotify:mosaic:(.+)$/);
+  if (mos) {
+    const ids = mos[1].split(":").filter(Boolean).join("");
+    if (ids) return `https://mosaic.scdn.co/640/${ids}`;
+  }
+  return "";
+}
 async function myPlaylists() {
   const out = [];
   try {
-    const walk = items => { for (const it of items || []) { if (it.type === "playlist") out.push({nombre: it.name, uri: it.uri, tipo: "playlist", de: "tu biblioteca"}); if (it.items) walk(it.items); } };
+    const walk = items => {
+      for (const it of items || []) {
+        if (it.type === "playlist") {
+          out.push({
+            nombre: it.name,
+            uri: it.uri,
+            tipo: "playlist",
+            de: (it.owner && it.owner.displayName) || "tu biblioteca",
+            canciones_total: typeof it.totalLength === "number" ? it.totalLength : null,
+            imagen: resolveImgUrl(it.images)
+          });
+        }
+        if (it.items) walk(it.items);
+      }
+    };
     const root = await P.RootlistAPI.getContents({limit: 5000});
     walk(root.items);
   } catch (e) {}

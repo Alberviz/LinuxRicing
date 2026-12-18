@@ -109,6 +109,13 @@ game_off() {
             qs_st=$(qs -c caelestia ipc call gameMode isEnabled 2>/dev/null || echo "error")
             if [ "$qs_st" = "true" ]; then
                 qs -c caelestia ipc call gameMode disable >/dev/null 2>&1 || true
+            elif [ "$qs_st" = "false" ]; then
+                qs -c caelestia ipc call gameMode disable >/dev/null 2>&1 || true
+            fi
+        fi
+        if command -v hyprctl >/dev/null 2>&1; then
+            if hyprctl getoption decoration:rounding 2>/dev/null | grep -q "int: 0"; then
+                hyprctl reload >/dev/null 2>&1 || true
             fi
         fi
     fi

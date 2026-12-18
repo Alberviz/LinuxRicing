@@ -1,5 +1,7 @@
 # Tele en el sofá: pantalla de trabajo y escaparate
 
+> **Referencia canónica del backend unificado:** desde la unificación del Centro de Pantallas (`screens-ctl`), la arquitectura completa `Destino × Modo` (`tablet`, `hdmi`, `wifi`), el esquema `state.json`, la geometría persistente (`monitors-layout.json`) y la política de batería/ahorro están documentados en [SCREENS_SYSTEM.md](SCREENS_SYSTEM.md). Este documento detalla el flujo de uso de la Tele (atajos, escaparate y portales).
+
 Sistema completo para usar la tele conectada por HDMI (`HDMI-A-1` o cualquier monitor externo que no empiece por `eDP`) como pantalla de trabajo o visualización desde el sofá en Hyprland (configuración Lua) y Quickshell / Caelestia.
 
 ## Las 3 piezas principales

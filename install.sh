@@ -21,7 +21,7 @@
 #    configs/system/90-caelestia-wifi-powersave -> /etc/NetworkManager/dispatcher.d/ ; configs/system/wifi-powersave.conf -> /etc/NetworkManager/conf.d/
 #    widgets/escritorio-accion      -> ~/.local/bin/  (clics de las escenas: Olimpo, Maps, Spotify)
 #    configs/caelestia/escenas/*.{json,png} -> ~/.config/caelestia/escenas/ (escenas por fondo y sus primeros planos; docs/ESCRITORIO-ESCENAS.md)
-#    widgets/{gtasks,tasks-index,gym-health,desktop-deck-helper,display-selector,display-mode,magichome-control,lenovo-battery-control,spotify-autoupdate} -> ~/.local/bin/
+#    widgets/{gtasks,tasks-index,gym-health,desktop-deck-helper,display-selector,display-mode,magichome-control,lenovo-battery-control,spotify-autoupdate,spotify-reposo} -> ~/.local/bin/
 #    configs/applications/lenovo-battery-control.desktop -> ~/.local/share/applications/
 #    configs/udev/99-lenovo-conservation.rules -> /etc/udev/rules.d/  (manual, con sudo)
 #    rgb/{sync-rgb,argb-wave}.py     -> ~/.config/caelestia/
@@ -33,6 +33,7 @@
 #    widgets/warp                   -> ~/.local/bin/  (Warp: texto y archivos al móvil; docs/WARP.md)
 #    widgets/drag-watch             -> ~/.local/bin/  (vigilante de arrastres; portales de Quickshell, requiere grupo input)
 #    systemd/*.service              -> ~/.config/systemd/user/
+#    configs/refind/ + configs/system/{refind-sync,95-refind-sync.hook} -> /usr/local, /etc y ESP (sudo; configs/refind/instalar.sh, docs/REFIND.md)
 # ==============================================================================
 
 set -e
@@ -79,6 +80,8 @@ SELECTED_GTASKS=true
 SELECTED_SPICETIFY=true
 SELECTED_RGB=true
 SELECTED_LAPTOP_OPTS=false
+SELECTED_BOOT=false
+[ -x /usr/local/bin/refind-sync ] && SELECTED_BOOT=true
 
 if [ "$IS_LAPTOP" = true ]; then
     SELECTED_RGB=false
@@ -97,11 +100,12 @@ if command -v zenity >/dev/null 2>&1 && [ -n "$DISPLAY$WAYLAND_DISPLAY" ]; then
         TRUE "SPICE" "Spotify / Spicetify Auto-Sync con Material You" \
         $([ "$SELECTED_RGB" = true ] && echo "TRUE" || echo "FALSE") "RGB" "Control Hardware RGB (OpenRGB, MCHOSE, MagicHome, Akko)" \
         $([ "$SELECTED_LAPTOP_OPTS" = true ] && echo "TRUE" || echo "FALSE") "LAPTOP" "Optimizaciones de Portátil (Ahorro energía, gestos)" \
+        $([ "$SELECTED_BOOT" = true ] && echo "TRUE" || echo "FALSE") "BOOT" "Menú de arranque rEFInd con tema Gargantua (Secure Boot, sudo)" \
         --width=650 --height=400 --separator=":")
 
     if [ -n "$CHOICES" ]; then
         SELECTED_HYPR=false; SELECTED_CAELESTIA=false; SELECTED_WIDGETS=false
-        SELECTED_GTASKS=false; SELECTED_SPICETIFY=false; SELECTED_RGB=false; SELECTED_LAPTOP_OPTS=false
+        SELECTED_GTASKS=false; SELECTED_SPICETIFY=false; SELECTED_RGB=false; SELECTED_LAPTOP_OPTS=false; SELECTED_BOOT=false
         [[ "$CHOICES" =~ "HYPR" ]] && SELECTED_HYPR=true
         [[ "$CHOICES" =~ "CAEL" ]] && SELECTED_CAELESTIA=true
         [[ "$CHOICES" =~ "WIDG" ]] && SELECTED_WIDGETS=true
@@ -109,6 +113,7 @@ if command -v zenity >/dev/null 2>&1 && [ -n "$DISPLAY$WAYLAND_DISPLAY" ]; then
         [[ "$CHOICES" =~ "SPICE" ]] && SELECTED_SPICETIFY=true
         [[ "$CHOICES" =~ "RGB" ]] && SELECTED_RGB=true
         [[ "$CHOICES" =~ "LAPTOP" ]] && SELECTED_LAPTOP_OPTS=true
+        [[ "$CHOICES" =~ "BOOT" ]] && SELECTED_BOOT=true
     fi
 fi
 
@@ -119,7 +124,8 @@ echo -e " • Desktop Widgets:  $([ "$SELECTED_WIDGETS" = true ] && echo -e "${S
 echo -e " • Google Tasks:     $([ "$SELECTED_GTASKS" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")"
 echo -e " • Spicetify Sync:   $([ "$SELECTED_SPICETIFY" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")"
 echo -e " • RGB Hardware:     $([ "$SELECTED_RGB" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")"
-echo -e " • Laptop Opts:      $([ "$SELECTED_LAPTOP_OPTS" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")\n"
+echo -e " • Laptop Opts:      $([ "$SELECTED_LAPTOP_OPTS" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")"
+echo -e " • Arranque rEFInd:  $([ "$SELECTED_BOOT" = true ] && echo -e "${SUCCESS}SI${RESET}" || echo -e "${ERROR}NO${RESET}")\n"
 
 # Crear carpetas base
 mkdir -p "$HOME/.config" "$HOME/.local/bin" "$HOME/.cache"
@@ -201,11 +207,11 @@ if [ "$SELECTED_WIDGETS" = true ]; then
         echo -e "  ${SUCCESS}✔ Selector de pantallas (Win+P) instalado en ~/.local/bin${RESET}"
     fi
 
-    # 3d. Tele en el sofá y Escaparate (tele, tele-agent, tele-window, escaparate)
-    for bin in tele tele-agent tele-window escaparate; do
+    # 3d. Tele en el sofá, Centro de Pantallas y Escaparate
+    for bin in tele tele-agent tele-window escaparate screens-ctl caelestia-tablet-display; do
         if [ -f "$BASE_DIR/widgets/$bin" ]; then
-            cp -u "$BASE_DIR/widgets/$bin" "$HOME/.local/bin/$bin"
-            chmod +x "$HOME/.local/bin/$bin"
+            ln -sfn "$BASE_DIR/widgets/$bin" "$HOME/.local/bin/$bin"
+            chmod +x "$BASE_DIR/widgets/$bin"
         fi
     done
     if [ -f "$BASE_DIR/systemd/tele-watch.service" ]; then
@@ -283,6 +289,19 @@ if [ "$SELECTED_WIDGETS" = true ]; then
         if sudo install -m 0755 -o root -g root "$BASE_DIR/widgets/karere-wrapper" /usr/local/bin/karere 2>/dev/null; then
             echo -e "  ${SUCCESS}✔ /usr/local/bin/karere (wrapper de aislamiento dGPU para WhatsApp)${RESET}"
         fi
+    fi
+
+    # 3e1. Mantenimiento de disco (docs/ALMACENAMIENTO.md).
+    if command -v paccache >/dev/null 2>&1 && [ -f /etc/conf.d/pacman-contrib ]; then
+        sudo sed -i 's/^PACCACHE_ARGS=.*/PACCACHE_ARGS="-k1"/' /etc/conf.d/pacman-contrib
+        sudo systemctl enable --now paccache.timer
+    fi
+    if [ "$(findmnt -no FSTYPE /)" = "btrfs" ]; then
+        sudo systemctl enable --now 'btrfs-scrub@-.timer'
+        mountpoint -q /mnt/datos && sudo systemctl enable --now 'btrfs-scrub@mnt-datos.timer'
+    fi
+    if [ -f /etc/snapper/configs/root ]; then
+        sudo snapper -c root set-config NUMBER_LIMIT=5 NUMBER_LIMIT_IMPORTANT=2
     fi
 
     # 3e2. Docker bajo demanda (docs/BATERIA.md): solo arranca por socket y supabase no revive al reiniciar el demonio.
@@ -382,6 +401,10 @@ if [ -f "$BASE_DIR/widgets/spotify-autoupdate" ]; then
     cp -u "$BASE_DIR/widgets/spotify-autoupdate" "$HOME/.local/bin/spotify-autoupdate"
     chmod +x "$HOME/.local/bin/spotify-autoupdate"
     echo -e "  ${SUCCESS}✔ spotify-autoupdate instalado en ~/.local/bin${RESET}"
+    cp -u "$BASE_DIR/widgets/spotify-reposo" "$HOME/.local/bin/spotify-reposo"
+    chmod +x "$HOME/.local/bin/spotify-reposo"
+    cp -u "$BASE_DIR/widgets/karere-congelar" "$HOME/.local/bin/karere-congelar"
+    chmod +x "$HOME/.local/bin/karere-congelar"
 fi
 
 # 4d2. Enlazar caelestia-power-tweaks (lo lanza el servicio PowerSaving del shell al cambiar de batería/AC).
@@ -497,6 +520,10 @@ if [ "$SELECTED_RGB" = true ]; then
         fi
     done
 
+    if [ -f "$BASE_DIR/widgets/limpieza-disco" ]; then
+        install -m 0755 "$BASE_DIR/widgets/limpieza-disco" "$HOME/.local/bin/limpieza-disco"
+    fi
+
     # 6d. Unidades systemd de usuario
     if [ -d "$BASE_DIR/systemd" ]; then
         mkdir -p "$HOME/.config/systemd/user"
@@ -529,6 +556,9 @@ if [ "$SELECTED_RGB" = true ]; then
         # drag-watch: sin él los portales de arrastre no aparecen
         if [ -f "$BASE_DIR/widgets/drag-watch" ] && [ -f "$BASE_DIR/systemd/drag-watch.service" ]; then
             systemctl --user enable --now drag-watch.service 2>/dev/null || true
+        fi
+        if [ -f "$BASE_DIR/widgets/limpieza-disco" ]; then
+            systemctl --user enable --now limpieza-disco.timer 2>/dev/null || true
         fi
         # spotify-sync-youtube: timer para sincronizar playlists de YouTube periódicamente
         if [ -f "$BASE_DIR/systemd/spotify-sync-youtube.timer" ]; then
@@ -609,6 +639,11 @@ if [ "$SELECTED_RGB" = true ]; then
     echo -e "  ${SUCCESS}✔ Controladores RGB y batería instalados${RESET}"
 else
     echo -e "${WARNING}ℹ Componentes RGB omitidos para este dispositivo.${RESET}"
+fi
+
+if [ "$SELECTED_BOOT" = true ]; then
+    bash "$BASE_DIR/configs/refind/instalar.sh"
+    echo -e "  ${SUCCESS}✔ rEFInd desplegado y firmado (docs/REFIND.md)${RESET}"
 fi
 
 # Recargar Caelestia si está en ejecución

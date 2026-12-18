@@ -437,7 +437,7 @@ Scope {
                     target: card
                     property: "opacity"
                     to: 1
-                    duration: 220
+                    duration: PowerSaving.active ? 0 : 220
                 }
                 ParallelAnimation {
                     id: leave

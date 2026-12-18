@@ -34,7 +34,7 @@ Item {
             color: imp ? Qt.alpha(root.acc, 0.12) : (hov.hovered ? Qt.alpha(Colours.palette.m3onSurface, 0.06) : "transparent")
             Behavior on color {
                 ColorAnimation {
-                    duration: 150
+                    duration: PowerSaving.active ? 0 : 150
                 }
             }
 

@@ -23,16 +23,22 @@ En teclado (consola abierta): `Espacio`/`Intro` (A), `Retroceso` (B), `X` (Me gu
 
 ### 2. Biblioteca de playlists (`SpotifyLibrary.qml`)
 
-Vista a pantalla completa sobre un velo oscuro:
+Vista a pantalla completa sobre un velo oscuro con fondo sutil de la carátula seleccionada:
 
-- Lista las playlists personales obtenidas de `spotify-tele playlist listar` como tarjetas cuadradas en fila horizontal (portada si el CLI la aporta o degradado del acento con la inicial cuando no la hay).
+- Lista las playlists personales obtenidas de `spotify-tele playlist listar` con carátulas resueltas desde Spotify (`https://...`, `spotify:image:...` → `i.scdn.co/image/...`, `spotify:mosaic:...` → `mosaic.scdn.co/640/...`), número de canciones y propietario.
+- Incluye una barra de acciones directa bajo el carrusel (**Ver canciones**, **Aleatorio**, **Opciones**) y un menú emergente contextual (tecla `Start` / `☰` o botón **Opciones**) con reproducir en aleatorio, reproducir en orden, ver canciones e ir a la cola.
+- Dentro de una playlist, la cabecera muestra la carátula (96×96), metadatos y botones directos de **Aleatorio** y **En orden**.
 - Si Spotify no está abierto al abrir la Biblioteca, muestra un aviso legible con **A** para abrir Spotify y cargar las playlists sin bloquear la interfaz.
 
 | Botón | Acción |
 |---|---|
 | **←** / **→** | Moverse por las playlists |
-| **A** / **Start** | Poner la playlist seleccionada (`spotify-tele poner "<uri>" --tipo playlist --donde actual`) o abrir Spotify |
-| **B** / **Y** / **Home** | Volver al menú |
+| **A** | Ver canciones de la playlist seleccionada o abrir Spotify |
+| **X** | Reproducir la playlist seleccionada en **aleatorio** (`--aleatorio`) |
+| **Start** (`☰`) | Abrir el menú contextual de la playlist |
+| **LB** / **RB** | Cambiar entre **Playlists** y **En cola** |
+| **Y** | Play/Pausa (en Playlists) o reproducir en aleatorio (dentro de una playlist) |
+| **B** / **Home** | Volver al menú |
 
 ### 3. Mini-reproductor durante el juego (`MusicHud.qml`)
 

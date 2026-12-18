@@ -88,7 +88,7 @@ ColumnLayout {
 
             Behavior on width {
                 NumberAnimation {
-                    duration: 700
+                    duration: PowerSaving.active ? 0 : 700
                     easing.type: Easing.OutCubic
                 }
             }

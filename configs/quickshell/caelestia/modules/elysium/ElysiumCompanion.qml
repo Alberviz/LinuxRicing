@@ -531,7 +531,7 @@ PanelWindow {
 
                                 Behavior on width {
                                     NumberAnimation {
-                                        duration: 600
+                                        duration: PowerSaving.active ? 0 : 600
                                     }
                                 }
                             }
@@ -765,7 +765,7 @@ PanelWindow {
 
                 Behavior on width {
                     NumberAnimation {
-                        duration: 600
+                        duration: PowerSaving.active ? 0 : 600
                         easing.type: Easing.OutCubic
                     }
                 }
@@ -790,7 +790,7 @@ PanelWindow {
 
         Behavior on color {
             ColorAnimation {
-                duration: 120
+                duration: PowerSaving.active ? 0 : 120
             }
         }
 

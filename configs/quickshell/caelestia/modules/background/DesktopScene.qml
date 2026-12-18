@@ -14,7 +14,7 @@ Item {
 
     Behavior on opacity {
         NumberAnimation {
-            duration: 1500
+            duration: PowerSaving.active ? 0 : 1500
             easing.type: Easing.InOutSine
         }
     }

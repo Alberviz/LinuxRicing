@@ -61,6 +61,7 @@ StyledRect {
     Component.onCompleted: {
         Cast.observers++;
         Cast.refresh();
+        Cast.scan();
         if (mirroring)
             Cast.mirrorOptions();
     }

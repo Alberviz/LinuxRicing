@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caelestia Morph · Arquitectura Unificada de Pantallas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+      --canvas-bg: #0c090d;
+      --canvas-surface: #161217;
+      --canvas-border: rgba(255, 255, 255, 0.09);
+      --canvas-text: #f5eef3;
+      --canvas-muted: #bfb1bc;
+
+      --m3-bg: #171316;
+      --m3-surface: #211c20;
+      --m3-surface-high: #2c252a;
+      --m3-surface-highest: #382f36;
+      --m3-outline: rgba(242, 224, 237, 0.11);
+      --m3-outline-strong: rgba(242, 224, 237, 0.22);
+      --m3-on-surface: #f5ecf2;
+      --m3-on-surface-var: #c4b5c0;
+      --m3-primary: #ebb4d7;
+      --m3-on-primary: #3b1930;
+      --m3-primary-container: #512b45;
+      --m3-on-primary-container: #ffd8ee;
+      --m3-secondary-container: #3a2d36;
+      --m3-on-secondary-container: #e8d5e1;
+      --m3-tertiary: #f3be9d;
+      --m3-tertiary-container: #523320;
+      --m3-on-tertiary-container: #ffdbc7;
+      --m3-error: #f28b82;
+      --m3-on-error: #440e0b;
+      --m3-ok: #a6dba8;
+      --m3-ok-container: #1f3c24;
+      --m3-glow: rgba(235, 180, 215, 0.14);
+    }
+
+    [data-palette="amber"] {
+      --canvas-bg: #0c0a08;
+      --canvas-surface: #161310;
+      --m3-bg: #161310;
+      --m3-surface: #211d18;
+      --m3-surface-high: #2c261f;
+      --m3-surface-highest: #393128;
+      --m3-on-surface: #f5eee6;
+      --m3-on-surface-var: #c7baa9;
+      --m3-primary: #f2be7a;
+      --m3-on-primary: #3d2404;
+      --m3-primary-container: #57370e;
+      --m3-on-primary-container: #ffddb3;
+      --m3-secondary-container: #382f25;
+      --m3-on-secondary-container: #eadcc9;
+      --m3-tertiary: #b7d2a4;
+      --m3-tertiary-container: #2e4324;
+      --m3-on-tertiary-container: #d8f2c5;
+      --m3-glow: rgba(242, 190, 122, 0.14);
+    }
+
+    [data-palette="cyan"] {
+      --canvas-bg: #080b0e;
+      --canvas-surface: #10151a;
+      --m3-bg: #10151a;
+      --m3-surface: #182027;
+      --m3-surface-high: #222d37;
+      --m3-surface-highest: #2c3a46;
+      --m3-on-surface: #eaf3f9;
+      --m3-on-surface-var: #abc0cf;
+      --m3-primary: #8fd4f2;
+      --m3-on-primary: #062b3b;
+      --m3-primary-container: #154257;
+      --m3-on-primary-container: #c7ecff;
+      --m3-secondary-container: #24333d;
+      --m3-on-secondary-container: #d3e5f0;
+      --m3-tertiary: #d4b9f2;
+      --m3-tertiary-container: #3e2b54;
+      --m3-on-tertiary-container: #eddfff;
+      --m3-glow: rgba(143, 212, 242, 0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    ::selection {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--canvas-bg);
+      background-image: radial-gradient(960px 540px at 22% -10%, var(--m3-glow), transparent 64%);
+      color: var(--canvas-text);
+      font-family: "Outfit", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.4;
+      padding-bottom: 64px;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--m3-primary);
+      outline-offset: 2px;
+    }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      display: inline-block;
+      flex-shrink: 0;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .icon-sm { width: 15px; height: 15px; }
+    .icon-xs { width: 13px; height: 13px; }
+    .icon-lg { width: 20px; height: 20px; }
+
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pressable {
+      transition: transform 140ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out), border-color 180ms var(--ease-out), border-radius 240ms var(--ease-spring);
+    }
+
+    .pressable:active {
+      transform: scale(0.97);
+    }
+
+    /* ── Barra superior del workbench ── */
+    .studio-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 26px;
+      background: color-mix(in oklab, var(--canvas-bg) 84%, transparent);
+      backdrop-filter: blur(18px) saturate(140%);
+      border-bottom: 1px solid var(--canvas-border);
+    }
+
+    .studio-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .studio-brand h1 {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .studio-brand span {
+      font-size: 12.5px;
+      color: var(--canvas-muted);
+    }
+
+    .studio-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      background: var(--canvas-surface);
+      border: 1px solid var(--canvas-border);
+      border-radius: 999px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--canvas-muted);
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .seg-btn:hover { color: var(--canvas-text); }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--m3-surface-highest);
+      color: var(--m3-on-surface);
+    }
+
+    .swatch-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      display: inline-block;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    /* ── Escenario principal ── */
+    .stage {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 26px 24px 0;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 392px));
+      justify-content: center;
+      gap: 26px;
+      align-items: start;
+    }
+
+    .compare-grid[data-focus="M1"],
+    .compare-grid[data-focus="M3"] {
+      grid-template-columns: minmax(0, 392px) minmax(0, 440px);
+      gap: 32px;
+    }
+
+    .compare-grid[data-focus="M2"] {
+      grid-template-columns: minmax(0, 770px) minmax(0, 380px);
+      gap: 28px;
+    }
+
+    .variant-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .variant-col.is-hidden { display: none; }
+
+    .variant-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 0 6px;
+    }
+
+    .variant-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .variant-tag {
+      font-size: 12px;
+      color: var(--canvas-muted);
+    }
+
+    .variant-caption {
+      font-size: 12.5px;
+      color: var(--canvas-muted);
+      padding: 0 6px;
+      line-height: 1.5;
+    }
+
+    .focus-notes {
+      display: none;
+      background: var(--canvas-surface);
+      border: 1px solid var(--canvas-border);
+      border-radius: 24px;
+      padding: 24px;
+      margin-top: 32px;
+    }
+
+    .compare-grid:not([data-focus="all"]) .focus-notes {
+      display: block;
+    }
+
+    .focus-notes h2 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .focus-notes p {
+      font-size: 13.5px;
+      color: var(--canvas-muted);
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+
+    .focus-notes ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .focus-notes li {
+      font-size: 13px;
+      color: var(--m3-on-surface);
+      padding-left: 16px;
+      position: relative;
+      line-height: 1.5;
+    }
+
+    .focus-notes li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 7px;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--m3-primary);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       SISTEMA MORPH COMÚN (Caelestia M3 Expressive)
+       ═══════════════════════════════════════════════════════════════ */
+    .morph-shell {
+      width: 392px;
+      background: var(--m3-bg);
+      border: 1px solid var(--m3-outline);
+      border-radius: 30px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.5);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .m-hero-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .m-hero-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 26px;
+      background: var(--m3-surface);
+      text-align: left;
+      min-height: 58px;
+    }
+
+    .m-hero-pill:hover { background: var(--m3-surface-high); }
+
+    .m-hero-pill.is-on {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      border-radius: 16px;
+    }
+
+    .m-hero-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .m-hero-sub {
+      font-size: 11px;
+      color: var(--m3-on-surface-var);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .m-hero-pill.is-on .m-hero-sub {
+      color: color-mix(in oklab, var(--m3-on-primary) 78%, transparent);
+    }
+
+    .m-toggle-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+    }
+
+    .m-icon-btn {
+      height: 44px;
+      border-radius: 999px;
+      background: var(--m3-surface);
+      color: var(--m3-on-surface-var);
+      display: grid;
+      place-items: center;
+    }
+
+    .m-icon-btn:hover {
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+    }
+
+    .m-icon-btn.is-on {
+      border-radius: 14px;
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+    }
+
+    .m-capsule {
+      background: var(--m3-surface);
+      border-radius: 24px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .m-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      background: var(--m3-secondary-container);
+      color: var(--m3-on-secondary-container);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: border-radius 240ms var(--ease-spring), background-color 180ms var(--ease-out);
+    }
+
+    .m-avatar.is-live {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      border-radius: 13px;
+    }
+
+    .m-chip {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+      font-size: 11.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .m-chip:hover { background: var(--m3-surface-highest); }
+
+    .m-chip.is-on {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      border-radius: 11px;
+    }
+
+    .m-chip.is-tonal {
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+      border-radius: 11px;
+    }
+
+    .m-chip.is-danger {
+      color: var(--m3-error);
+    }
+
+    .m-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--m3-outline-strong);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .m-dot.is-live { background: var(--m3-primary); }
+    .m-dot.is-ok { background: var(--m3-ok); }
+
+    /* Atmósfera + Energía (con planes de energía + 100%) */
+    .m-atmo-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .m-atmo-capsule {
+      background: var(--m3-surface);
+      border-radius: 22px;
+      padding: 5px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .m-atmo-btn {
+      padding: 8px 4px;
+      border-radius: 17px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--m3-on-surface-var);
+    }
+
+    .m-atmo-btn:hover { color: var(--m3-on-surface); }
+
+    .m-atmo-btn.is-on {
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+      border-radius: 14px;
+    }
+
+    .m-energy-capsule {
+      background: var(--m3-surface);
+      border-radius: 22px;
+      padding: 5px;
+      display: flex;
+      gap: 4px;
+      align-items: stretch;
+    }
+
+    .m-energy-btn {
+      min-width: 58px;
+      padding: 7px 8px;
+      border-radius: 17px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--m3-on-surface-var);
+    }
+
+    .m-energy-btn:hover {
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+    }
+
+    .m-energy-btn.is-boost {
+      background: var(--m3-tertiary-container);
+      color: var(--m3-on-tertiary-container);
+      border-radius: 14px;
+    }
+
+    /* Dock grabación */
+    .m-dock-rec {
+      background: var(--m3-surface);
+      border-radius: 24px;
+      padding: 8px 10px 8px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .m-dock-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .m-rec-cta {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .m-rec-cta.is-live {
+      background: var(--m3-error);
+      color: var(--m3-on-error);
+      border-radius: 11px;
+    }
+
+    /* Mini reproductor Chromecast */
+    .m-player {
+      padding: 10px 11px;
+      border-radius: 16px;
+      background: var(--m3-surface-high);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .m-player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .m-progress {
+      height: 4px;
+      border-radius: 999px;
+      background: var(--m3-bg);
+      overflow: hidden;
+    }
+
+    .m-progress-fill {
+      width: 42%;
+      height: 100%;
+      background: var(--m3-primary);
+      border-radius: 999px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       VARIANTE M1 — SUB-VISTA DESLIZANTE (DRILL-IN EN EL MISMO POP-UP)
+       ═══════════════════════════════════════════════════════════════ */
+    .m1-viewport {
+      overflow: hidden;
+      border-radius: 20px;
+    }
+
+    .m1-track {
+      display: flex;
+      width: 200%;
+      transition: transform 300ms var(--ease-spring);
+    }
+
+    .m1-track.in-sub {
+      transform: translateX(-50%);
+    }
+
+    .m1-pane {
+      width: 50%;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .m1-summary-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .m1-dest-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .m1-dest-pill {
+      padding: 9px 8px;
+      border-radius: 16px;
+      background: var(--m3-surface-high);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      text-align: left;
+    }
+
+    .m1-dest-pill:hover { background: var(--m3-surface-highest); }
+
+    .m1-dest-pill.is-live {
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+      border-radius: 13px;
+    }
+
+    .m1-dest-pill.is-off {
+      opacity: 0.6;
+    }
+
+    .m1-sub-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 2px 4px;
+    }
+
+    .m1-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px 6px 8px;
+      border-radius: 999px;
+      background: var(--m3-surface);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .m1-back-btn:hover { background: var(--m3-surface-high); }
+
+    .m-dest-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .m-dest-card {
+      padding: 10px 9px;
+      border-radius: 18px;
+      background: var(--m3-surface);
+      border: 1.5px solid transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      text-align: left;
+    }
+
+    .m-dest-card:hover { background: var(--m3-surface-high); }
+
+    .m-dest-card.is-selected {
+      border-color: var(--m3-primary);
+      background: var(--m3-surface-high);
+      border-radius: 14px;
+    }
+
+    .m-dest-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .m-mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .m-mode-tile {
+      padding: 11px 12px;
+      border-radius: 18px;
+      background: var(--m3-surface-high);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      text-align: left;
+    }
+
+    .m-mode-tile:hover { background: var(--m3-surface-highest); }
+
+    .m-mode-tile.is-on {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      border-radius: 13px;
+    }
+
+    .m-mode-tile.is-on .m-tile-desc {
+      color: color-mix(in oklab, var(--m3-on-primary) 78%, transparent);
+    }
+
+    .m-tile-desc {
+      font-size: 11px;
+      color: var(--m3-on-surface-var);
+      line-height: 1.3;
+    }
+
+    .m-portal-note {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 15px;
+      background: var(--m3-bg);
+      font-size: 11.5px;
+      color: var(--m3-on-surface-var);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       VARIANTE M2 — ALA LATERAL DESPLEGABLE (SPLIT POP-UP)
+       ═══════════════════════════════════════════════════════════════ */
+    .m2-assembly {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      position: relative;
+    }
+
+    .m2-wing-wrap {
+      width: 364px;
+      flex-shrink: 0;
+      display: none;
+    }
+
+    .m2-wing-wrap.is-open {
+      display: block;
+      animation: wingIn 240ms var(--ease-spring);
+    }
+
+    @keyframes wingIn {
+      from { opacity: 0; transform: translateX(14px) scale(0.97); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+
+    .m2-wing {
+      width: 364px;
+      background: var(--m3-bg);
+      border: 1px solid var(--m3-outline-strong);
+      border-radius: 30px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.5);
+    }
+
+    .m2-stage-map {
+      background: var(--m3-surface);
+      border-radius: 20px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .m2-screens-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 6px 0;
+    }
+
+    .m2-scr-box {
+      border-radius: 10px;
+      border: 1.5px solid var(--m3-outline-strong);
+      background: var(--m3-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--m3-on-surface-var);
+      transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .m2-scr-box.is-laptop {
+      width: 96px;
+      height: 58px;
+      border-color: var(--m3-outline-strong);
+      color: var(--m3-on-surface);
+    }
+
+    .m2-scr-box.is-tablet {
+      width: 64px;
+      height: 46px;
+    }
+
+    .m2-scr-box.is-tv {
+      width: 108px;
+      height: 64px;
+    }
+
+    .m2-scr-box.is-active {
+      border-color: var(--m3-primary);
+      background: color-mix(in oklab, var(--m3-primary) 16%, var(--m3-bg));
+      color: var(--m3-primary);
+    }
+
+    .m2-scr-box.is-selected {
+      box-shadow: 0 0 0 2px var(--m3-primary);
+    }
+
+    .m2-compact-hint {
+      font-size: 11.5px;
+      color: var(--m3-on-surface-var);
+      padding: 8px 11px;
+      border-radius: 14px;
+      background: var(--m3-surface-high);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       VARIANTE M3 — CÁPSULA CAMALEÓN INLINE (0 NAVEGACIÓN)
+       ═══════════════════════════════════════════════════════════════ */
+    .m3-seg-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--m3-bg);
+      padding: 4px;
+      border-radius: 18px;
+    }
+
+    .m3-seg-tab {
+      height: 36px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--m3-on-surface-var);
+    }
+
+    .m3-seg-tab:hover { color: var(--m3-on-surface); }
+
+    .m3-seg-tab.is-selected {
+      background: var(--m3-surface-highest);
+      color: var(--m3-on-surface);
+    }
+
+    .m3-mode-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .m3-mode-pill {
+      height: 36px;
+      border-radius: 999px;
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .m3-mode-pill:hover { background: var(--m3-surface-highest); }
+
+    .m3-mode-pill.is-on {
+      border-radius: 12px;
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+    }
+
+    .m-collapse {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 240ms var(--ease-out), opacity 180ms var(--ease-out);
+    }
+
+    .m-collapse.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    .m-collapse-inner { overflow: hidden; }
+
+    .toast-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      background: var(--m3-surface-highest);
+      color: var(--m3-on-surface);
+      border: 1px solid var(--m3-outline-strong);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out);
+      z-index: 60;
+    }
+
+    .toast-bar.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 1280px) {
+      .compare-grid {
+        grid-template-columns: repeat(auto-fit, minmax(360px, 392px));
+      }
+      .compare-grid[data-focus="M1"],
+      .compare-grid[data-focus="M2"],
+      .compare-grid[data-focus="M3"] {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+      .m2-assembly {
+        flex-direction: column-reverse;
+        align-items: center;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (forced-colors: active) {
+      .morph-shell, .m2-wing, .m-hero-pill, .m-capsule, .m-dest-card {
+        border: 1px solid CanvasText;
+      }
+      .is-on, .is-live, .is-selected {
+        outline: 2px solid Highlight;
+      }
+    }
+  </style>
+</head>
+<body data-palette="mauve">
+
+  <header class="studio-bar">
+    <div class="studio-brand">
+      <h1>Caelestia Morph · Pantallas Unificadas</h1>
+      <span>Sin Keep awake · Tablet + HDMI + Wi-Fi + Portales</span>
+    </div>
+
+    <div class="studio-controls">
+      <div class="seg-group" role="group" aria-label="Vista">
+        <button class="seg-btn" data-view="all" aria-pressed="true">Comparar 3</button>
+        <button class="seg-btn" data-view="M1" aria-pressed="false">M1 · Sub-vista</button>
+        <button class="seg-btn" data-view="M2" aria-pressed="false">M2 · Ala lateral</button>
+        <button class="seg-btn" data-view="M3" aria-pressed="false">M3 · Camaleón</button>
+      </div>
+
+      <div class="seg-group" role="group" aria-label="Escenario">
+        <button class="seg-btn" data-scene="idle" aria-pressed="true">Reposo</button>
+        <button class="seg-btn" data-scene="tablet" aria-pressed="false">Tablet + Comedor</button>
+        <button class="seg-btn" data-scene="hdmi" aria-pressed="false">HDMI Agentes</button>
+        <button class="seg-btn" data-scene="casting" aria-pressed="false">Vídeo en Tele</button>
+      </div>
+
+      <div class="seg-group" role="group" aria-label="Paleta">
+        <button class="seg-btn" data-pal="mauve" aria-pressed="true"><span class="swatch-dot" style="background:#ebb4d7"></span>Malva</button>
+        <button class="seg-btn" data-pal="amber" aria-pressed="false"><span class="swatch-dot" style="background:#f2be7a"></span>Cosmos</button>
+        <button class="seg-btn" data-pal="cyan" aria-pressed="false"><span class="swatch-dot" style="background:#8fd4f2"></span>Noche</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="compare-grid" id="stageGrid" data-focus="all">
+
+      <section class="variant-col" data-variant="M1">
+        <div class="variant-meta">
+          <span class="variant-title">M1 · Sub-vista en el mismo pop-up</span>
+          <span class="variant-tag">Drill-in limpio</span>
+        </div>
+        <div class="morph-shell" id="mountM1"></div>
+        <p class="variant-caption">Pulsa «Pantallas ›» o cualquiera de los 3 destinos para deslizar el panel entero al centro de Pantallas sin ensanchar el pop-up.</p>
+      </section>
+
+      <section class="variant-col" data-variant="M2">
+        <div class="variant-meta">
+          <span class="variant-title">M2 · Ala lateral desplegable</span>
+          <span class="variant-tag">Split en 1920px</span>
+        </div>
+        <div class="m2-assembly" id="mountM2"></div>
+        <p class="variant-caption">Un clic en «Abrir centro» (o en el modo Foco M2) saca un ala Morph a la izquierda con mapa de monitores sin tapar los toggles principales.</p>
+      </section>
+
+      <section class="variant-col" data-variant="M3">
+        <div class="variant-meta">
+          <span class="variant-title">M3 · Cápsula Camaleón Inline</span>
+          <span class="variant-tag">0 navegación</span>
+        </div>
+        <div class="morph-shell" id="mountM3"></div>
+        <p class="variant-caption">Sin sub-menús ni alas: las 3 pestañas (Tablet · HDMI · Wi-Fi) transforman la cápsula in-place con sus modos y acciones específicas.</p>
+      </section>
+
+      <aside class="focus-notes" id="focusNotes"></aside>
+    </div>
+  </main>
+
+  <div class="toast-bar" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const ICONS = {
+      wifi: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',
+      bluetooth: '<polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/>',
+      mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+      spark: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+      key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+      gamepad: '<line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>',
+      tablet: '<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+      bellOff: '<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line x1="2" y1="2" x2="22" y2="22"/>',
+      bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>',
+      tv: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+      hdmi: '<path d="M22 9a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2v3a2 2 0 0 0 .6 1.4l1.8 1.8a2 2 0 0 0 1.4.6h12.4a2 2 0 0 0 1.4-.6l1.8-1.8A2 2 0 0 0 22 12Z"/><line x1="6" y1="11" x2="18" y2="11"/>',
+      cast: '<path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" y1="20" x2="2.01" y2="20"/>',
+      monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+      bot: '<rect width="18" height="12" x="3" y="8" rx="2"/><path d="M12 8V4H8"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M9 13v2"/><path d="M15 13v2"/>',
+      slides: '<rect width="18" height="12" x="3" y="4" rx="2"/><polygon points="10 8 15 10 10 12 10 8"/><line x1="7" y1="20" x2="17" y2="20"/>',
+      link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+      folder: '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
+      play: '<polygon points="6 4 20 12 6 20 6 4"/>',
+      pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+      stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+      power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+      orbit: '<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-24 12 12)"/>',
+      layout: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>',
+      image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+      bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+      record: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
+      list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+      touch: '<path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+      chevronRight: '<polyline points="9 18 15 12 9 6"/>',
+      chevronLeft: '<polyline points="15 18 9 12 15 6"/>',
+      sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+      portal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+      sendWin: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
+    };
+
+    function ic(name, cls = "") {
+      return `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+    }
+
+    const state = {
+      toggles: {
+        wifi: true,
+        bluetooth: true,
+        mic: true,
+        laura: false,
+        game: false,
+        vpn: true,
+        dnd: false,
+        leds: true
+      },
+      m1InSub: false,
+      m2WingOpen: false,
+      selectedDest: "wifi",
+      wifiDevice: "Comedor",
+      wifiQuality: "Auto",
+      wifiTuningOpen: false,
+      destinations: {
+        tablet: { available: true, mode: null, side: "Izquierda" },
+        hdmi: { available: true, mode: null, name: "SyncMaster" },
+        wifi: { available: true, mode: null, casting: false, playing: true, castTitle: "Dune.Part.Two.2160p.mkv" }
+      },
+      interacting: false,
+      desktopMode: "cosmos",
+      powerProfile: "balance",
+      boost100: false,
+      recording: false,
+      recPaused: false,
+      recSeconds: 42,
+      recMode: "Pantalla"
+    };
+
+    const MODE_META = {
+      personal: { label: "Personal", icon: "monitor", desc: "Monitor extendido normal" },
+      agents: { label: "Agentes", icon: "bot", desc: "Espacio para pruebas IA" },
+      gaming: { label: "Juegos", icon: "gamepad", desc: "Lanzar Elysium / sofá" },
+      escaparate: { label: "Escaparate", icon: "slides", desc: "Reloj, Olimpo o loop" }
+    };
+
+    const NOTES = {
+      M1: {
+        title: "M1 · Sub-vista en el mismo pop-up",
+        desc: "El panel principal se mantiene siempre en 392px y ultracompacto. Al tocar «Pantallas» (o un destino), todo el interior se desliza horizontalmente hacia una pantalla dedicada con respiración de sobra para gestionar Tablet, HDMI y Wi-Fi.",
+        points: [
+          "Cero recarga visual en reposo: en el día a día solo ves una cápsula limpia con 3 pastillas de estado rápido (Tablet, HDMI, Wi-Fi).",
+          "Dentro de la sub-vista caben todos los modos (Personal, Agentes, Juegos, Escaparate), la barra de enviar enlace/archivo, los ajustes de calidad Wi-Fi (absorbiendo el viejo drawer Proyectar) y el estado de los Portales (agujeros negros).",
+          "En QML se implementa limpísimo con un StackView o un Swipe/slide de dos bloques sin crear ventanas nuevas ni pelearse con bordes de Hyprland."
+        ]
+      },
+      M2: {
+        title: "M2 · Ala lateral desplegable (Split)",
+        desc: "Aprovecha el ancho real del portátil (1920px): el panel principal nunca se tapa y, cuando abres el centro de Pantallas, brota un ala Morph a su izquierda con un diagrama vivo de tus monitores.",
+        points: [
+          "El diagrama visual (Tablet ← Portátil → HDMI / Comedor) deja clarísimo al instante qué está encendido a la vez (p. ej. Tablet en Personal + Comedor reproduciendo vídeo).",
+          "Ideal cuando estás configurando pantallas y a la vez quieres encender Modo Juego, silenciar el micro o cambiar el perfil de energía sin volver atrás.",
+          "En reposo ocupa exactamente lo mismo que M1; el ala solo existe cuando la abres."
+        ]
+      },
+      M3: {
+        title: "M3 · Cápsula Camaleón Inline",
+        desc: "Todo ocurre en un único nivel sin cambiar de pantalla ni abrir paneles extra. Arriba de la cápsula de Pantallas hay 3 pestañas (Tablet · HDMI · Wi-Fi) con punto de estado vivo.",
+        points: [
+          "Cero clics de navegación: cambias de destino en 1 toque y ves sus modos y acciones directamente debajo.",
+          "Un punto luminoso en cada pestaña te avisa si otro destino está activo en segundo plano.",
+          "Trade-off: tiene algo menos de sitio para textos descriptivos o ajustes avanzados de calidad, que van plegados tras un icono."
+        ]
+      }
+    };
+
+    let toastTimer = null;
+    let recTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    function fmtTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = String(sec % 60).padStart(2, "0");
+      return `${String(m).padStart(2, "0")}:${s}`;
+    }
+
+    function destStatusText(k) {
+      const d = state.destinations[k];
+      if (k === "wifi" && d.casting) return "Vídeo activo";
+      if (d.mode) return MODE_META[d.mode].label;
+      if (!d.available) return "Sin conexión";
+      if (k === "tablet") return "Apagada";
+      if (k === "hdmi") return "Listo";
+      return state.wifiDevice;
+    }
+
+    function isDestLive(k) {
+      const d = state.destinations[k];
+      return Boolean(d.mode || (k === "wifi" && d.casting));
+    }
+
+    function screensSummary() {
+      const active = [];
+      if (isDestLive("tablet")) active.push(`Tablet · ${destStatusText("tablet")}`);
+      if (isDestLive("hdmi")) active.push(`HDMI · ${destStatusText("hdmi")}`);
+      if (isDestLive("wifi")) active.push(`${state.wifiDevice} · ${destStatusText("wifi")}`);
+      if (!active.length) return `Todo listo · ${state.wifiDevice} y HDMI`;
+      return active.join(" + ");
+    }
+
+    function renderCommonTop() {
+      const t = state.toggles;
+      return `
+        <div class="m-hero-grid">
+          <button class="m-hero-pill pressable ${t.wifi ? "is-on" : ""}" data-act="toggle" data-k="wifi">
+            ${ic("wifi")}
+            <div style="min-width:0;">
+              <div class="m-hero-label">Wi-Fi</div>
+              <div class="m-hero-sub">${t.wifi ? "AGH-5G" : "Apagado"}</div>
+            </div>
+          </button>
+          <button class="m-hero-pill pressable ${t.bluetooth ? "is-on" : ""}" data-act="toggle" data-k="bluetooth">
+            ${ic("bluetooth")}
+            <div style="min-width:0;">
+              <div class="m-hero-label">Bluetooth</div>
+              <div class="m-hero-sub">${t.bluetooth ? "MCHOSE · Sony" : "Apagado"}</div>
+            </div>
+          </button>
+          <button class="m-hero-pill pressable ${t.laura ? "is-on" : ""}" data-act="toggle" data-k="laura">
+            ${ic("spark")}
+            <div style="min-width:0;">
+              <div class="m-hero-label">Laura</div>
+              <div class="m-hero-sub">${t.laura ? "Escuchando" : "En espera"}</div>
+            </div>
+          </button>
+          <button class="m-hero-pill pressable ${t.mic ? "is-on" : ""}" data-act="toggle" data-k="mic">
+            ${ic("mic")}
+            <div style="min-width:0;">
+              <div class="m-hero-label">Micrófono</div>
+              <div class="m-hero-sub">${t.mic ? "Activo" : "Silenciado"}</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="m-toggle-row">
+          <button class="m-icon-btn pressable ${t.game ? "is-on" : ""}" data-act="toggle" data-k="game" title="Modo Juego">${ic("gamepad")}</button>
+          <button class="m-icon-btn pressable ${t.vpn ? "is-on" : ""}" data-act="toggle" data-k="vpn" title="VPN">${ic("key")}</button>
+          <button class="m-icon-btn pressable ${t.dnd ? "is-on" : ""}" data-act="toggle" data-k="dnd" title="No molestar">${ic("bellOff")}</button>
+          <button class="m-icon-btn pressable ${t.leds ? "is-on" : ""}" data-act="toggle" data-k="leds" title="Luces MagicHome">${ic("bulb")}</button>
+          <button class="m-icon-btn pressable" data-act="toast" data-msg="Abriendo ajustes de Caelestia" title="Ajustes">${ic("settings")}</button>
+        </div>
+      `;
+    }
+
+    function renderCommonBottom() {
+      const pLabel = { saver: "Eco", balance: "Bal", perf: "Perf" }[state.powerProfile];
+      return `
+        <div class="m-atmo-row">
+          <div class="m-atmo-capsule">
+            <button class="m-atmo-btn pressable ${state.desktopMode === "cosmos" ? "is-on" : ""}" data-act="desktopMode" data-v="cosmos">${ic("orbit", "icon-sm")}<span>Cosmos</span></button>
+            <button class="m-atmo-btn pressable ${state.desktopMode === "escritorio" ? "is-on" : ""}" data-act="desktopMode" data-v="escritorio">${ic("layout", "icon-sm")}<span>Widgets</span></button>
+            <button class="m-atmo-btn pressable ${state.desktopMode === "limpio" ? "is-on" : ""}" data-act="desktopMode" data-v="limpio">${ic("image", "icon-sm")}<span>Limpio</span></button>
+          </div>
+          <div class="m-energy-capsule">
+            <button class="m-energy-btn pressable" data-act="cyclePower" title="Plan de energía">
+              ${ic("leaf", "icon-sm")}<span>${pLabel}</span>
+            </button>
+            <button class="m-energy-btn pressable ${state.boost100 ? "is-boost" : ""}" data-act="boost100" title="Cargar al 100% una vez">
+              ${ic("bolt", "icon-sm")}<span>${state.boost100 ? "100%" : "80%"}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="m-dock-rec">
+          <div class="m-dock-main">
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${state.recording ? `<span class="m-dot" style="background:var(--m3-error);"></span><span class="mono" style="font-size:13px;font-weight:600;">${fmtTime(state.recSeconds)}</span>` : `${ic("record", "icon-sm")}<span style="font-size:13px;font-weight:500;">Grabar · ${state.recMode}</span>`}
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;">
+              ${state.recording ? `
+                <button class="m-chip pressable" data-act="recPause">${ic(state.recPaused ? "play" : "pause", "icon-xs")}</button>
+                <button class="m-rec-cta is-live pressable" data-act="recStop">Parar</button>
+              ` : `
+                <button class="m-chip pressable" data-act="cycleRecMode" title="Cambiar modo">${ic("list", "icon-xs")}<span>2</span></button>
+                <button class="m-rec-cta pressable" data-act="recStart">REC</button>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMiniPlayer() {
+      const w = state.destinations.wifi;
+      if (!w.casting) return "";
+      return `
+        <div class="m-player">
+          <div class="m-player-row">
+            <div style="min-width:0;">
+              <div style="font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${w.castTitle}</div>
+              <div class="mono" style="font-size:10.5px;color:var(--m3-on-surface-var);">00:48:12 / 02:46:00 · ${state.wifiDevice}</div>
+            </div>
+            <div style="display:flex;gap:5px;flex-shrink:0;">
+              <button class="m-chip pressable" style="padding:0 9px;" data-act="castPlayPause">${ic(w.playing ? "pause" : "play", "icon-xs")}</button>
+              <button class="m-chip is-danger pressable" style="padding:0 9px;" data-act="castStop">${ic("stop", "icon-xs")}</button>
+            </div>
+          </div>
+          <div class="m-progress"><div class="m-progress-fill"></div></div>
+        </div>
+      `;
+    }
+
+    function renderDestDetail(destKey, compact = false) {
+      const d = state.destinations[destKey];
+      const modes = destKey === "tablet"
+        ? ["personal", "agents", "escaparate", "gaming"]
+        : ["personal", "agents", "gaming", "escaparate"];
+
+      const activeMode = d.mode;
+
+      let extraBlock = "";
+      if (destKey === "wifi") {
+        extraBlock = `
+          ${renderMiniPlayer()}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;gap:5px;">
+              ${["Comedor", "Family"].map(name => `
+                <button class="m-chip pressable ${state.wifiDevice === name ? "is-tonal" : ""}" data-act="wifiDevice" data-v="${name}">${name}</button>
+              `).join("")}
+            </div>
+            <div style="display:flex;gap:5px;">
+              <button class="m-chip pressable" data-act="castStart" title="Pegar URL o magnet">${ic("link", "icon-xs")}<span>Enlace</span></button>
+              <button class="m-chip pressable" data-act="castStart" title="Elegir archivo">${ic("folder", "icon-xs")}<span>Archivo</span></button>
+              <button class="m-chip pressable ${state.wifiTuningOpen ? "is-tonal" : ""}" style="padding:0 9px;" data-act="wifiTuning" title="Calidad y fuente">${ic("sliders", "icon-xs")}</button>
+            </div>
+          </div>
+          <div class="m-collapse ${state.wifiTuningOpen ? "is-open" : ""}">
+            <div class="m-collapse-inner">
+              <div style="margin-top:4px;padding:10px;border-radius:15px;background:var(--m3-bg);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;">
+                <span style="color:var(--m3-on-surface-var);">Espejo · Calidad</span>
+                <div style="display:flex;gap:4px;">
+                  ${["Auto", "1080p", "720p"].map(q => `
+                    <button class="m-chip pressable ${state.wifiQuality === q ? "is-on" : ""}" style="height:26px;padding:0 9px;font-size:11px;" data-act="wifiQuality" data-v="${q}">${q}</button>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+          ${!compact ? `
+            <div class="m-portal-note">
+              ${ic("portal", "icon-sm")}
+              <span>Portal derecho activo: arrastra cualquier vídeo o torrent al borde derecho para enviarlo a ${state.wifiDevice}.</span>
+            </div>
+          ` : ""}
+        `;
+      } else if (destKey === "hdmi") {
+        extraBlock = `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="m-chip pressable" style="flex:1;justify-content:center;" data-act="toast" data-msg="Ventana activa enviada a HDMI (Super+Shift+T)">${ic("sendWin", "icon-xs")}<span>Mandar ventana</span></button>
+            ${activeMode === "agents" ? `<button class="m-chip pressable ${state.interacting ? "is-on" : "is-tonal"}" style="flex:1;justify-content:center;" data-act="interact">${ic("touch", "icon-xs")}<span>${state.interacting ? "Devolver" : "Interactuar"}</span></button>` : ""}
+          </div>
+          ${!compact ? `
+            <div class="m-portal-note">
+              ${ic("portal", "icon-sm")}
+              <span>Portal inferior activo con HDMI: suelta vídeo o imagen abajo para abrirlo a pantalla completa en ${d.name}.</span>
+            </div>
+          ` : ""}
+        `;
+      } else {
+        extraBlock = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:11.5px;color:var(--m3-on-surface-var);">Posición virtual</span>
+            <div style="display:flex;gap:5px;">
+              ${["Izquierda", "Derecha", "Abajo"].map(side => `
+                <button class="m-chip pressable ${d.side === side ? "is-tonal" : ""}" style="height:28px;" data-act="tabletSide" data-v="${side}">${side}</button>
+              `).join("")}
+            </div>
+          </div>
+          ${activeMode === "agents" ? `
+            <button class="m-chip pressable ${state.interacting ? "is-on" : "is-tonal"}" style="justify-content:center;" data-act="interact">${ic("touch", "icon-xs")}<span>${state.interacting ? "Devolver control a Tablet" : "Interactuar con Tablet"}</span></button>
+          ` : ""}
+          ${!compact ? `
+            <div class="m-portal-note">
+              ${ic("portal", "icon-sm")}
+              <span>Monitor virtual Hyprland: comparte los mismos modos que HDMI y recibe archivos desde el portal superior.</span>
+            </div>
+          ` : ""}
+        `;
+      }
+
+      return `
+        <div class="m-capsule" style="gap:9px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="m-dot ${isDestLive(destKey) ? "is-live" : ""}"></span>
+              <span style="font-size:13.5px;font-weight:600;">${destKey === "tablet" ? "Tablet" : destKey === "hdmi" ? "HDMI · " + d.name : "Wi-Fi · " + state.wifiDevice}</span>
+            </div>
+            ${isDestLive(destKey) ? `<button class="m-chip is-danger pressable" data-act="destOff" data-dest="${destKey}">${ic("power", "icon-xs")}<span>Apagar</span></button>` : `<span style="font-size:11.5px;color:var(--m3-on-surface-var);">Elige un modo</span>`}
+          </div>
+
+          <div class="m-mode-grid">
+            ${modes.map(m => {
+              const meta = MODE_META[m];
+              const on = activeMode === m;
+              return `
+                <button class="m-mode-tile pressable ${on ? "is-on" : ""}" data-act="destMode" data-dest="${destKey}" data-mode="${m}">
+                  <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;">
+                    ${ic(meta.icon, "icon-sm")}<span>${meta.label}</span>
+                  </div>
+                  <div class="m-tile-desc">${meta.desc}</div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+
+          ${extraBlock}
+        </div>
+      `;
+    }
+
+    function renderM1() {
+      const mount = document.getElementById("mountM1");
+      const anyLive = isDestLive("tablet") || isDestLive("hdmi") || isDestLive("wifi");
+
+      mount.innerHTML = `
+        <div class="m1-viewport">
+          <div class="m1-track ${state.m1InSub ? "in-sub" : ""}">
+            <div class="m1-pane">
+              ${renderCommonTop()}
+
+              <div class="m-capsule">
+                <button class="m1-summary-trigger pressable" data-act="m1Open">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <span class="m-avatar ${anyLive ? "is-live" : ""}">${ic(anyLive ? "cast" : "tv")}</span>
+                    <div style="min-width:0;">
+                      <div style="font-size:14px;font-weight:600;line-height:1.2;">Pantallas</div>
+                      <div style="font-size:11.5px;color:var(--m3-on-surface-var);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${screensSummary()}</div>
+                    </div>
+                  </div>
+                  <span class="m-chip">${ic("chevronRight", "icon-xs")}</span>
+                </button>
+
+                <div class="m1-dest-strip">
+                  ${[
+                    { k: "tablet", label: "Tablet", icon: "tablet" },
+                    { k: "hdmi", label: "HDMI", icon: "hdmi" },
+                    { k: "wifi", label: "Wi-Fi", icon: "cast" }
+                  ].map(item => `
+                    <button class="m1-dest-pill pressable ${isDestLive(item.k) ? "is-live" : ""}" data-act="m1OpenDest" data-dest="${item.k}">
+                      <div style="width:100%;display:flex;align-items:center;justify-content:space-between;">
+                        ${ic(item.icon, "icon-sm")}
+                        <span class="m-dot ${isDestLive(item.k) ? "is-live" : ""}"></span>
+                      </div>
+                      <div>
+                        <div style="font-size:12px;font-weight:600;line-height:1.15;">${item.label}</div>
+                        <div style="font-size:10.5px;opacity:0.8;">${destStatusText(item.k)}</div>
+                      </div>
+                    </button>
+                  `).join("")}
+                </div>
+
+                ${renderMiniPlayer()}
+              </div>
+
+              ${renderCommonBottom()}
+            </div>
+
+            <div class="m1-pane">
+              <div class="m1-sub-head">
+                <button class="m1-back-btn pressable" data-act="m1Close">${ic("chevronLeft", "icon-sm")}<span>Pantallas</span></button>
+                <span style="font-size:11.5px;color:var(--m3-on-surface-var);">Destino × Modo</span>
+              </div>
+
+              <div class="m-dest-tabs">
+                ${[
+                  { k: "tablet", label: "Tablet", icon: "tablet" },
+                  { k: "hdmi", label: "HDMI", icon: "hdmi" },
+                  { k: "wifi", label: "Wi-Fi", icon: "cast" }
+                ].map(item => `
+                  <button class="m-dest-card pressable ${state.selectedDest === item.k ? "is-selected" : ""}" data-act="selectDest" data-dest="${item.k}">
+                    <div class="m-dest-card-top">
+                      ${ic(item.icon, "icon-sm")}
+                      <span class="m-dot ${isDestLive(item.k) ? "is-live" : ""}"></span>
+                    </div>
+                    <div style="font-size:12.5px;font-weight:600;line-height:1.15;">${item.label}</div>
+                    <div style="font-size:10.5px;color:var(--m3-on-surface-var);">${destStatusText(item.k)}</div>
+                  </button>
+                `).join("")}
+              </div>
+
+              ${renderDestDetail(state.selectedDest, false)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderM2() {
+      const mount = document.getElementById("mountM2");
+      const anyLive = isDestLive("tablet") || isDestLive("hdmi") || isDestLive("wifi");
+
+      mount.innerHTML = `
+        <div class="m2-wing-wrap ${state.m2WingOpen ? "is-open" : ""}">
+          <div class="m2-wing">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px;">
+              <div style="font-size:14.5px;font-weight:600;">Centro de Pantallas</div>
+              <button class="m-chip pressable" data-act="m2ToggleWing">Cerrar</button>
+            </div>
+
+            <div class="m2-stage-map">
+              <div style="font-size:11px;color:var(--m3-on-surface-var);display:flex;justify-content:space-between;">
+                <span>Topología activa</span>
+                <span>Pulsa una pantalla</span>
+              </div>
+              <div class="m2-screens-diagram">
+                <button class="m2-scr-box is-tablet pressable ${isDestLive("tablet") ? "is-active" : ""} ${state.selectedDest === "tablet" ? "is-selected" : ""}" data-act="selectDest" data-dest="tablet">
+                  ${ic("tablet", "icon-xs")}<span>Tablet</span>
+                </button>
+                <div class="m2-scr-box is-laptop">
+                  ${ic("monitor", "icon-sm")}<span>Portátil</span>
+                </div>
+                <button class="m2-scr-box is-tv pressable ${(isDestLive("hdmi") || isDestLive("wifi")) ? "is-active" : ""} ${(state.selectedDest === "hdmi" || state.selectedDest === "wifi") ? "is-selected" : ""}" data-act="selectDest" data-dest="${state.selectedDest === "hdmi" ? "wifi" : "hdmi"}">
+                  ${ic(state.selectedDest === "hdmi" ? "hdmi" : "cast", "icon-xs")}<span>${state.selectedDest === "hdmi" ? "HDMI" : state.wifiDevice}</span>
+                </button>
+              </div>
+              <div class="m3-seg-bar" style="padding:3px;">
+                ${[
+                  { k: "tablet", label: "Tablet" },
+                  { k: "hdmi", label: "HDMI" },
+                  { k: "wifi", label: "Wi-Fi" }
+                ].map(item => `
+                  <button class="m3-seg-tab pressable ${state.selectedDest === item.k ? "is-selected" : ""}" style="height:30px;font-size:11.5px;" data-act="selectDest" data-dest="${item.k}">
+                    <span class="m-dot ${isDestLive(item.k) ? "is-live" : ""}"></span><span>${item.label}</span>
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+
+            ${renderDestDetail(state.selectedDest, true)}
+          </div>
+        </div>
+
+        <div class="morph-shell">
+          ${renderCommonTop()}
+
+          <div class="m-capsule">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <span class="m-avatar ${anyLive ? "is-live" : ""}">${ic(anyLive ? "cast" : "tv")}</span>
+                <div style="min-width:0;">
+                  <div style="font-size:14px;font-weight:600;line-height:1.2;">Pantallas</div>
+                  <div style="font-size:11.5px;color:var(--m3-on-surface-var);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${screensSummary()}</div>
+                </div>
+              </div>
+              <button class="m-chip pressable ${state.m2WingOpen ? "is-on" : "is-tonal"}" data-act="m2ToggleWing">
+                ${ic(state.m2WingOpen ? "chevronRight" : "chevronLeft", "icon-xs")}<span>${state.m2WingOpen ? "Ocultar" : "Abrir centro"}</span>
+              </button>
+            </div>
+
+            <div class="m1-dest-strip">
+              ${[
+                { k: "tablet", label: "Tablet", icon: "tablet" },
+                { k: "hdmi", label: "HDMI", icon: "hdmi" },
+                { k: "wifi", label: "Wi-Fi", icon: "cast" }
+              ].map(item => `
+                <button class="m1-dest-pill pressable ${isDestLive(item.k) ? "is-live" : ""}" data-act="quickToggleDest" data-dest="${item.k}" title="Clic rápido: encender/apagar Personal">
+                  <div style="width:100%;display:flex;align-items:center;justify-content:space-between;">
+                    ${ic(item.icon, "icon-sm")}
+                    <span class="m-dot ${isDestLive(item.k) ? "is-live" : ""}"></span>
+                  </div>
+                  <div>
+                    <div style="font-size:12px;font-weight:600;line-height:1.15;">${item.label}</div>
+                    <div style="font-size:10.5px;opacity:0.8;">${destStatusText(item.k)}</div>
+                  </div>
+                </button>
+              `).join("")}
+            </div>
+
+            ${renderMiniPlayer()}
+          </div>
+
+          ${renderCommonBottom()}
+        </div>
+      `;
+    }
+
+    function renderM3() {
+      const mount = document.getElementById("mountM3");
+      const k = state.selectedDest;
+      const d = state.destinations[k];
+
+      mount.innerHTML = `
+        ${renderCommonTop()}
+
+        <div class="m-capsule">
+          <div class="m3-seg-bar">
+            ${[
+              { k: "tablet", label: "Tablet", icon: "tablet" },
+              { k: "hdmi", label: "HDMI", icon: "hdmi" },
+              { k: "wifi", label: "Wi-Fi", icon: "cast" }
+            ].map(item => `
+              <button class="m3-seg-tab pressable ${k === item.k ? "is-selected" : ""}" data-act="selectDest" data-dest="${item.k}">
+                ${ic(item.icon, "icon-xs")}<span>${item.label}</span><span class="m-dot ${isDestLive(item.k) ? "is-live" : ""}"></span>
+              </button>
+            `).join("")}
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;">
+            <div style="min-width:0;">
+              <div style="font-size:13px;font-weight:600;line-height:1.2;">${k === "tablet" ? "Tablet · " + d.side : k === "hdmi" ? "HDMI · " + d.name : state.wifiDevice + " · Chromecast"}</div>
+              <div style="font-size:11px;color:var(--m3-on-surface-var);">${isDestLive(k) ? "Activo · " + destStatusText(k) : "En espera · elige modo"}</div>
+            </div>
+            <div style="display:flex;gap:5px;">
+              ${isDestLive(k) ? `<button class="m-chip is-danger pressable" style="padding:0 9px;" data-act="destOff" data-dest="${k}" title="Apagar">${ic("power", "icon-xs")}</button>` : ""}
+              ${k === "wifi" ? `
+                <button class="m-chip pressable" style="padding:0 9px;" data-act="castStart" title="Pegar enlace">${ic("link", "icon-xs")}</button>
+                <button class="m-chip pressable" style="padding:0 9px;" data-act="castStart" title="Elegir archivo">${ic("folder", "icon-xs")}</button>
+              ` : (k === "hdmi" ? `
+                <button class="m-chip pressable" data-act="toast" data-msg="Ventana activa a HDMI">${ic("sendWin", "icon-xs")}<span>Ventana</span></button>
+              ` : `
+                <button class="m-chip pressable" data-act="cycleTabletSide">${d.side}</button>
+              `)}
+            </div>
+          </div>
+
+          <div class="m3-mode-row">
+            ${["personal", "agents", "gaming"].map(m => `
+              <button class="m3-mode-pill pressable ${d.mode === m ? "is-on" : ""}" data-act="destMode" data-dest="${k}" data-mode="${m}">
+                ${ic(MODE_META[m].icon, "icon-xs")}<span>${MODE_META[m].label}</span>
+              </button>
+            `).join("")}
+          </div>
+
+          <div style="display:flex;gap:6px;">
+            <button class="m-chip pressable ${d.mode === "escaparate" ? "is-on" : ""}" style="flex:1;justify-content:center;" data-act="destMode" data-dest="${k}" data-mode="escaparate">${ic("slides", "icon-xs")}<span>Escaparate</span></button>
+            ${d.mode === "agents" ? `
+              <button class="m-chip pressable ${state.interacting ? "is-on" : "is-tonal"}" style="flex:1;justify-content:center;" data-act="interact">${ic("touch", "icon-xs")}<span>${state.interacting ? "Devolver" : "Interactuar"}</span></button>
+            ` : (k === "wifi" ? `
+              <button class="m-chip pressable" style="flex:1;justify-content:center;" data-act="cycleWifiDevice">${ic("tv", "icon-xs")}<span>${state.wifiDevice} ▾</span></button>
+            ` : "")}
+          </div>
+
+          ${k === "wifi" ? renderMiniPlayer() : ""}
+        </div>
+
+        ${renderCommonBottom()}
+      `;
+    }
+
+    function renderNotes(focus) {
+      const box = document.getElementById("focusNotes");
+      const n = NOTES[focus];
+      if (!n) return;
+      box.innerHTML = `
+        <h2>${n.title}</h2>
+        <p>${n.desc}</p>
+        <ul>${n.points.map(p => `<li>${p}</li>`).join("")}</ul>
+      `;
+    }
+
+    function renderAll() {
+      renderM1();
+      renderM2();
+      renderM3();
+    }
+
+    function syncRecTimer() {
+      clearInterval(recTimer);
+      if (state.recording && !state.recPaused) {
+        recTimer = setInterval(() => {
+          state.recSeconds++;
+          renderAll();
+        }, 1000);
+      }
+    }
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-act]");
+      if (!btn) return;
+      const act = btn.dataset.act;
+
+      if (act === "toggle") {
+        state.toggles[btn.dataset.k] = !state.toggles[btn.dataset.k];
+      } else if (act === "m1Open") {
+        state.m1InSub = true;
+      } else if (act === "m1OpenDest") {
+        state.selectedDest = btn.dataset.dest;
+        state.m1InSub = true;
+      } else if (act === "m1Close") {
+        state.m1InSub = false;
+      } else if (act === "m2ToggleWing") {
+        state.m2WingOpen = !state.m2WingOpen;
+        if (state.m2WingOpen && document.getElementById("stageGrid").dataset.focus === "all") {
+          document.querySelector('[data-view="M2"]').click();
+          return;
+        }
+      } else if (act === "selectDest") {
+        state.selectedDest = btn.dataset.dest;
+      } else if (act === "quickToggleDest") {
+        const k = btn.dataset.dest;
+        const d = state.destinations[k];
+        if (d.mode) {
+          d.mode = null;
+          showToast(`${k.toUpperCase()} apagada`);
+        } else {
+          d.mode = "personal";
+          showToast(`${k.toUpperCase()} en modo Personal`);
+        }
+      } else if (act === "destMode") {
+        const k = btn.dataset.dest;
+        const m = btn.dataset.mode;
+        const d = state.destinations[k];
+        d.mode = d.mode === m ? null : m;
+        if (d.mode !== "agents") state.interacting = false;
+      } else if (act === "destOff") {
+        const k = btn.dataset.dest;
+        state.destinations[k].mode = null;
+        if (k === "wifi") state.destinations.wifi.casting = false;
+        state.interacting = false;
+        showToast("Pantalla desconectada");
+      } else if (act === "interact") {
+        state.interacting = !state.interacting;
+      } else if (act === "wifiDevice") {
+        state.wifiDevice = btn.dataset.v;
+      } else if (act === "cycleWifiDevice") {
+        state.wifiDevice = state.wifiDevice === "Comedor" ? "Family" : "Comedor";
+      } else if (act === "wifiTuning") {
+        state.wifiTuningOpen = !state.wifiTuningOpen;
+      } else if (act === "wifiQuality") {
+        state.wifiQuality = btn.dataset.v;
+      } else if (act === "tabletSide") {
+        state.destinations.tablet.side = btn.dataset.v;
+      } else if (act === "cycleTabletSide") {
+        const sides = ["Izquierda", "Derecha", "Abajo"];
+        const cur = state.destinations.tablet.side;
+        state.destinations.tablet.side = sides[(sides.indexOf(cur) + 1) % sides.length];
+      } else if (act === "castStart") {
+        state.destinations.wifi.casting = true;
+        state.destinations.wifi.playing = true;
+        showToast(`Enviando a ${state.wifiDevice}`);
+      } else if (act === "castPlayPause") {
+        state.destinations.wifi.playing = !state.destinations.wifi.playing;
+      } else if (act === "castStop") {
+        state.destinations.wifi.casting = false;
+      } else if (act === "desktopMode") {
+        state.desktopMode = btn.dataset.v;
+      } else if (act === "cyclePower") {
+        const list = ["saver", "balance", "perf"];
+        state.powerProfile = list[(list.indexOf(state.powerProfile) + 1) % list.length];
+        showToast("Plan: " + { saver: "Ahorro", balance: "Equilibrado", perf: "Rendimiento" }[state.powerProfile]);
+      } else if (act === "boost100") {
+        state.boost100 = !state.boost100;
+        showToast(state.boost100 ? "Carga 100% una vez activada" : "Límite 80% restaurado");
+      } else if (act === "recStart") {
+        state.recording = true;
+        state.recPaused = false;
+        state.recSeconds = 0;
+        syncRecTimer();
+      } else if (act === "recPause") {
+        state.recPaused = !state.recPaused;
+        syncRecTimer();
+      } else if (act === "recStop") {
+        state.recording = false;
+        syncRecTimer();
+        showToast("Grabación guardada");
+      } else if (act === "cycleRecMode") {
+        const list = ["Pantalla", "Región", "Con audio"];
+        state.recMode = list[(list.indexOf(state.recMode) + 1) % list.length];
+      } else if (act === "toast") {
+        showToast(btn.dataset.msg);
+      }
+
+      renderAll();
+    });
+
+    document.querySelectorAll("[data-view]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const v = btn.dataset.view;
+        document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        const grid = document.getElementById("stageGrid");
+        grid.dataset.focus = v;
+        document.querySelectorAll(".variant-col").forEach(col => {
+          col.classList.toggle("is-hidden", v !== "all" && col.dataset.variant !== v);
+        });
+        if (v === "M2") state.m2WingOpen = true;
+        if (v === "all") state.m2WingOpen = false;
+        if (v !== "all") renderNotes(v);
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll("[data-scene]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const s = btn.dataset.scene;
+        document.querySelectorAll("[data-scene]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        state.destinations.tablet.mode = s === "tablet" ? "personal" : null;
+        state.destinations.hdmi.mode = s === "hdmi" ? "agents" : null;
+        state.destinations.wifi.mode = null;
+        state.destinations.wifi.casting = s === "casting" || s === "tablet";
+        state.selectedDest = s === "hdmi" ? "hdmi" : (s === "tablet" ? "tablet" : "wifi");
+        state.interacting = false;
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll("[data-pal]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = btn.dataset.pal;
+        document.querySelectorAll("[data-pal]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        document.body.dataset.palette = p;
+      });
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

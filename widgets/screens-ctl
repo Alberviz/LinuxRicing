@@ -1,0 +1,919 @@
+#!/usr/bin/env python3
+import argparse
+import glob
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+RUNTIME_ROOT = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+RUNTIME_DIR = RUNTIME_ROOT / "screens-center"
+STATE_FILE = RUNTIME_DIR / "state.json"
+MODES_FILE = RUNTIME_DIR / "modes.json"
+INTERACT_FILE = RUNTIME_DIR / "interact.json"
+TELE_INTERACT_FILE = RUNTIME_ROOT / "tele" / "interact.json"
+TELE_STATE_FILE = RUNTIME_ROOT / "tele" / "state.json"
+CAST_STATE_FILE = RUNTIME_ROOT / "cast-helper" / "state.json"
+ESCAPARATE_STATE_FILE = RUNTIME_ROOT / "escaparate" / "state.json"
+
+CONFIG_DIR = HOME / ".config" / "caelestia"
+LAYOUT_FILE = CONFIG_DIR / "monitors-layout.json"
+TELE_CONFIG_FILE = CONFIG_DIR / "tele.json"
+
+BIN_DIR = HOME / ".local" / "bin"
+CAST_HELPER = str(BIN_DIR / "cast-helper")
+TABLET_HELPER = str(BIN_DIR / "caelestia-tablet-display")
+TELE_HELPER = str(BIN_DIR / "tele")
+TELE_WINDOW = str(BIN_DIR / "tele-window")
+ESCAPARATE_HELPER = str(BIN_DIR / "escaparate")
+
+DEFAULT_LAYOUT = {
+    "tablet": {"x": -1440, "y": 60, "transform": 0},
+    "hdmi": {"x": 1920, "y": 0, "transform": 0},
+    "wifi": {"x": 0, "y": -1080, "transform": 0},
+}
+
+DEFAULT_DIMS = {
+    "tablet": (1440, 960),
+    "hdmi": (1920, 1080),
+    "wifi": (1920, 1080),
+}
+
+DESTINATIONS = ("tablet", "hdmi", "wifi")
+MODES = ("personal", "agents", "gaming", "escaparate", "off")
+
+
+def atomic_write(path: Path, data: str):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".tmp.{os.getpid()}")
+    tmp.write_text(data, encoding="utf-8")
+    tmp.replace(path)
+
+
+def read_json(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def hypr_socket_path():
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    hypr_dir = RUNTIME_ROOT / "hypr"
+    if sig and (hypr_dir / sig / ".socket.sock").exists():
+        return str(hypr_dir / sig / ".socket.sock")
+    if hypr_dir.exists():
+        candidates = sorted(
+            hypr_dir.glob("*/.socket.sock"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if candidates:
+            os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = candidates[0].parent.name
+            return str(candidates[0])
+    return None
+
+
+def hypr_raw(cmd: str, timeout: float = 1.5) -> str:
+    sock_path = hypr_socket_path()
+    if sock_path:
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.settimeout(timeout)
+                s.connect(sock_path)
+                s.sendall(cmd.encode("utf-8"))
+                chunks = []
+                while True:
+                    chunk = s.recv(65536)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                return b"".join(chunks).decode("utf-8", errors="replace")
+        except OSError:
+            pass
+    parts = cmd.split(" ", 1)
+    if parts[0].startswith("j/"):
+        args = ["hyprctl", parts[0][2:], *(parts[1].split() if len(parts) > 1 else []), "-j"]
+    else:
+        args = ["hyprctl", *cmd.split()]
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=timeout).stdout
+    except Exception:
+        return ""
+
+
+def hypr_json(endpoint: str):
+    out = hypr_raw(f"j/{endpoint}")
+    try:
+        return json.loads(out) if out else []
+    except Exception:
+        return []
+
+
+def hypr_keyword_monitor(spec: str):
+    return hypr_raw(f"keyword monitor {spec}", timeout=3.0)
+
+
+def hypr_dispatch(lua_cmd: str):
+    return hypr_raw(f"dispatch {lua_cmd}", timeout=3.0)
+
+
+def hypr_eval(lua_code: str):
+    try:
+        return subprocess.run(
+            ["hyprctl", "eval", lua_code],
+            capture_output=True,
+            text=True,
+            timeout=3.0,
+        ).stdout
+    except Exception:
+        return ""
+
+
+def notify(title: str, body: str = ""):
+    cmd = ["notify-send", "-a", "Pantallas", "-i", "video-display", title]
+    if body:
+        cmd.append(body)
+    try:
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
+def detect_power():
+    mains_online = None
+    has_discharging_bat = False
+    for d in glob.glob("/sys/class/power_supply/*"):
+        try:
+            ptype = Path(d, "type").read_text().strip()
+        except OSError:
+            continue
+        if ptype == "Mains":
+            try:
+                val = Path(d, "online").read_text().strip()
+                if val == "1":
+                    mains_online = True
+                elif mains_online is None:
+                    mains_online = False
+            except OSError:
+                pass
+        elif ptype == "Battery":
+            try:
+                if Path(d, "status").read_text().strip().lower() == "discharging":
+                    has_discharging_bat = True
+            except OSError:
+                pass
+    on_battery = (not mains_online) if mains_online is not None else has_discharging_bat
+
+    power_saving = False
+    acpi_prof = Path("/sys/firmware/acpi/platform_profile")
+    if acpi_prof.exists():
+        try:
+            prof = acpi_prof.read_text().strip().lower()
+            power_saving = prof in ("low-power", "quiet")
+        except OSError:
+            pass
+    else:
+        try:
+            out = subprocess.run(
+                [
+                    "busctl",
+                    "get-property",
+                    "net.hadess.PowerProfiles",
+                    "/net/hadess/PowerProfiles",
+                    "net.hadess.PowerProfiles",
+                    "ActiveProfile",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=1.0,
+            ).stdout
+            power_saving = "power-saver" in out
+        except Exception:
+            pass
+    return on_battery, power_saving
+
+
+def load_layout():
+    saved = read_json(LAYOUT_FILE, {})
+    layout = {}
+    for dest in DESTINATIONS:
+        base = dict(DEFAULT_LAYOUT[dest])
+        entry = saved.get(dest)
+        if isinstance(entry, dict):
+            base["x"] = int(entry.get("x", base["x"]))
+            base["y"] = int(entry.get("y", base["y"]))
+            base["transform"] = int(entry.get("transform", base["transform"])) % 4
+        layout[dest] = base
+    return layout
+
+
+def save_layout(layout):
+    atomic_write(LAYOUT_FILE, json.dumps(layout, indent=2, ensure_ascii=False))
+
+
+def load_modes():
+    data = read_json(MODES_FILE, {})
+    return data if isinstance(data, dict) else {}
+
+
+def save_modes(modes):
+    atomic_write(MODES_FILE, json.dumps(modes, indent=2, ensure_ascii=False))
+
+
+def load_tele_config():
+    cfg = read_json(TELE_CONFIG_FILE, {})
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def logical_size(mon):
+    scale = float(mon.get("scale") or 1.0) or 1.0
+    w = round(float(mon.get("width", 1920)) / scale)
+    h = round(float(mon.get("height", 1080)) / scale)
+    t = int(mon.get("transform", 0)) % 4
+    if t in (1, 3):
+        return h, w
+    return w, h
+
+
+def effective_dims(base_w, base_h, transform):
+    if int(transform) % 4 in (1, 3):
+        return base_h, base_w
+    return base_w, base_h
+
+
+def short_label(mon, fallback):
+    if not mon:
+        return fallback
+    model = (mon.get("model") or "").strip()
+    if model:
+        return model
+    desc = (mon.get("description") or "").strip()
+    if "SyncMaster" in desc:
+        return "SyncMaster"
+    if desc:
+        return desc.split()[0][:24]
+    return mon.get("name") or fallback
+
+
+def is_internal(name: str) -> bool:
+    return name.startswith(("eDP", "LVDS", "DSI"))
+
+
+def is_virtual(name: str) -> bool:
+    return name.startswith(("CAST-", "HEADLESS", "Tablet"))
+
+
+def classify_monitors(mons_all, tele_cfg):
+    laptop = next((m for m in mons_all if is_internal(m.get("name", ""))), None)
+    if not laptop and mons_all:
+        laptop = mons_all[0]
+
+    tablet = next((m for m in mons_all if m.get("name") == "Tablet"), None)
+
+    hdmi_desc = tele_cfg.get("hdmi_description", "")
+    hdmi = None
+    if hdmi_desc:
+        hdmi = next((m for m in mons_all if hdmi_desc in (m.get("description") or "")), None)
+    if not hdmi:
+        hdmi = next(
+            (m for m in mons_all if not is_internal(m.get("name", "")) and not is_virtual(m.get("name", ""))),
+            None,
+        )
+
+    cast_mon = next(
+        (m for m in mons_all if m.get("name", "").startswith("CAST-") and not m.get("disabled")),
+        None,
+    )
+    return laptop, tablet, hdmi, cast_mon
+
+
+def select_cast_device(cast_devices, tele_cfg, modes):
+    pref_uuid = modes.get("wifi_uuid")
+    pref_name = tele_cfg.get("chromecast_name", "")
+    if pref_uuid:
+        match = next((d for d in cast_devices if d.get("uuid") == pref_uuid), None)
+        if match:
+            return match
+    if pref_name:
+        match = next((d for d in cast_devices if d.get("name") == pref_name), None)
+        if match:
+            return match
+    online = next((d for d in cast_devices if d.get("online")), None)
+    if online:
+        return online
+    return cast_devices[0] if cast_devices else None
+
+
+def compute_state(scanning: bool = False, write: bool = True):
+    mons_all = hypr_json("monitors all")
+    if not isinstance(mons_all, list):
+        mons_all = []
+    tele_cfg = load_tele_config()
+    layout = load_layout()
+    modes = load_modes()
+    cast_st = read_json(CAST_STATE_FILE, {})
+    tele_st = read_json(TELE_STATE_FILE, {})
+    esc_st = read_json(ESCAPARATE_STATE_FILE, {})
+
+    laptop_m, tablet_m, hdmi_m, cast_m = classify_monitors(mons_all, tele_cfg)
+    on_battery, power_saving = detect_power()
+
+    if laptop_m:
+        lw, lh = logical_size(laptop_m)
+        laptop = {
+            "name": laptop_m.get("name", "eDP-2"),
+            "w": lw,
+            "h": lh,
+            "rate": round(float(laptop_m.get("refreshRate", 144))),
+            "scale": laptop_m.get("scale", 1),
+        }
+    else:
+        laptop = {"name": "eDP-2", "w": 1920, "h": 1080, "rate": 144, "scale": 1}
+
+    tablet_active = bool(tablet_m and not tablet_m.get("disabled"))
+    if tablet_active:
+        tw, th = logical_size(tablet_m)
+        tx, ty = int(tablet_m.get("x", layout["tablet"]["x"])), int(tablet_m.get("y", layout["tablet"]["y"]))
+        tt = int(tablet_m.get("transform", layout["tablet"]["transform"])) % 4
+    else:
+        tt = layout["tablet"]["transform"]
+        tw, th = effective_dims(*DEFAULT_DIMS["tablet"], tt)
+        tx, ty = layout["tablet"]["x"], layout["tablet"]["y"]
+    tablet_mode = modes.get("tablet") if tablet_active else None
+    if tablet_active and not tablet_mode:
+        tablet_mode = "personal"
+
+    hdmi_available = hdmi_m is not None
+    hdmi_active = bool(hdmi_m and not hdmi_m.get("disabled"))
+    if hdmi_active:
+        hw, hh = logical_size(hdmi_m)
+        hx, hy = int(hdmi_m.get("x", layout["hdmi"]["x"])), int(hdmi_m.get("y", layout["hdmi"]["y"]))
+        ht = int(hdmi_m.get("transform", layout["hdmi"]["transform"])) % 4
+    else:
+        ht = layout["hdmi"]["transform"]
+        hw, hh = effective_dims(*DEFAULT_DIMS["hdmi"], ht)
+        hx, hy = layout["hdmi"]["x"], layout["hdmi"]["y"]
+    hdmi_mode = modes.get("hdmi") if hdmi_active else None
+    if hdmi_active and not hdmi_mode:
+        if esc_st.get("active"):
+            hdmi_mode = "escaparate"
+        elif tele_st.get("transport") == "hdmi" and tele_st.get("mode") in ("personal", "agents", "gaming"):
+            hdmi_mode = tele_st["mode"]
+        else:
+            hdmi_mode = "personal"
+
+    cast_devices = cast_st.get("devices") if isinstance(cast_st.get("devices"), list) else []
+    cast_active = cast_st.get("active") if isinstance(cast_st.get("active"), dict) else None
+    sel_dev = select_cast_device(cast_devices, tele_cfg, modes)
+
+    wifi_casting = bool(cast_active and cast_active.get("mode") != "mirror")
+    wifi_active = bool(cast_m is not None or cast_active is not None)
+    wifi_available = any(d.get("online") for d in cast_devices) or wifi_active
+    if cast_m:
+        ww, wh = logical_size(cast_m)
+        wx, wy = int(cast_m.get("x", layout["wifi"]["x"])), int(cast_m.get("y", layout["wifi"]["y"]))
+        wt = int(cast_m.get("transform", layout["wifi"]["transform"])) % 4
+    else:
+        wt = layout["wifi"]["transform"]
+        ww, wh = effective_dims(*DEFAULT_DIMS["wifi"], wt)
+        wx, wy = layout["wifi"]["x"], layout["wifi"]["y"]
+    wifi_mode = modes.get("wifi") if wifi_active else None
+    if wifi_active and not wifi_mode:
+        if wifi_casting:
+            wifi_mode = "escaparate"
+        elif tele_st.get("transport") == "wifi" and tele_st.get("mode") in ("personal", "agents", "gaming"):
+            wifi_mode = tele_st["mode"]
+        else:
+            wifi_mode = "personal"
+
+    interacting = TELE_INTERACT_FILE.exists() or INTERACT_FILE.exists()
+
+    state = {
+        "laptop": laptop,
+        "power_saving": power_saving,
+        "on_battery": on_battery,
+        "scanning": scanning,
+        "interacting": interacting,
+        "destinations": {
+            "tablet": {
+                "available": os.path.isfile(TABLET_HELPER),
+                "active": tablet_active,
+                "hypr_name": "Tablet",
+                "label": "Tablet",
+                "mode": tablet_mode,
+                "w": tw,
+                "h": th,
+                "x": tx,
+                "y": ty,
+                "transform": tt,
+            },
+            "hdmi": {
+                "available": hdmi_available,
+                "active": hdmi_active,
+                "hypr_name": hdmi_m.get("name") if hdmi_m else "HDMI-A-1",
+                "label": short_label(hdmi_m, "SyncMaster"),
+                "mode": hdmi_mode,
+                "w": hw,
+                "h": hh,
+                "x": hx,
+                "y": hy,
+                "transform": ht,
+            },
+            "wifi": {
+                "available": wifi_available,
+                "active": wifi_active,
+                "device_name": (sel_dev or {}).get("name") or tele_cfg.get("chromecast_name") or "Comedor",
+                "device_uuid": (sel_dev or {}).get("uuid") or "",
+                "devices": cast_devices,
+                "mode": wifi_mode,
+                "casting": wifi_casting,
+                "w": ww,
+                "h": wh,
+                "x": wx,
+                "y": wy,
+                "transform": wt,
+            },
+        },
+        "ts": time.time(),
+    }
+    if write:
+        atomic_write(STATE_FILE, json.dumps(state, indent=2, ensure_ascii=False))
+    return state
+
+
+def rects_overlap(a, b):
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    return ax < bx + bw and ax + aw > bx and ay < by + bh and ay + ah > by
+
+
+def resolve_no_overlap(x: int, y: int, w: int, h: int, obstacles: list):
+    cx, cy = int(x), int(y)
+    for _ in range(16):
+        hit = next((o for o in obstacles if rects_overlap((cx, cy, w, h), o)), None)
+        if not hit:
+            break
+        ox, oy, ow, oh = hit
+        candidates = [
+            (ox - w, cy),
+            (ox + ow, cy),
+            (cx, oy - h),
+            (cx, oy + oh),
+        ]
+        cx, cy = min(candidates, key=lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2)
+    return cx, cy
+
+
+def active_obstacles(mons_all, exclude_name: str, tele_cfg):
+    laptop_m, tablet_m, hdmi_m, cast_m = classify_monitors(mons_all, tele_cfg)
+    obs = []
+    for m in (laptop_m, tablet_m, hdmi_m, cast_m):
+        if not m or m.get("disabled"):
+            continue
+        if m.get("name") == exclude_name:
+            continue
+        mw, mh = logical_size(m)
+        obs.append((int(m.get("x", 0)), int(m.get("y", 0)), mw, mh))
+    return obs
+
+
+def pick_best_mode(mon):
+    avail = mon.get("availableModes") or []
+    parsed = []
+    for m in avail:
+        r = re.match(r"(\d+)x(\d+)@([\d.]+)Hz", m)
+        if r:
+            parsed.append((int(r[1]), int(r[2]), float(r[3])))
+    if not parsed:
+        return "preferred"
+    w, h, _ = max(parsed[:1] + parsed, key=lambda p: (p[0] * p[1], p is parsed[0]))
+    hz = max(p[2] for p in parsed if p[0] == w and p[1] == h)
+    return f"{w}x{h}@{hz:.2f}"
+
+
+def apply_live_geometry(mon, x: int, y: int, transform: int):
+    if not mon:
+        return
+    name = mon.get("name")
+    if not name:
+        return
+    scale = mon.get("scale") or 1
+    if mon.get("disabled"):
+        mode_spec = pick_best_mode(mon)
+    else:
+        w = int(mon.get("width", 1920))
+        h = int(mon.get("height", 1080))
+        hz = float(mon.get("refreshRate", 60.0))
+        mode_spec = f"{w}x{h}@{hz:.2f}"
+    hypr_keyword_monitor(f"{name},{mode_spec},{x}x{y},{scale},transform,{transform % 4}")
+
+
+def cmd_layout_set(dest: str, x: int, y: int, transform: int | None):
+    mons_all = hypr_json("monitors all")
+    tele_cfg = load_tele_config()
+    layout = load_layout()
+    laptop_m, tablet_m, hdmi_m, cast_m = classify_monitors(mons_all, tele_cfg)
+    mon_map = {"tablet": tablet_m, "hdmi": hdmi_m, "wifi": cast_m}
+    target_m = mon_map[dest]
+
+    t = layout[dest]["transform"] if transform is None else (int(transform) % 4)
+    if target_m and not target_m.get("disabled"):
+        scale = float(target_m.get("scale") or 1.0) or 1.0
+        raw_w = round(float(target_m.get("width", 1920)) / scale)
+        raw_h = round(float(target_m.get("height", 1080)) / scale)
+        w, h = effective_dims(raw_w, raw_h, t)
+    else:
+        w, h = effective_dims(*DEFAULT_DIMS[dest], t)
+
+    exclude = target_m.get("name") if target_m else ("Tablet" if dest == "tablet" else "")
+    obstacles = active_obstacles(mons_all, exclude, tele_cfg)
+    rx, ry = resolve_no_overlap(x, y, w, h, obstacles)
+
+    layout[dest] = {"x": rx, "y": ry, "transform": t}
+    save_layout(layout)
+
+    if target_m and not target_m.get("disabled"):
+        apply_live_geometry(target_m, rx, ry, t)
+
+    return compute_state(write=True)
+
+
+def cmd_layout_center(dest: str):
+    mons_all = hypr_json("monitors all")
+    tele_cfg = load_tele_config()
+    layout = load_layout()
+    laptop_m, tablet_m, hdmi_m, cast_m = classify_monitors(mons_all, tele_cfg)
+    lx = int(laptop_m.get("x", 0)) if laptop_m else 0
+    ly = int(laptop_m.get("y", 0)) if laptop_m else 0
+    lw, lh = logical_size(laptop_m) if laptop_m else (1920, 1080)
+
+    mon_map = {"tablet": tablet_m, "hdmi": hdmi_m, "wifi": cast_m}
+    target_m = mon_map[dest]
+    t = layout[dest]["transform"]
+    if target_m and not target_m.get("disabled"):
+        w, h = logical_size(target_m)
+    else:
+        w, h = effective_dims(*DEFAULT_DIMS[dest], t)
+
+    if dest == "tablet":
+        x, y = lx - w, ly + (lh - h) // 2
+    elif dest == "hdmi":
+        x, y = lx + lw, ly + (lh - h) // 2
+    else:
+        x, y = lx + (lw - w) // 2, ly - h
+
+    return cmd_layout_set(dest, x, y, t)
+
+
+def apply_workspace_mode(mon_name: str, mode: str, laptop_name: str, tele_cfg):
+    agents_ws = tele_cfg.get("agents_workspace", "name:agents")
+    gaming_ws = tele_cfg.get("gaming_workspace", "name:gaming")
+    personal_ws = str(tele_cfg.get("personal_workspace", 8))
+
+    if mode == "agents":
+        hypr_eval(
+            "if _G.teleAgentsWs then _G.teleAgentsWs:set_enabled(false) end; "
+            "if _G.teleAgentsWin then _G.teleAgentsWin:set_enabled(false) end; "
+            f'_G.teleAgentsWs = hl.workspace_rule({{ workspace = "{agents_ws}", monitor = "{mon_name}", persistent = true }}); '
+            f'_G.teleAgentsWin = hl.window_rule({{ match = {{ workspace = "{agents_ws}" }}, no_initial_focus = true }})'
+        )
+        hypr_dispatch(f'hl.dsp.workspace.move({{ workspace = "{agents_ws}", monitor = "{mon_name}" }})')
+    elif mode == "gaming":
+        hypr_dispatch(f'hl.dsp.workspace.move({{ workspace = "{gaming_ws}", monitor = "{mon_name}" }})')
+    elif mode == "escaparate":
+        hypr_eval(
+            "if _G.tele_rule then _G.tele_rule:set_enabled(false) end; "
+            f'_G.tele_rule = hl.workspace_rule({{ workspace = "name:tele", monitor = "{mon_name}" }})'
+        )
+        hypr_dispatch(f'hl.dsp.workspace.move({{ workspace = "name:tele", monitor = "{mon_name}" }})')
+    elif mode == "personal":
+        hypr_dispatch(f'hl.dsp.workspace.move({{ workspace = {personal_ws}, monitor = "{mon_name}" }})')
+        hypr_dispatch(f'hl.dsp.focus({{ monitor = "{laptop_name}" }})')
+
+
+def clear_mode_rules(prev_mode: str):
+    if prev_mode == "agents":
+        hypr_eval(
+            "if _G.teleAgentsWs then _G.teleAgentsWs:set_enabled(false) end; "
+            "if _G.teleAgentsWin then _G.teleAgentsWin:set_enabled(false) end"
+        )
+    elif prev_mode == "escaparate":
+        if os.path.isfile(ESCAPARATE_HELPER):
+            subprocess.run([ESCAPARATE_HELPER, "off"], capture_output=True, timeout=5)
+
+
+def sync_tele_state(mode: str | None, transport: str, monitor: str | None):
+    st = read_json(TELE_STATE_FILE, {})
+    if not isinstance(st, dict):
+        st = {}
+    st["transport"] = transport
+    st["mode"] = mode or "off"
+    st["monitor"] = monitor
+    st["ts"] = time.time()
+    atomic_write(TELE_STATE_FILE, json.dumps(st, indent=2, ensure_ascii=False))
+
+
+def cmd_mode(dest: str, mode: str, wifi_flag: bool = False):
+    tele_cfg = load_tele_config()
+    layout = load_layout()
+    modes = load_modes()
+    prev_mode = modes.get(dest)
+    mons_all = hypr_json("monitors all")
+    laptop_m, tablet_m, hdmi_m, cast_m = classify_monitors(mons_all, tele_cfg)
+    laptop_name = laptop_m.get("name", "eDP-2") if laptop_m else "eDP-2"
+
+    if dest == "tablet":
+        if mode == "off":
+            clear_mode_rules(prev_mode)
+            if os.path.isfile(TABLET_HELPER):
+                subprocess.run([TABLET_HELPER, "off"], capture_output=True, timeout=8)
+            modes.pop("tablet", None)
+            save_modes(modes)
+            return compute_state(write=True)
+
+        if not (tablet_m and not tablet_m.get("disabled")) and os.path.isfile(TABLET_HELPER):
+            subprocess.run([TABLET_HELPER, "on"], capture_output=True, timeout=8)
+            for _ in range(15):
+                mons_all = hypr_json("monitors all")
+                _, tablet_m, _, _ = classify_monitors(mons_all, tele_cfg)
+                if tablet_m and not tablet_m.get("disabled"):
+                    break
+                time.sleep(0.1)
+
+        if tablet_m and not tablet_m.get("disabled"):
+            t = layout["tablet"]["transform"]
+            scale = float(tablet_m.get("scale") or 1.6) or 1.6
+            tw, th = effective_dims(
+                round(float(tablet_m.get("width", 3000)) / scale),
+                round(float(tablet_m.get("height", 1920)) / scale),
+                t,
+            )
+            obs = active_obstacles(mons_all, "Tablet", tele_cfg)
+            rx, ry = resolve_no_overlap(layout["tablet"]["x"], layout["tablet"]["y"], tw, th, obs)
+            apply_live_geometry(tablet_m, rx, ry, t)
+            apply_workspace_mode("Tablet", mode, laptop_name, tele_cfg)
+            modes["tablet"] = mode
+            save_modes(modes)
+        return compute_state(write=True)
+
+    if dest == "hdmi":
+        if mode == "off":
+            clear_mode_rules(prev_mode)
+            if hdmi_m and not hdmi_m.get("disabled") and laptop_m and not laptop_m.get("disabled"):
+                hypr_keyword_monitor(f"{hdmi_m['name']},disable")
+            modes.pop("hdmi", None)
+            save_modes(modes)
+            if not (cast_m and not cast_m.get("disabled")):
+                sync_tele_state("off", "off", None)
+            return compute_state(write=True)
+
+        if not hdmi_m:
+            notify("HDMI no conectado", "No se detecta ningún monitor cableado.")
+            return compute_state(write=True)
+
+        t = layout["hdmi"]["transform"]
+        scale = float(hdmi_m.get("scale") or 1.0) or 1.0
+        hw, hh = effective_dims(
+            round(float(hdmi_m.get("width", 1920)) / scale),
+            round(float(hdmi_m.get("height", 1080)) / scale),
+            t,
+        )
+        obs = active_obstacles(mons_all, hdmi_m["name"], tele_cfg)
+        rx, ry = resolve_no_overlap(layout["hdmi"]["x"], layout["hdmi"]["y"], hw, hh, obs)
+        apply_live_geometry(hdmi_m, rx, ry, t)
+        time.sleep(0.25)
+        apply_workspace_mode(hdmi_m["name"], mode, laptop_name, tele_cfg)
+        modes["hdmi"] = mode
+        save_modes(modes)
+        if mode in ("personal", "agents", "gaming"):
+            sync_tele_state(mode, "hdmi", hdmi_m["name"])
+        return compute_state(write=True)
+
+    if dest == "wifi":
+        if mode == "off":
+            clear_mode_rules(prev_mode)
+            if os.path.isfile(CAST_HELPER):
+                subprocess.run([CAST_HELPER, "stop"], capture_output=True, timeout=10)
+            modes.pop("wifi", None)
+            save_modes(modes)
+            if not (hdmi_m and not hdmi_m.get("disabled")):
+                sync_tele_state("off", "off", None)
+            return compute_state(write=True)
+
+        if mode == "gaming" and not wifi_flag:
+            notify("Modo gaming por Wi-Fi", "Usa --wifi para proyectar juegos por Chromecast.")
+            return compute_state(write=True)
+
+        cast_st = read_json(CAST_STATE_FILE, {})
+        cast_devices = cast_st.get("devices") if isinstance(cast_st.get("devices"), list) else []
+        dev = select_cast_device(cast_devices, tele_cfg, modes)
+        if not dev:
+            notify("Sin Chromecast", "Ejecuta un escaneo para detectar dispositivos Wi-Fi.")
+            return compute_state(write=True)
+
+        if not cast_m and os.path.isfile(CAST_HELPER):
+            subprocess.run(
+                [CAST_HELPER, "mirror", "start", "--device", dev["uuid"], "--source", "extend"],
+                capture_output=True,
+                timeout=20,
+            )
+            for _ in range(30):
+                mons_all = hypr_json("monitors all")
+                _, _, _, cast_m = classify_monitors(mons_all, tele_cfg)
+                if cast_m:
+                    break
+                time.sleep(0.2)
+
+        if cast_m:
+            t = layout["wifi"]["transform"]
+            scale = float(cast_m.get("scale") or 1.0) or 1.0
+            ww, wh = effective_dims(
+                round(float(cast_m.get("width", 1920)) / scale),
+                round(float(cast_m.get("height", 1080)) / scale),
+                t,
+            )
+            obs = active_obstacles(mons_all, cast_m["name"], tele_cfg)
+            rx, ry = resolve_no_overlap(layout["wifi"]["x"], layout["wifi"]["y"], ww, wh, obs)
+            apply_live_geometry(cast_m, rx, ry, t)
+            apply_workspace_mode(cast_m["name"], mode, laptop_name, tele_cfg)
+            modes["wifi"] = mode
+            save_modes(modes)
+            if mode in ("personal", "agents", "gaming"):
+                sync_tele_state(mode, "wifi", cast_m["name"])
+        return compute_state(write=True)
+
+    return compute_state(write=True)
+
+
+def cmd_scan():
+    compute_state(scanning=True, write=True)
+    if os.path.isfile(CAST_HELPER):
+        try:
+            subprocess.run([CAST_HELPER, "scan"], capture_output=True, timeout=12)
+        except Exception:
+            pass
+    return compute_state(scanning=False, write=True)
+
+
+def cmd_interact_toggle():
+    st = compute_state(write=False)
+    hdmi_active = st["destinations"]["hdmi"]["active"]
+    wifi_active = st["destinations"]["wifi"]["active"]
+    tablet_active = st["destinations"]["tablet"]["active"]
+
+    if (hdmi_active or wifi_active or TELE_INTERACT_FILE.exists()) and os.path.isfile(TELE_HELPER):
+        subprocess.run([TELE_HELPER, "interact", "toggle"], capture_output=True, timeout=8)
+        return compute_state(write=True)
+
+    laptop_name = st["laptop"]["name"]
+    if INTERACT_FILE.exists():
+        prev = read_json(INTERACT_FILE, {})
+        try:
+            INTERACT_FILE.unlink()
+        except OSError:
+            pass
+        hypr_dispatch(f'hl.dsp.focus({{ monitor = "{prev.get("monitor") or laptop_name}" }})')
+    elif tablet_active:
+        atomic_write(INTERACT_FILE, json.dumps({"monitor": laptop_name, "target": "Tablet"}))
+        hypr_dispatch('hl.dsp.focus({ monitor = "Tablet" })')
+    return compute_state(write=True)
+
+
+def cmd_send_window(dest: str):
+    if dest == "hdmi":
+        if os.path.isfile(TELE_WINDOW):
+            subprocess.run([TELE_WINDOW], capture_output=True, timeout=5)
+        return compute_state(write=True)
+
+    mons = hypr_json("monitors")
+    tablet_m = next((m for m in mons if m.get("name") == "Tablet"), None)
+    if not tablet_m:
+        notify("Tablet inactiva", "Activa el destino Tablet primero.")
+        return compute_state(write=True)
+
+    win = hypr_json("activewindow")
+    if not isinstance(win, dict) or not win.get("address"):
+        return compute_state(write=True)
+
+    addr = win["address"]
+    laptop_m = next((m for m in mons if is_internal(m.get("name", ""))), mons[0])
+    win_state = RUNTIME_DIR / f"win-{addr.replace(':', '_')}.json"
+
+    if win.get("monitor") != tablet_m.get("id"):
+        atomic_write(
+            win_state,
+            json.dumps({
+                "monitor": laptop_m.get("name", "eDP-2"),
+                "workspace": (win.get("workspace") or {}).get("name"),
+            }),
+        )
+        hypr_dispatch(f'hl.dsp.window.move({{ monitor = "Tablet", window = "address:{addr}" }})')
+        hypr_dispatch(f'hl.dsp.focus({{ window = "address:{addr}" }})')
+    else:
+        prev = read_json(win_state, {})
+        try:
+            win_state.unlink()
+        except OSError:
+            pass
+        ws = prev.get("workspace")
+        if ws:
+            ws_arg = ws if str(ws).isdigit() else f"name:{ws}"
+            hypr_dispatch(f'hl.dsp.window.move({{ workspace = "{ws_arg}", window = "address:{addr}" }})')
+        else:
+            hypr_dispatch(f'hl.dsp.window.move({{ monitor = "{laptop_m.get("name", "eDP-2")}", window = "address:{addr}" }})')
+        hypr_dispatch(f'hl.dsp.focus({{ window = "address:{addr}" }})')
+
+    return compute_state(write=True)
+
+
+def cmd_wifi_select(key: str):
+    cast_st = read_json(CAST_STATE_FILE, {})
+    devs = cast_st.get("devices") if isinstance(cast_st.get("devices"), list) else []
+    key_l = key.strip().lower()
+    chosen = next(
+        (d for d in devs if d.get("uuid") == key or (d.get("name") or "").lower() == key_l),
+        None,
+    )
+    if not chosen:
+        chosen = next(
+            (d for d in devs if key_l in (d.get("name") or "").lower() or (d.get("uuid") or "").startswith(key_l)),
+            None,
+        )
+    modes = load_modes()
+    tele_cfg = load_tele_config()
+    if chosen:
+        modes["wifi_uuid"] = chosen["uuid"]
+        tele_cfg["chromecast_name"] = chosen["name"]
+    else:
+        tele_cfg["chromecast_name"] = key.strip()
+    save_modes(modes)
+    atomic_write(TELE_CONFIG_FILE, json.dumps(tele_cfg, indent=2, ensure_ascii=False))
+    return compute_state(write=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="screens-ctl")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("status")
+    sub.add_parser("scan")
+
+    p_mode = sub.add_parser("mode")
+    p_mode.add_argument("dest", choices=DESTINATIONS)
+    p_mode.add_argument("target_mode", choices=MODES)
+    p_mode.add_argument("--wifi", action="store_true")
+
+    p_layout = sub.add_parser("layout")
+    l_sub = p_layout.add_subparsers(dest="layout_cmd", required=True)
+    p_lset = l_sub.add_parser("set")
+    p_lset.add_argument("dest", choices=DESTINATIONS)
+    p_lset.add_argument("x", type=int)
+    p_lset.add_argument("y", type=int)
+    p_lset.add_argument("--transform", type=int, choices=[0, 1, 2, 3], default=None)
+    p_lcen = l_sub.add_parser("center")
+    p_lcen.add_argument("dest", choices=DESTINATIONS)
+
+    p_int = sub.add_parser("interact")
+    p_int.add_argument("action", choices=["toggle"])
+
+    p_sw = sub.add_parser("send-window")
+    p_sw.add_argument("dest", choices=["tablet", "hdmi"])
+
+    p_wf = sub.add_parser("wifi")
+    wf_sub = p_wf.add_subparsers(dest="wifi_cmd", required=True)
+    p_wsel = wf_sub.add_parser("select")
+    p_wsel.add_argument("target")
+
+    args = parser.parse_args(argv)
+    if args.cmd == "status":
+        st = compute_state(write=True)
+    elif args.cmd == "scan":
+        st = cmd_scan()
+    elif args.cmd == "mode":
+        st = cmd_mode(args.dest, args.target_mode, wifi_flag=args.wifi)
+    elif args.cmd == "layout":
+        if args.layout_cmd == "set":
+            st = cmd_layout_set(args.dest, args.x, args.y, args.transform)
+        else:
+            st = cmd_layout_center(args.dest)
+    elif args.cmd == "interact":
+        st = cmd_interact_toggle()
+    elif args.cmd == "send-window":
+        st = cmd_send_window(args.dest)
+    elif args.cmd == "wifi":
+        st = cmd_wifi_select(args.target)
+    else:
+        return 1
+
+    print(json.dumps(st, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

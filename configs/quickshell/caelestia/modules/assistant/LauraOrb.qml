@@ -148,7 +148,7 @@ Scope {
         property real shift: Laura.drawerOpen ? 604 : 0
         Behavior on shift {
             NumberAnimation {
-                duration: 350
+                duration: PowerSaving.active ? 0 : 350
                 easing.type: Easing.OutCubic
             }
         }
@@ -173,7 +173,7 @@ Scope {
         property real away: yield ? 0 : 1
         Behavior on away {
             NumberAnimation {
-                duration: 140
+                duration: PowerSaving.active ? 0 : 140
             }
         }
 
@@ -248,7 +248,7 @@ Scope {
                     y: lastRk === 0 ? 0 : 46 + 9 + (lastRk - 1) * 29
                     Behavior on y {
                         NumberAnimation {
-                            duration: 450
+                            duration: PowerSaving.active ? 0 : 450
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -321,14 +321,14 @@ Scope {
                 x: pill.shown ? 0 : 10
                 Behavior on x {
                     NumberAnimation {
-                        duration: 350
+                        duration: PowerSaving.active ? 0 : 350
                         easing.type: Easing.OutCubic
                     }
                 }
             }
             Behavior on opacity {
                 NumberAnimation {
-                    duration: 350
+                    duration: PowerSaving.active ? 0 : 350
                 }
             }
 

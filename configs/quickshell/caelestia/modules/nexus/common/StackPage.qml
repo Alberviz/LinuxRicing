@@ -3,6 +3,7 @@ import QtQuick.Controls
 import Caelestia.Config
 import qs.components
 import qs.modules.nexus
+import qs.services
 
 StackView {
     id: root
@@ -38,7 +39,7 @@ StackView {
                 value: 0
             }
             PauseAnimation {
-                duration: Tokens.anim.durations.expressiveDefaultEffects
+                duration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveDefaultEffects
             }
             ParallelAnimation {
                 Anim {
@@ -71,7 +72,7 @@ StackView {
                 value: 0
             }
             PauseAnimation {
-                duration: Tokens.anim.durations.expressiveDefaultEffects
+                duration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveDefaultEffects
             }
             ParallelAnimation {
                 Anim {

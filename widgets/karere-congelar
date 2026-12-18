@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+# Documentación: docs/BATERIA.md (WhatsApp)
+import json
+import os
+import signal
+import socket
+import sys
+
+CLASE = "io.github.tobagin.karere"
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+FIRMA = os.environ["HYPRLAND_INSTANCE_SIGNATURE"]
+SOCK = f"{RUNTIME}/hypr/{FIRMA}/.socket.sock"
+SOCK2 = f"{RUNTIME}/hypr/{FIRMA}/.socket2.sock"
+EVENTOS = ("activespecial>>", "workspace>>", "focusedmon>>", "movewindow", "openwindow>>", "closewindow>>")
+
+congelados = set()
+
+
+def hypr(orden):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.connect(SOCK)
+        s.sendall(f"j/{orden}".encode())
+        datos = b""
+        while trozo := s.recv(65536):
+            datos += trozo
+    return json.loads(datos)
+
+
+def arbol(raiz):
+    hijos = {}
+    for p in os.listdir("/proc"):
+        if p.isdigit():
+            try:
+                with open(f"/proc/{p}/stat") as f:
+                    padre = int(f.read().rsplit(")", 1)[1].split()[1])
+                hijos.setdefault(padre, []).append(int(p))
+            except OSError:
+                pass
+    pendientes, todos = [raiz], []
+    while pendientes:
+        p = pendientes.pop()
+        todos.append(p)
+        pendientes += hijos.get(p, [])
+    return todos
+
+
+def enviar(pids, sig):
+    for p in pids:
+        try:
+            os.kill(p, sig)
+        except ProcessLookupError:
+            pass
+
+
+def descongelar():
+    enviar(congelados, signal.SIGCONT)
+    congelados.clear()
+
+
+def revisar():
+    ventanas = [c for c in hypr("clients") if c.get("class") == CLASE]
+    if not ventanas:
+        descongelar()
+        return
+    visibles = set()
+    for m in hypr("monitors"):
+        visibles.add(m["activeWorkspace"]["name"])
+        if m.get("specialWorkspace", {}).get("name"):
+            visibles.add(m["specialWorkspace"]["name"])
+    if any(v["workspace"]["name"] in visibles for v in ventanas):
+        descongelar()
+    elif not congelados:
+        pids = {p for v in ventanas for p in arbol(v["pid"]) if p != v["pid"]}
+        enviar(pids, signal.SIGSTOP)
+        congelados.update(pids)
+
+
+def salir(*_):
+    descongelar()
+    sys.exit(0)
+
+
+signal.signal(signal.SIGTERM, salir)
+signal.signal(signal.SIGINT, salir)
+try:
+    revisar()
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.connect(SOCK2)
+        for linea in s.makefile("r", encoding="utf-8", errors="replace"):
+            if linea.startswith(EVENTOS):
+                revisar()
+finally:
+    descongelar()

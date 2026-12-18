@@ -171,7 +171,7 @@ Item {
                     property: "rotation"
                     from: 0
                     to: 750
-                    duration: 1000
+                    duration: PowerSaving.active ? 0 : 1000
                     easing.type: Easing.OutCubic
                 }
 
@@ -180,7 +180,7 @@ Item {
                     property: "rotation"
                     from: 750
                     to: 710
-                    duration: 300
+                    duration: PowerSaving.active ? 0 : 300
                     easing.type: Easing.InOutQuad
                 }
 
@@ -189,7 +189,7 @@ Item {
                     property: "rotation"
                     from: 710
                     to: 725
-                    duration: 350
+                    duration: PowerSaving.active ? 0 : 350
                     easing.type: Easing.InOutQuad
                 }
 
@@ -198,7 +198,7 @@ Item {
                     property: "rotation"
                     from: 725
                     to: 720
-                    duration: 250
+                    duration: PowerSaving.active ? 0 : 250
                     easing.type: Easing.OutQuad
                 }
 
@@ -213,7 +213,7 @@ Item {
                     property: "scale"
                     from: 0.0
                     to: 1.08
-                    duration: 1000
+                    duration: PowerSaving.active ? 0 : 1000
                     easing.type: Easing.OutCubic
                 }
 
@@ -222,7 +222,7 @@ Item {
                     property: "scale"
                     from: 1.08
                     to: 0.96
-                    duration: 200
+                    duration: PowerSaving.active ? 0 : 200
                     easing.type: Easing.InOutQuad
                 }
 
@@ -231,7 +231,7 @@ Item {
                     property: "scale"
                     from: 0.96
                     to: 1.0
-                    duration: 250
+                    duration: PowerSaving.active ? 0 : 250
                     easing.type: Easing.OutBack
                     easing.overshoot: 1.05
                 }
@@ -242,7 +242,7 @@ Item {
                 property: "opacity"
                 from: 0.0
                 to: 1.0
-                duration: 600
+                duration: PowerSaving.active ? 0 : 600
                 easing.type: Easing.InOutQuad
             }
 
@@ -251,7 +251,7 @@ Item {
                 property: "blurAmount"
                 from: 1.0
                 to: 0.0
-                duration: 900
+                duration: PowerSaving.active ? 0 : 900
                 easing.type: Easing.OutCubic
             }
 
@@ -266,7 +266,7 @@ Item {
                         property: "star1Opacity"
                         from: 0.0
                         to: 1.0
-                        duration: 700
+                        duration: PowerSaving.active ? 0 : 700
                         easing.type: Easing.InOutQuad
                     }
 
@@ -276,7 +276,7 @@ Item {
                             property: "star1Scale"
                             from: 0.0
                             to: 1.08
-                            duration: 500
+                            duration: PowerSaving.active ? 0 : 500
                             easing.type: Easing.OutQuad
                         }
 
@@ -285,7 +285,7 @@ Item {
                             property: "star1Scale"
                             from: 1.08
                             to: 1.0
-                            duration: 400
+                            duration: PowerSaving.active ? 0 : 400
                             easing.type: Easing.InOutQuad
                         }
                     }
@@ -303,7 +303,7 @@ Item {
                         property: "star2Opacity"
                         from: 0.0
                         to: 1.0
-                        duration: 700
+                        duration: PowerSaving.active ? 0 : 700
                         easing.type: Easing.InOutQuad
                     }
 
@@ -313,7 +313,7 @@ Item {
                             property: "star2Scale"
                             from: 0.0
                             to: 1.08
-                            duration: 500
+                            duration: PowerSaving.active ? 0 : 500
                             easing.type: Easing.OutQuad
                         }
 
@@ -322,7 +322,7 @@ Item {
                             property: "star2Scale"
                             from: 1.08
                             to: 1.0
-                            duration: 400
+                            duration: PowerSaving.active ? 0 : 400
                             easing.type: Easing.InOutQuad
                         }
                     }
@@ -340,7 +340,7 @@ Item {
                         property: "star3Opacity"
                         from: 0.0
                         to: 1.0
-                        duration: 700
+                        duration: PowerSaving.active ? 0 : 700
                         easing.type: Easing.InOutQuad
                     }
 
@@ -350,7 +350,7 @@ Item {
                             property: "star3Scale"
                             from: 0.0
                             to: 1.08
-                            duration: 500
+                            duration: PowerSaving.active ? 0 : 500
                             easing.type: Easing.OutQuad
                         }
 
@@ -359,7 +359,7 @@ Item {
                             property: "star3Scale"
                             from: 1.08
                             to: 1.0
-                            duration: 400
+                            duration: PowerSaving.active ? 0 : 400
                             easing.type: Easing.InOutQuad
                         }
                     }

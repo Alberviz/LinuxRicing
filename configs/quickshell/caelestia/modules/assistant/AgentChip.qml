@@ -49,12 +49,12 @@ Rectangle {
     border.color: selected ? ac : (tone === "cfm" ? Qt.alpha(Laura.cWait, 0.6) : "transparent")
     Behavior on color {
         ColorAnimation {
-            duration: 200
+            duration: PowerSaving.active ? 0 : 200
         }
     }
     Behavior on border.color {
         ColorAnimation {
-            duration: 200
+            duration: PowerSaving.active ? 0 : 200
         }
     }
 

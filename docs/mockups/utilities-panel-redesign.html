@@ -1,0 +1,2207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caelestia · Rediseño del Panel de Utilidades</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+      --canvas-bg: #0c0a0d;
+      --canvas-surface: #151217;
+      --canvas-border: rgba(255, 255, 255, 0.08);
+      --canvas-text: #f3edf2;
+      --canvas-muted: #b8aab5;
+
+      --m3-bg: #171316;
+      --m3-surface: #201b1f;
+      --m3-surface-high: #2b2429;
+      --m3-surface-highest: #362e34;
+      --m3-outline: rgba(240, 222, 235, 0.11);
+      --m3-outline-strong: rgba(240, 222, 235, 0.2);
+      --m3-on-surface: #f4ebf1;
+      --m3-on-surface-var: #bfb0bb;
+      --m3-primary: #ebb4d7;
+      --m3-on-primary: #3b1930;
+      --m3-primary-container: #512b45;
+      --m3-on-primary-container: #ffd8ee;
+      --m3-secondary-container: #3a2d36;
+      --m3-on-secondary-container: #e8d5e1;
+      --m3-tertiary: #f3be9d;
+      --m3-tertiary-container: #523320;
+      --m3-on-tertiary-container: #ffdbc7;
+      --m3-error: #f28b82;
+      --m3-on-error: #440e0b;
+      --m3-error-container: #5c1f1c;
+      --m3-on-error-container: #ffd8d4;
+      --m3-glow: rgba(235, 180, 215, 0.16);
+    }
+
+    [data-palette="amber"] {
+      --canvas-bg: #0c0a08;
+      --canvas-surface: #161310;
+      --m3-bg: #161310;
+      --m3-surface: #201c17;
+      --m3-surface-high: #2b251e;
+      --m3-surface-highest: #383027;
+      --m3-outline: rgba(246, 230, 210, 0.11);
+      --m3-outline-strong: rgba(246, 230, 210, 0.22);
+      --m3-on-surface: #f5eee6;
+      --m3-on-surface-var: #c2b5a6;
+      --m3-primary: #f2be7a;
+      --m3-on-primary: #3d2404;
+      --m3-primary-container: #57370e;
+      --m3-on-primary-container: #ffddb3;
+      --m3-secondary-container: #382f25;
+      --m3-on-secondary-container: #eadcc9;
+      --m3-tertiary: #b7d2a4;
+      --m3-tertiary-container: #2e4324;
+      --m3-on-tertiary-container: #d8f2c5;
+      --m3-glow: rgba(242, 190, 122, 0.16);
+    }
+
+    [data-palette="cyan"] {
+      --canvas-bg: #080b0e;
+      --canvas-surface: #10151a;
+      --m3-bg: #10151a;
+      --m3-surface: #182027;
+      --m3-surface-high: #212c35;
+      --m3-surface-highest: #2b3844;
+      --m3-outline: rgba(212, 234, 248, 0.11);
+      --m3-outline-strong: rgba(212, 234, 248, 0.22);
+      --m3-on-surface: #eaf3f9;
+      --m3-on-surface-var: #a3b8c7;
+      --m3-primary: #8fd4f2;
+      --m3-on-primary: #062b3b;
+      --m3-primary-container: #154257;
+      --m3-on-primary-container: #c7ecff;
+      --m3-secondary-container: #24333d;
+      --m3-on-secondary-container: #d3e5f0;
+      --m3-tertiary: #d4b9f2;
+      --m3-tertiary-container: #3e2b54;
+      --m3-on-tertiary-container: #eddfff;
+      --m3-glow: rgba(143, 212, 242, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    ::selection {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 520px at 18% -8%, var(--m3-glow), transparent 62%),
+        radial-gradient(760px 460px at 88% 12%, rgba(255, 255, 255, 0.03), transparent 60%),
+        var(--canvas-bg);
+      color: var(--canvas-text);
+      font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.4;
+      padding-bottom: 56px;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--m3-primary);
+      outline-offset: 2px;
+    }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      display: inline-block;
+      flex-shrink: 0;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .icon-sm { width: 15px; height: 15px; }
+    .icon-lg { width: 20px; height: 20px; }
+
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .studio-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 28px;
+      background: color-mix(in oklab, var(--canvas-bg) 82%, transparent);
+      backdrop-filter: blur(18px) saturate(140%);
+      border-bottom: 1px solid var(--canvas-border);
+    }
+
+    .studio-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .studio-brand h1 {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--canvas-text);
+    }
+
+    .studio-brand span {
+      font-size: 12.5px;
+      color: var(--canvas-muted);
+    }
+
+    .studio-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      background: var(--canvas-surface);
+      border: 1px solid var(--canvas-border);
+      border-radius: 10px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--canvas-muted);
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out);
+    }
+
+    .seg-btn:hover {
+      color: var(--canvas-text);
+    }
+
+    .seg-btn:active {
+      transform: scale(0.97);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--m3-surface-highest);
+      color: var(--m3-on-surface);
+    }
+
+    .swatch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--canvas-muted);
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .swatch-btn[aria-pressed="true"] {
+      background: var(--m3-surface-highest);
+      color: var(--m3-on-surface);
+    }
+
+    .swatch-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .stage {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 28px 24px 0;
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 392px));
+      justify-content: center;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .stage-grid[data-focus="A"] { grid-template-columns: minmax(0, 392px) minmax(0, 420px); }
+    .stage-grid[data-focus="B"] { grid-template-columns: minmax(0, 392px) minmax(0, 420px); }
+    .stage-grid[data-focus="C"] { grid-template-columns: minmax(0, 392px) minmax(0, 420px); }
+
+    .variant-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .variant-col.is-hidden {
+      display: none;
+    }
+
+    .variant-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+
+    .variant-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--canvas-text);
+    }
+
+    .variant-tag {
+      font-size: 12px;
+      color: var(--canvas-muted);
+    }
+
+    .variant-caption {
+      font-size: 12.5px;
+      color: var(--canvas-muted);
+      padding: 0 4px;
+      line-height: 1.5;
+    }
+
+    .focus-notes {
+      display: none;
+      background: var(--canvas-surface);
+      border: 1px solid var(--canvas-border);
+      border-radius: 18px;
+      padding: 24px;
+      align-self: start;
+      margin-top: 34px;
+    }
+
+    .stage-grid:not([data-focus="all"]) .focus-notes {
+      display: block;
+    }
+
+    .focus-notes h2 {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    .focus-notes p {
+      font-size: 13.5px;
+      color: var(--canvas-muted);
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+
+    .focus-notes ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .focus-notes li {
+      font-size: 13px;
+      color: var(--m3-on-surface);
+      padding-left: 16px;
+      position: relative;
+      line-height: 1.45;
+    }
+
+    .focus-notes li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 7px;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--m3-primary);
+    }
+
+    .pressable {
+      transition: transform 140ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out), border-color 180ms var(--ease-out), border-radius 220ms var(--ease-out);
+    }
+
+    .pressable:active {
+      transform: scale(0.97);
+    }
+
+    .collapse-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 240ms var(--ease-out), opacity 200ms var(--ease-out);
+      opacity: 0;
+    }
+
+    .collapse-wrap.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    .collapse-inner {
+      overflow: hidden;
+    }
+
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--m3-error);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .rec-dot.paused {
+      background: var(--m3-tertiary);
+    }
+
+    .toast-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--m3-surface-highest);
+      color: var(--m3-on-surface);
+      border: 1px solid var(--m3-outline-strong);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out);
+      z-index: 60;
+    }
+
+    .toast-bar.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       DIRECCIÓN A — BENTO TÁCTIL · CENTRO DE MANDO
+       ═══════════════════════════════════════════════════════════════ */
+    .panel-a {
+      width: 392px;
+      background: var(--m3-bg);
+      border: 1px solid var(--m3-outline);
+      border-radius: 26px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+      font-family: "Instrument Sans", sans-serif;
+    }
+
+    .a-bento-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .a-tile {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 12px;
+      border-radius: 16px;
+      background: var(--m3-surface);
+      text-align: left;
+      min-height: 58px;
+    }
+
+    .a-tile:hover {
+      background: var(--m3-surface-high);
+    }
+
+    .a-tile.is-on {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+    }
+
+    .a-tile.is-on:hover {
+      background: color-mix(in oklab, var(--m3-primary) 92%, white);
+    }
+
+    .a-tile-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface-var);
+      flex-shrink: 0;
+    }
+
+    .a-tile.is-on .a-tile-icon {
+      background: color-mix(in oklab, var(--m3-on-primary) 14%, transparent);
+      color: var(--m3-on-primary);
+    }
+
+    .a-tile-text {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .a-tile-label {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .a-tile-sub {
+      font-size: 11px;
+      color: var(--m3-on-surface-var);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .a-tile.is-on .a-tile-sub {
+      color: color-mix(in oklab, var(--m3-on-primary) 78%, transparent);
+    }
+
+    .a-micro-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .a-micro-btn {
+      height: 36px;
+      border-radius: 12px;
+      background: var(--m3-surface);
+      color: var(--m3-on-surface-var);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    .a-micro-btn:hover {
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+    }
+
+    .a-micro-btn.is-on {
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+    }
+
+    .a-card {
+      background: var(--m3-surface);
+      border-radius: 18px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .a-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .a-card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .a-card-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .a-card-sub {
+      font-size: 11.5px;
+      color: var(--m3-on-surface-var);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .a-target-pills {
+      display: inline-flex;
+      background: var(--m3-bg);
+      padding: 3px;
+      border-radius: 999px;
+      gap: 2px;
+    }
+
+    .a-target-pill {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--m3-on-surface-var);
+    }
+
+    .a-target-pill.is-on {
+      background: var(--m3-surface-highest);
+      color: var(--m3-primary);
+    }
+
+    .a-mode-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr) 36px;
+      gap: 6px;
+    }
+
+    .a-mode-btn {
+      height: 36px;
+      border-radius: 11px;
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .a-mode-btn:hover {
+      background: var(--m3-surface-highest);
+    }
+
+    .a-mode-btn.is-on {
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--m3-primary) 55%, transparent);
+    }
+
+    .a-cast-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: color-mix(in oklab, var(--m3-bg) 70%, transparent);
+      border: 1px dashed var(--m3-outline-strong);
+    }
+
+    .a-cast-bar-text {
+      font-size: 11.5px;
+      color: var(--m3-on-surface-var);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .a-cast-actions {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .a-icon-chip {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+      display: grid;
+      place-items: center;
+    }
+
+    .a-icon-chip:hover {
+      background: var(--m3-surface-highest);
+    }
+
+    .a-player {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 13px;
+      background: var(--m3-surface-high);
+    }
+
+    .a-player-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .a-player-meta {
+      min-width: 0;
+    }
+
+    .a-player-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .a-player-sub {
+      font-size: 11px;
+      color: var(--m3-on-surface-var);
+    }
+
+    .a-progress {
+      height: 4px;
+      border-radius: 999px;
+      background: var(--m3-bg);
+      overflow: hidden;
+    }
+
+    .a-progress-fill {
+      height: 100%;
+      width: 38%;
+      background: var(--m3-primary);
+      border-radius: 999px;
+    }
+
+    .a-split-row {
+      display: grid;
+      grid-template-columns: 1.18fr 1fr;
+      gap: 8px;
+    }
+
+    .a-mini-card {
+      background: var(--m3-surface);
+      border-radius: 16px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .a-mini-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--m3-on-surface);
+    }
+
+    .a-mini-head span.muted {
+      font-weight: 500;
+      color: var(--m3-on-surface-var);
+      font-size: 11px;
+    }
+
+    .a-seg-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--m3-bg);
+      padding: 3px;
+      border-radius: 10px;
+    }
+
+    .a-seg-3 button {
+      height: 28px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--m3-on-surface-var);
+    }
+
+    .a-seg-3 button.is-on {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+    }
+
+    .a-boost-btn {
+      height: 34px;
+      border-radius: 10px;
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .a-boost-btn.is-on {
+      background: var(--m3-tertiary-container);
+      color: var(--m3-on-tertiary-container);
+    }
+
+    .a-rec-bar {
+      background: var(--m3-surface);
+      border-radius: 16px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .a-rec-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .a-rec-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .a-rec-btn.is-recording {
+      background: var(--m3-error);
+      color: var(--m3-on-error);
+    }
+
+    .a-rec-list {
+      border-top: 1px solid var(--m3-outline);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .rec-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: var(--m3-surface-high);
+      font-size: 11.5px;
+    }
+
+    .rec-item-meta {
+      color: var(--m3-on-surface-var);
+      font-size: 11px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       DIRECCIÓN B — INSTRUMENTO EDITORIAL · CONSOLA CONTINUA
+       ═══════════════════════════════════════════════════════════════ */
+    .panel-b {
+      width: 392px;
+      background: color-mix(in oklab, var(--m3-bg) 94%, black);
+      border: 1px solid var(--m3-outline-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      font-family: "IBM Plex Sans", sans-serif;
+    }
+
+    .b-section {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--m3-outline);
+    }
+
+    .b-section:last-child {
+      border-bottom: 0;
+    }
+
+    .b-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 11px 16px;
+      background: var(--m3-surface);
+      border-bottom: 1px solid var(--m3-outline);
+    }
+
+    .b-bat-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .b-bat-val {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--m3-on-surface);
+    }
+
+    .b-pill-action {
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--m3-outline-strong);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--m3-on-surface-var);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .b-pill-action:hover {
+      color: var(--m3-on-surface);
+      border-color: var(--m3-primary);
+    }
+
+    .b-pill-action.is-on {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      border-color: var(--m3-primary);
+    }
+
+    .b-matrix {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .b-cell {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: var(--m3-surface);
+      border: 1px solid transparent;
+      min-height: 66px;
+      text-align: left;
+    }
+
+    .b-cell:hover {
+      background: var(--m3-surface-high);
+    }
+
+    .b-cell.is-on {
+      background: color-mix(in oklab, var(--m3-primary) 13%, var(--m3-surface));
+      border-color: color-mix(in oklab, var(--m3-primary) 42%, transparent);
+    }
+
+    .b-cell-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--m3-on-surface-var);
+    }
+
+    .b-cell.is-on .b-cell-top {
+      color: var(--m3-primary);
+    }
+
+    .b-led {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--m3-outline-strong);
+    }
+
+    .b-cell.is-on .b-led {
+      background: var(--m3-primary);
+    }
+
+    .b-cell-name {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--m3-on-surface);
+      letter-spacing: -0.01em;
+    }
+
+    .b-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .b-section-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .b-tabs {
+      display: inline-flex;
+      border: 1px solid var(--m3-outline);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .b-tab {
+      padding: 3px 10px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--m3-on-surface-var);
+    }
+
+    .b-tab.is-on {
+      background: var(--m3-surface-highest);
+      color: var(--m3-on-surface);
+    }
+
+    .b-row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .b-flat-btn {
+      height: 36px;
+      border-radius: 8px;
+      background: var(--m3-surface);
+      border: 1px solid var(--m3-outline);
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--m3-on-surface);
+    }
+
+    .b-flat-btn:hover {
+      background: var(--m3-surface-high);
+    }
+
+    .b-flat-btn.is-on {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      border-color: var(--m3-primary);
+    }
+
+    .b-subrow {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .b-drop-zone {
+      padding: 12px;
+      border-radius: 9px;
+      border: 1px dashed var(--m3-outline-strong);
+      background: var(--m3-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .b-strip-player {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: color-mix(in oklab, var(--m3-primary) 10%, var(--m3-surface));
+      border: 1px solid color-mix(in oklab, var(--m3-primary) 30%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .b-scene-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .b-scene-seg {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--m3-surface);
+      border: 1px solid var(--m3-outline);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .b-scene-seg button {
+      height: 30px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--m3-on-surface-var);
+    }
+
+    .b-scene-seg button.is-on {
+      background: var(--m3-surface-highest);
+      color: var(--m3-primary);
+    }
+
+    .b-rec-band {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       DIRECCIÓN C — CÁPSULAS EXPRESIVAS · DOCK VIVO (M3 MORPH)
+       ═══════════════════════════════════════════════════════════════ */
+    .panel-c {
+      width: 392px;
+      background: var(--m3-bg);
+      border: 1px solid var(--m3-outline);
+      border-radius: 30px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+      font-family: "Outfit", sans-serif;
+    }
+
+    .c-hero-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .c-hero-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 26px;
+      background: var(--m3-surface);
+      text-align: left;
+      transition: border-radius 240ms var(--ease-spring), background-color 180ms var(--ease-out), transform 140ms var(--ease-out);
+    }
+
+    .c-hero-pill:hover {
+      background: var(--m3-surface-high);
+    }
+
+    .c-hero-pill.is-on {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      border-radius: 16px;
+    }
+
+    .c-hero-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .c-hero-sub {
+      font-size: 11px;
+      color: var(--m3-on-surface-var);
+    }
+
+    .c-hero-pill.is-on .c-hero-sub {
+      color: color-mix(in oklab, var(--m3-on-primary) 78%, transparent);
+    }
+
+    .c-morph-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+    }
+
+    .c-morph-btn {
+      height: 44px;
+      border-radius: 999px;
+      background: var(--m3-surface);
+      color: var(--m3-on-surface-var);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: border-radius 240ms var(--ease-spring), background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 140ms var(--ease-out);
+    }
+
+    .c-morph-btn:hover {
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+    }
+
+    .c-morph-btn.is-on {
+      border-radius: 14px;
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+    }
+
+    .c-capsule {
+      background: var(--m3-surface);
+      border-radius: 24px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .c-capsule-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .c-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      background: var(--m3-secondary-container);
+      color: var(--m3-on-secondary-container);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .c-avatar.is-live {
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+      border-radius: 13px;
+    }
+
+    .c-expand-chip {
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+      font-size: 11.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .c-expand-chip.is-on {
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+    }
+
+    .c-mode-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .c-mode-pill {
+      height: 38px;
+      border-radius: 999px;
+      background: var(--m3-surface-high);
+      color: var(--m3-on-surface);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .c-mode-pill.is-on {
+      border-radius: 13px;
+      background: var(--m3-primary);
+      color: var(--m3-on-primary);
+    }
+
+    .c-atmo-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .c-atmo-capsule {
+      background: var(--m3-surface);
+      border-radius: 22px;
+      padding: 6px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .c-atmo-btn {
+      padding: 8px 6px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--m3-on-surface-var);
+    }
+
+    .c-atmo-btn.is-on {
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+    }
+
+    .c-boost-capsule {
+      width: 92px;
+      background: var(--m3-surface);
+      border-radius: 22px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--m3-on-surface);
+    }
+
+    .c-boost-capsule.is-on {
+      background: var(--m3-tertiary-container);
+      color: var(--m3-on-tertiary-container);
+      border-radius: 16px;
+    }
+
+    .c-dock-rec {
+      background: var(--m3-surface);
+      border-radius: 26px;
+      padding: 8px 10px 8px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      transition: border-radius 220ms var(--ease-out);
+    }
+
+    .c-dock-rec.is-expanded {
+      border-radius: 22px;
+      padding: 12px;
+    }
+
+    .c-dock-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    @media (max-width: 1260px) {
+      .stage-grid {
+        grid-template-columns: repeat(auto-fit, minmax(360px, 392px));
+      }
+      .stage-grid[data-focus="A"],
+      .stage-grid[data-focus="B"],
+      .stage-grid[data-focus="C"] {
+        grid-template-columns: minmax(0, 392px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (forced-colors: active) {
+      .panel-a, .panel-b, .panel-c, .a-tile, .b-cell, .c-hero-pill, .a-card, .c-capsule {
+        border: 1px solid CanvasText;
+      }
+      .is-on {
+        outline: 2px solid Highlight;
+      }
+    }
+  </style>
+</head>
+<body data-palette="mauve">
+
+  <header class="studio-bar">
+    <div class="studio-brand">
+      <h1>Caelestia · Rediseño del panel</h1>
+      <span>3 direcciones interactivas · 392px reales</span>
+    </div>
+
+    <div class="studio-controls">
+      <div class="seg-group" role="group" aria-label="Vista">
+        <button class="seg-btn" data-view="all" aria-pressed="true">Comparar 3</button>
+        <button class="seg-btn" data-view="A" aria-pressed="false">A · Bento</button>
+        <button class="seg-btn" data-view="B" aria-pressed="false">B · Consola</button>
+        <button class="seg-btn" data-view="C" aria-pressed="false">C · Cápsulas</button>
+      </div>
+
+      <div class="seg-group" role="group" aria-label="Escenario">
+        <button class="seg-btn" data-scene="idle" aria-pressed="true">Reposo</button>
+        <button class="seg-btn" data-scene="casting" aria-pressed="false">Reproduciendo</button>
+        <button class="seg-btn" data-scene="recording" aria-pressed="false">Grabando</button>
+        <button class="seg-btn" data-scene="tele" aria-pressed="false">Tele Agentes</button>
+      </div>
+
+      <div class="seg-group" role="group" aria-label="Paleta dinámica">
+        <button class="swatch-btn" data-pal="mauve" aria-pressed="true">
+          <span class="swatch-dot" style="background:#ebb4d7"></span>Malva
+        </button>
+        <button class="swatch-btn" data-pal="amber" aria-pressed="false">
+          <span class="swatch-dot" style="background:#f2be7a"></span>Cosmos
+        </button>
+        <button class="swatch-btn" data-pal="cyan" aria-pressed="false">
+          <span class="swatch-dot" style="background:#8fd4f2"></span>Noche
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="stage-grid" id="stageGrid" data-focus="all">
+      <section class="variant-col" data-variant="A">
+        <div class="variant-meta">
+          <span class="variant-title">A · Centro de Mando Bento</span>
+          <span class="variant-tag">Jerarquía por uso</span>
+        </div>
+        <div class="panel-a" id="mountA"></div>
+        <p class="variant-caption">Toggles grandes arriba con estado real, Tele + Cast unificados en una tarjeta central, escritorio y carga 100% pareados, grabador compacto al pie.</p>
+      </section>
+
+      <section class="variant-col" data-variant="B">
+        <div class="variant-meta">
+          <span class="variant-title">B · Consola Editorial</span>
+          <span class="variant-tag">Monolito de precisión</span>
+        </div>
+        <div class="panel-b" id="mountB"></div>
+        <p class="variant-caption">Una sola pieza dividida por líneas sutiles. Matriz 3×3 con indicadores LED en vez de bloques rosas saturados; Tele y Enviar alternan por pestaña sin saturar.</p>
+      </section>
+
+      <section class="variant-col" data-variant="C">
+        <div class="variant-meta">
+          <span class="variant-title">C · Cápsulas Morph</span>
+          <span class="variant-tag">M3 Expressive vivo</span>
+        </div>
+        <div class="panel-c" id="mountC"></div>
+        <p class="variant-caption">Fiel al lenguaje shapeMorph de Caelestia: 4 acciones hero + 5 toggles que cambian de forma al activarse; Enviar y Grabaciones se despliegan solo cuando los pides.</p>
+      </section>
+
+      <aside class="focus-notes" id="focusNotes"></aside>
+    </div>
+  </main>
+
+  <div class="toast-bar" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const ICONS = {
+      wifi: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',
+      bluetooth: '<polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/>',
+      mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+      coffee: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/>',
+      spark: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+      key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+      gamepad: '<line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>',
+      tablet: '<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+      bellOff: '<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line x1="2" y1="2" x2="22" y2="22"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>',
+      tv: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+      cast: '<path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" y1="20" x2="2.01" y2="20"/>',
+      monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+      bot: '<rect width="18" height="12" x="3" y="8" rx="2"/><path d="M12 8V4H8"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M9 13v2"/><path d="M15 13v2"/>',
+      slides: '<rect width="18" height="12" x="3" y="4" rx="2"/><polygon points="10 8 15 10 10 12 10 8"/><line x1="7" y1="20" x2="17" y2="20"/>',
+      link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+      folder: '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
+      play: '<polygon points="6 4 20 12 6 20 6 4"/>',
+      pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+      stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+      power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+      orbit: '<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-24 12 12)"/>',
+      layout: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>',
+      image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+      shuffle: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/>',
+      bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+      record: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
+      list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+      touch: '<path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+      chevronDown: '<polyline points="6 9 12 15 18 9"/>',
+      trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
+    };
+
+    function ic(name, cls = "") {
+      return `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+    }
+
+    const state = {
+      toggles: {
+        wifi: true,
+        bluetooth: true,
+        mic: true,
+        awake: false,
+        laura: false,
+        vpn: true,
+        game: false,
+        tablet: false,
+        dnd: false,
+        leds: true
+      },
+      target: "Comedor",
+      teleMode: null,
+      interacting: false,
+      casting: false,
+      castPlaying: true,
+      castTitle: "Dune.Part.Two.2024.2160p.mkv",
+      bTab: "tele",
+      cCastOpen: false,
+      desktopMode: "cosmos",
+      sceneName: "Gargantua · Binario",
+      batteryPct: 80,
+      boost100: false,
+      powerProfile: "balance",
+      recording: false,
+      recPaused: false,
+      recSeconds: 84,
+      recMode: "Pantalla",
+      recAudio: true,
+      recHistoryOpen: false,
+      recordings: [
+        { id: 1, name: "caelestia-demo.mp4", meta: "00:42 · Hoy 13:18" },
+        { id: 2, name: "shader-gargantua.mp4", meta: "01:15 · Ayer" }
+      ]
+    };
+
+    const NOTES = {
+      A: {
+        title: "A · Centro de Mando Bento",
+        desc: "Prioriza velocidad de acceso y lectura inmediata: los 6 toggles que más usas pasan arriba con nombre y estado vivo, eliminando el tamaño diminuto actual y la tarjeta desperdiciada de Keep awake.",
+        points: [
+          "Proyección y Chromecast se funden en una sola tarjeta: el selector de destino (Comedor / Family TV / HDMI) vive en la cabecera y el envío de archivos/enlaces en una barra compacta inferior que se transforma en reproductor al emitir.",
+          "Tus features propias ganan un sitio fijo sin molestar: modo de escritorio (Cosmos / Widgets / Limpio + aleatorio) emparejado con Carga 100% y batería.",
+          "El grabador deja de ocupar 220px vacíos: queda en una fila limpia de 48px con historial colapsado bajo demanda."
+        ]
+      },
+      B: {
+        title: "B · Consola Editorial",
+        desc: "Inspirada en instrumentos de precisión y tu gusto por el minimalismo oscuro de paleta corta. Quita el ruido de 5 tarjetas flotantes y organiza todo en un monolito continuo con separadores finos.",
+        points: [
+          "Matriz 3×3 uniforme con indicadores LED: mucho menos rosa chillón ocupando toda la vista, pero se escanea al instante qué está encendido.",
+          "La barra superior concentra telemetría de energía (80%, botón directo 100%, perfil Eco/Bal/Perf y Ajustes) sin crear otra tarjeta.",
+          "Tele y Enviar comparten módulo mediante pestañas limpias, manteniendo una tira de reproductor persistente si algo está sonando."
+        ]
+      },
+      C: {
+        title: "C · Cápsulas Morph (M3 Expressive)",
+        desc: "Evolución natural del lenguaje shapeMorph que ya usa Caelestia en QML. Ultra-compacta en reposo y expansiva solo donde haces clic.",
+        points: [
+          "Doble jerarquía en toggles: 4 cápsulas hero arriba (Wi-Fi, Bluetooth, Laura, Keep awake) y 5 iconos morfeables debajo que pasan de círculo a cuadrado redondeado al activarse.",
+          "El cajón de Enviar en Chromecast está oculto tras un botón limpio «Enviar» en la cápsula de Tele, evitando duplicidad y texto truncado.",
+          "Atmósfera (Cosmos / Widgets / Limpio) y Boost 100% conviven en una banda horizontal táctil, y el grabador queda como dock inferior redondeado."
+        ]
+      }
+    };
+
+    let recTimer = null;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    function fmtTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = String(sec % 60).padStart(2, "0");
+      return `${String(m).padStart(2, "0")}:${s}`;
+    }
+
+    function syncRecTimer() {
+      clearInterval(recTimer);
+      if (state.recording && !state.recPaused) {
+        recTimer = setInterval(() => {
+          state.recSeconds++;
+          renderAll();
+        }, 1000);
+      }
+    }
+
+    function targetSubtitle() {
+      if (state.teleMode) {
+        const names = { personal: "Personal", agents: "Agentes", gaming: "Juegos" };
+        return `${state.target === "HDMI" ? "HDMI · SyncMaster" : "Wi-Fi · " + state.target} · ${names[state.teleMode]}`;
+      }
+      if (state.casting) {
+        return `Emitiendo en ${state.target}`;
+      }
+      return state.target === "HDMI" ? "HDMI listo · SyncMaster" : `Chromecast listo · ${state.target}`;
+    }
+
+    function renderA() {
+      const t = state.toggles;
+      const mount = document.getElementById("mountA");
+      const modeLabel = { cosmos: "Cosmos", escritorio: "Widgets", limpio: "Limpio" }[state.desktopMode];
+      const profileLabel = { saver: "Eco", balance: "Bal", perf: "Perf" }[state.powerProfile];
+
+      mount.innerHTML = `
+        <div class="a-bento-grid">
+          <button class="a-tile pressable ${t.wifi ? "is-on" : ""}" data-act="toggle" data-k="wifi">
+            <span class="a-tile-icon">${ic("wifi")}</span>
+            <span class="a-tile-text">
+              <span class="a-tile-label">Wi-Fi</span>
+              <span class="a-tile-sub">${t.wifi ? "AGH-5G" : "Desactivado"}</span>
+            </span>
+          </button>
+          <button class="a-tile pressable ${t.bluetooth ? "is-on" : ""}" data-act="toggle" data-k="bluetooth">
+            <span class="a-tile-icon">${ic("bluetooth")}</span>
+            <span class="a-tile-text">
+              <span class="a-tile-label">Bluetooth</span>
+              <span class="a-tile-sub">${t.bluetooth ? "MCHOSE · Sony" : "Apagado"}</span>
+            </span>
+          </button>
+          <button class="a-tile pressable ${t.mic ? "is-on" : ""}" data-act="toggle" data-k="mic">
+            <span class="a-tile-icon">${ic("mic")}</span>
+            <span class="a-tile-text">
+              <span class="a-tile-label">Micrófono</span>
+              <span class="a-tile-sub">${t.mic ? "Activo" : "Silenciado"}</span>
+            </span>
+          </button>
+          <button class="a-tile pressable ${t.awake ? "is-on" : ""}" data-act="toggle" data-k="awake">
+            <span class="a-tile-icon">${ic("coffee")}</span>
+            <span class="a-tile-text">
+              <span class="a-tile-label">Keep awake</span>
+              <span class="a-tile-sub">${t.awake ? "Sin suspensión" : "Energía normal"}</span>
+            </span>
+          </button>
+          <button class="a-tile pressable ${t.laura ? "is-on" : ""}" data-act="toggle" data-k="laura">
+            <span class="a-tile-icon">${ic("spark")}</span>
+            <span class="a-tile-text">
+              <span class="a-tile-label">Laura</span>
+              <span class="a-tile-sub">${t.laura ? "Escuchando" : "En espera"}</span>
+            </span>
+          </button>
+          <button class="a-tile pressable ${t.vpn ? "is-on" : ""}" data-act="toggle" data-k="vpn">
+            <span class="a-tile-icon">${ic("key")}</span>
+            <span class="a-tile-text">
+              <span class="a-tile-label">VPN</span>
+              <span class="a-tile-sub">${t.vpn ? "Conectada" : "Inactiva"}</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="a-micro-strip">
+          <button class="a-micro-btn pressable ${t.game ? "is-on" : ""}" data-act="toggle" data-k="game" title="Modo Juego">${ic("gamepad", "icon-sm")}<span>Juego</span></button>
+          <button class="a-micro-btn pressable ${t.tablet ? "is-on" : ""}" data-act="toggle" data-k="tablet" title="Pantalla Tablet">${ic("tablet", "icon-sm")}<span>Tablet</span></button>
+          <button class="a-micro-btn pressable ${t.dnd ? "is-on" : ""}" data-act="toggle" data-k="dnd" title="No molestar">${ic("bellOff", "icon-sm")}<span>DND</span></button>
+          <button class="a-micro-btn pressable" data-act="toast" data-msg="Abriendo ajustes de Caelestia">${ic("settings", "icon-sm")}<span>Ajustes</span></button>
+        </div>
+
+        <div class="a-card">
+          <div class="a-card-head">
+            <div class="a-card-title-wrap">
+              <span class="a-tile-icon" style="width:32px;height:32px;${state.teleMode || state.casting ? "background:var(--m3-primary);color:var(--m3-on-primary);" : ""}">${ic(state.casting ? "cast" : "tv", "icon-sm")}</span>
+              <div style="min-width:0;">
+                <div class="a-card-title">Pantallas</div>
+                <div class="a-card-sub">${targetSubtitle()}</div>
+              </div>
+            </div>
+            <div class="a-target-pills">
+              ${["Comedor", "Family", "HDMI"].map(d => `
+                <button class="a-target-pill pressable ${state.target === d ? "is-on" : ""}" data-act="target" data-v="${d}">${d}</button>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="a-mode-row">
+            <button class="a-mode-btn pressable ${state.teleMode === "personal" ? "is-on" : ""}" data-act="teleMode" data-v="personal">${ic("monitor", "icon-sm")}<span>Personal</span></button>
+            <button class="a-mode-btn pressable ${state.teleMode === "agents" ? "is-on" : ""}" data-act="teleMode" data-v="agents">${ic("bot", "icon-sm")}<span>Agentes</span></button>
+            <button class="a-mode-btn pressable ${state.teleMode === "gaming" ? "is-on" : ""}" data-act="teleMode" data-v="gaming">${ic("gamepad", "icon-sm")}<span>Juegos</span></button>
+            <button class="a-mode-btn pressable" data-act="toast" data-msg="Alternando Escaparate en Tele" title="Escaparate">${ic("slides", "icon-sm")}</button>
+          </div>
+
+          ${state.teleMode ? `
+            <div style="display:flex;gap:6px;">
+              <button class="a-mode-btn pressable ${state.interacting ? "is-on" : ""}" style="flex:1;height:32px;" data-act="interact">${ic("touch", "icon-sm")}<span>${state.interacting ? "Devolver a Tele" : "Interactuar"}</span></button>
+              <button class="a-mode-btn pressable" style="padding:0 12px;height:32px;color:var(--m3-error);" data-act="teleOff">${ic("power", "icon-sm")}<span>Apagar</span></button>
+            </div>
+          ` : ""}
+
+          ${state.casting ? `
+            <div class="a-player">
+              <div class="a-player-top">
+                <div class="a-player-meta">
+                  <div class="a-player-title">${state.castTitle}</div>
+                  <div class="a-player-sub mono">00:48:12 / 02:46:00 · ${state.target}</div>
+                </div>
+                <div class="a-cast-actions">
+                  <button class="a-icon-chip pressable" data-act="castPlayPause" title="Play/Pausa">${ic(state.castPlaying ? "pause" : "play", "icon-sm")}</button>
+                  <button class="a-icon-chip pressable" style="color:var(--m3-error);" data-act="castStop" title="Detener">${ic("stop", "icon-sm")}</button>
+                </div>
+              </div>
+              <div class="a-progress"><div class="a-progress-fill"></div></div>
+            </div>
+          ` : `
+            <div class="a-cast-bar">
+              <button class="a-cast-bar-text" data-act="castStart" title="Simular envío de archivo">
+                ${ic("cast", "icon-sm")}
+                <span>Suelta vídeo o enlace aquí</span>
+              </button>
+              <div class="a-cast-actions">
+                <button class="a-icon-chip pressable" data-act="castStart" title="Pegar enlace o magnet">${ic("link", "icon-sm")}</button>
+                <button class="a-icon-chip pressable" data-act="castStart" title="Elegir archivo">${ic("folder", "icon-sm")}</button>
+              </div>
+            </div>
+          `}
+        </div>
+
+        <div class="a-split-row">
+          <div class="a-mini-card">
+            <div class="a-mini-head">
+              <span>Fondo · ${modeLabel}</span>
+              <div style="display:flex;gap:4px;">
+                <button class="a-icon-chip pressable" style="width:24px;height:24px;border-radius:7px;" data-act="randomScene" title="Escena aleatoria">${ic("shuffle", "icon-sm")}</button>
+                <button class="a-icon-chip pressable" style="width:24px;height:24px;border-radius:7px;${t.leds ? "color:var(--m3-primary);" : ""}" data-act="toggle" data-k="leds" title="Luces LED">${ic("bulb", "icon-sm")}</button>
+              </div>
+            </div>
+            <div class="a-seg-3">
+              <button class="pressable ${state.desktopMode === "cosmos" ? "is-on" : ""}" data-act="desktopMode" data-v="cosmos">Cosmos</button>
+              <button class="pressable ${state.desktopMode === "escritorio" ? "is-on" : ""}" data-act="desktopMode" data-v="escritorio">Widgets</button>
+              <button class="pressable ${state.desktopMode === "limpio" ? "is-on" : ""}" data-act="desktopMode" data-v="limpio">Limpio</button>
+            </div>
+          </div>
+
+          <div class="a-mini-card">
+            <div class="a-mini-head">
+              <span class="mono">${state.boost100 ? "84% → 100%" : state.batteryPct + "% · 80 max"}</span>
+              <button class="muted" data-act="cyclePower" title="Cambiar perfil">${profileLabel}</button>
+            </div>
+            <button class="a-boost-btn pressable ${state.boost100 ? "is-on" : ""}" data-act="boost100">
+              ${ic("bolt", "icon-sm")}
+              <span>${state.boost100 ? "Cargando 100%" : "Cargar al 100%"}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="a-rec-bar">
+          <div class="a-rec-row">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              ${state.recording ? `<span class="rec-dot ${state.recPaused ? "paused" : ""}"></span><span class="mono" style="font-size:12.5px;font-weight:600;">${fmtTime(state.recSeconds)}</span>` : `${ic("record", "icon-sm")}<span style="font-size:12.5px;font-weight:600;">Grabar</span>`}
+              ${!state.recording ? `<button class="a-target-pill pressable" style="background:var(--m3-surface-high);color:var(--m3-on-surface);" data-act="cycleRecMode">${state.recMode}</button>` : ""}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              ${state.recording ? `
+                <button class="a-icon-chip pressable" data-act="recPause" title="Pausar">${ic(state.recPaused ? "play" : "pause", "icon-sm")}</button>
+                <button class="a-rec-btn is-recording pressable" data-act="recStop">${ic("stop", "icon-sm")}<span>Parar</span></button>
+              ` : `
+                <button class="a-icon-chip pressable" data-act="recHistory" title="Grabaciones (${state.recordings.length})">${ic("list", "icon-sm")}</button>
+                <button class="a-rec-btn pressable" data-act="recStart">Grabar</button>
+              `}
+            </div>
+          </div>
+          <div class="collapse-wrap ${state.recHistoryOpen && !state.recording ? "is-open" : ""}">
+            <div class="collapse-inner">
+              <div class="a-rec-list">
+                ${state.recordings.length ? state.recordings.map(r => `
+                  <div class="rec-item">
+                    <div>
+                      <div style="font-weight:500;">${r.name}</div>
+                      <div class="rec-item-meta">${r.meta}</div>
+                    </div>
+                    <button class="a-icon-chip pressable" style="width:26px;height:26px;" data-act="delRec" data-id="${r.id}" title="Borrar">${ic("trash", "icon-sm")}</button>
+                  </div>
+                `).join("") : `<div style="font-size:11.5px;color:var(--m3-on-surface-var);text-align:center;padding:6px 0;">Sin grabaciones guardadas</div>`}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderB() {
+      const t = state.toggles;
+      const mount = document.getElementById("mountB");
+      const profileName = { saver: "Eco", balance: "Equilibrado", perf: "Turbo" }[state.powerProfile];
+
+      const cells = [
+        { k: "wifi", label: "Wi-Fi", icon: "wifi" },
+        { k: "bluetooth", label: "Bluetooth", icon: "bluetooth" },
+        { k: "mic", label: "Micrófono", icon: "mic" },
+        { k: "awake", label: "Keep awake", icon: "coffee" },
+        { k: "laura", label: "Laura", icon: "spark" },
+        { k: "vpn", label: "VPN", icon: "key" },
+        { k: "game", label: "Modo Juego", icon: "gamepad" },
+        { k: "tablet", label: "Tablet", icon: "tablet" },
+        { k: "dnd", label: "No molestar", icon: "bellOff" }
+      ];
+
+      mount.innerHTML = `
+        <div class="b-topbar">
+          <div class="b-bat-group">
+            <span class="b-bat-val">${state.boost100 ? "84%→100%" : state.batteryPct + "%"}</span>
+            <button class="b-pill-action pressable ${state.boost100 ? "is-on" : ""}" data-act="boost100">
+              ${ic("bolt", "icon-sm")}<span>${state.boost100 ? "100% activo" : "Cargar 100%"}</span>
+            </button>
+          </div>
+          <div class="b-bat-group">
+            <button class="b-pill-action pressable" data-act="cyclePower">${profileName}</button>
+            <button class="b-pill-action pressable" style="padding:4px 6px;" data-act="toast" data-msg="Abriendo ajustes" title="Ajustes">${ic("settings", "icon-sm")}</button>
+          </div>
+        </div>
+
+        <div class="b-section">
+          <div class="b-matrix">
+            ${cells.map(c => `
+              <button class="b-cell pressable ${t[c.k] ? "is-on" : ""}" data-act="toggle" data-k="${c.k}">
+                <span class="b-cell-top">${ic(c.icon, "icon-sm")}<span class="b-led"></span></span>
+                <span class="b-cell-name">${c.label}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="b-section">
+          <div class="b-section-head">
+            <div class="b-section-title">
+              ${ic(state.bTab === "cast" ? "cast" : "tv", "icon-sm")}
+              <span>${state.target}</span>
+              <span style="font-weight:400;color:var(--m3-on-surface-var);font-size:11.5px;">· ${state.teleMode ? { personal: "Personal", agents: "Agentes", gaming: "Juegos" }[state.teleMode] : (state.casting ? "Emitiendo" : "Listo")}</span>
+            </div>
+            <div class="b-tabs">
+              <button class="b-tab pressable ${state.bTab === "tele" ? "is-on" : ""}" data-act="bTab" data-v="tele">Tele</button>
+              <button class="b-tab pressable ${state.bTab === "cast" ? "is-on" : ""}" data-act="bTab" data-v="cast">Enviar</button>
+            </div>
+          </div>
+
+          ${state.bTab === "tele" ? `
+            <div class="b-row-3">
+              <button class="b-flat-btn pressable ${state.teleMode === "personal" ? "is-on" : ""}" data-act="teleMode" data-v="personal">${ic("monitor", "icon-sm")}<span>Personal</span></button>
+              <button class="b-flat-btn pressable ${state.teleMode === "agents" ? "is-on" : ""}" data-act="teleMode" data-v="agents">${ic("bot", "icon-sm")}<span>Agentes</span></button>
+              <button class="b-flat-btn pressable ${state.teleMode === "gaming" ? "is-on" : ""}" data-act="teleMode" data-v="gaming">${ic("gamepad", "icon-sm")}<span>Juegos</span></button>
+            </div>
+            <div class="b-subrow">
+              <div style="display:flex;gap:5px;">
+                <button class="b-pill-action pressable" data-act="toast" data-msg="Escaparate alternado">${ic("slides", "icon-sm")}<span>Escaparate</span></button>
+                ${state.teleMode ? `<button class="b-pill-action pressable ${state.interacting ? "is-on" : ""}" data-act="interact">${state.interacting ? "Devolver" : "Interactuar"}</button>` : ""}
+              </div>
+              <div style="display:flex;gap:4px;">
+                ${state.teleMode ? `<button class="b-pill-action pressable" style="color:var(--m3-error);" data-act="teleOff">${ic("power", "icon-sm")}</button>` : ""}
+                <button class="b-pill-action pressable" data-act="cycleTarget">${state.target} ▾</button>
+              </div>
+            </div>
+          ` : `
+            <div class="b-drop-zone">
+              <div style="font-size:12px;color:var(--m3-on-surface-var);">Arrastra vídeo, torrent o URL</div>
+              <div style="display:flex;gap:5px;">
+                <button class="b-pill-action pressable" data-act="castStart">${ic("link", "icon-sm")}<span>Enlace</span></button>
+                <button class="b-pill-action pressable" data-act="castStart">${ic("folder", "icon-sm")}<span>Archivo</span></button>
+              </div>
+            </div>
+            <div class="b-subrow">
+              <div style="display:flex;gap:5px;">
+                ${["Comedor", "Family"].map(d => `
+                  <button class="b-pill-action pressable ${state.target === d ? "is-on" : ""}" data-act="target" data-v="${d}">${d}</button>
+                `).join("")}
+              </div>
+              <span style="font-size:11px;color:var(--m3-on-surface-var);">Chromecast</span>
+            </div>
+          `}
+
+          ${state.casting ? `
+            <div class="b-strip-player">
+              <div style="min-width:0;">
+                <div style="font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${state.castTitle}</div>
+                <div class="mono" style="font-size:10.5px;color:var(--m3-on-surface-var);">00:48:12 · ${state.target}</div>
+              </div>
+              <div style="display:flex;gap:4px;flex-shrink:0;">
+                <button class="b-pill-action pressable" style="padding:4px 7px;" data-act="castPlayPause">${ic(state.castPlaying ? "pause" : "play", "icon-sm")}</button>
+                <button class="b-pill-action pressable" style="padding:4px 7px;color:var(--m3-error);" data-act="castStop">${ic("stop", "icon-sm")}</button>
+              </div>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="b-section">
+          <div class="b-section-head" style="margin-bottom:8px;">
+            <span class="b-section-title">${ic("orbit", "icon-sm")}<span>Escritorio y shader</span></span>
+            <span style="font-size:11px;color:var(--m3-on-surface-var);">${state.sceneName}</span>
+          </div>
+          <div class="b-scene-row">
+            <div class="b-scene-seg">
+              <button class="pressable ${state.desktopMode === "cosmos" ? "is-on" : ""}" data-act="desktopMode" data-v="cosmos">Cosmos</button>
+              <button class="pressable ${state.desktopMode === "escritorio" ? "is-on" : ""}" data-act="desktopMode" data-v="escritorio">Escritorio</button>
+              <button class="pressable ${state.desktopMode === "limpio" ? "is-on" : ""}" data-act="desktopMode" data-v="limpio">Limpio</button>
+            </div>
+            <button class="b-pill-action pressable" style="height:34px;padding:0 9px;" data-act="randomScene" title="Escena aleatoria">${ic("shuffle", "icon-sm")}</button>
+            <button class="b-pill-action pressable ${t.leds ? "is-on" : ""}" style="height:34px;padding:0 9px;" data-act="toggle" data-k="leds" title="Luces MagicHome">${ic("bulb", "icon-sm")}</button>
+          </div>
+        </div>
+
+        <div class="b-section">
+          <div class="b-rec-band">
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${state.recording ? `<span class="rec-dot ${state.recPaused ? "paused" : ""}"></span><span class="mono" style="font-size:12.5px;">REC ${fmtTime(state.recSeconds)}</span>` : `
+                <button class="b-pill-action is-on pressable" data-act="recStart">${ic("record", "icon-sm")}<span>Grabar</span></button>
+                <button class="b-pill-action pressable" data-act="cycleRecMode">${state.recMode}</button>
+              `}
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;">
+              ${state.recording ? `
+                <button class="b-pill-action pressable" data-act="recPause">${state.recPaused ? "Seguir" : "Pausa"}</button>
+                <button class="b-pill-action pressable" style="color:var(--m3-error);border-color:var(--m3-error);" data-act="recStop">Parar</button>
+              ` : `
+                <button class="b-pill-action pressable" data-act="recHistory">${ic("list", "icon-sm")}<span>${state.recordings.length}</span></button>
+              `}
+            </div>
+          </div>
+          <div class="collapse-wrap ${state.recHistoryOpen && !state.recording ? "is-open" : ""}">
+            <div class="collapse-inner">
+              <div class="a-rec-list" style="margin-top:8px;">
+                ${state.recordings.map(r => `
+                  <div class="rec-item">
+                    <span>${r.name} <span class="rec-item-meta">· ${r.meta}</span></span>
+                    <button style="color:var(--m3-on-surface-var);" data-act="delRec" data-id="${r.id}">${ic("trash", "icon-sm")}</button>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderC() {
+      const t = state.toggles;
+      const mount = document.getElementById("mountC");
+
+      mount.innerHTML = `
+        <div class="c-hero-grid">
+          <button class="c-hero-pill pressable ${t.wifi ? "is-on" : ""}" data-act="toggle" data-k="wifi">
+            ${ic("wifi")}
+            <div>
+              <div class="c-hero-label">Wi-Fi</div>
+              <div class="c-hero-sub">${t.wifi ? "AGH-5G" : "Off"}</div>
+            </div>
+          </button>
+          <button class="c-hero-pill pressable ${t.bluetooth ? "is-on" : ""}" data-act="toggle" data-k="bluetooth">
+            ${ic("bluetooth")}
+            <div>
+              <div class="c-hero-label">Bluetooth</div>
+              <div class="c-hero-sub">${t.bluetooth ? "2 dispositivos" : "Off"}</div>
+            </div>
+          </button>
+          <button class="c-hero-pill pressable ${t.laura ? "is-on" : ""}" data-act="toggle" data-k="laura">
+            ${ic("spark")}
+            <div>
+              <div class="c-hero-label">Laura</div>
+              <div class="c-hero-sub">${t.laura ? "Activa" : "En espera"}</div>
+            </div>
+          </button>
+          <button class="c-hero-pill pressable ${t.awake ? "is-on" : ""}" data-act="toggle" data-k="awake">
+            ${ic("coffee")}
+            <div>
+              <div class="c-hero-label">Keep awake</div>
+              <div class="c-hero-sub">${t.awake ? "Despierto" : "Normal"}</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="c-morph-row">
+          <button class="c-morph-btn pressable ${t.mic ? "is-on" : ""}" data-act="toggle" data-k="mic" title="Micrófono">${ic("mic", "icon-sm")}</button>
+          <button class="c-morph-btn pressable ${t.game ? "is-on" : ""}" data-act="toggle" data-k="game" title="Modo Juego">${ic("gamepad", "icon-sm")}</button>
+          <button class="c-morph-btn pressable ${t.tablet ? "is-on" : ""}" data-act="toggle" data-k="tablet" title="Pantalla Tablet">${ic("tablet", "icon-sm")}</button>
+          <button class="c-morph-btn pressable ${t.vpn ? "is-on" : ""}" data-act="toggle" data-k="vpn" title="VPN">${ic("key", "icon-sm")}</button>
+          <button class="c-morph-btn pressable" data-act="toast" data-msg="Abriendo ajustes" title="Ajustes">${ic("settings", "icon-sm")}</button>
+        </div>
+
+        <div class="c-capsule">
+          <div class="c-capsule-head">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <span class="c-avatar ${state.teleMode || state.casting ? "is-live" : ""}">${ic(state.casting ? "cast" : "tv")}</span>
+              <div style="min-width:0;">
+                <div style="font-size:14px;font-weight:600;line-height:1.2;">${state.target}</div>
+                <div style="font-size:11.5px;color:var(--m3-on-surface-var);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${targetSubtitle()}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:5px;">
+              ${state.teleMode ? `<button class="c-expand-chip pressable" style="color:var(--m3-error);padding:6px 8px;" data-act="teleOff" title="Apagar Tele">${ic("power", "icon-sm")}</button>` : ""}
+              <button class="c-expand-chip pressable ${state.cCastOpen || state.casting ? "is-on" : ""}" data-act="cCastToggle">
+                ${ic("cast", "icon-sm")}<span>Enviar</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="c-mode-pills">
+            <button class="c-mode-pill pressable ${state.teleMode === "personal" ? "is-on" : ""}" data-act="teleMode" data-v="personal">${ic("monitor", "icon-sm")}<span>Personal</span></button>
+            <button class="c-mode-pill pressable ${state.teleMode === "agents" ? "is-on" : ""}" data-act="teleMode" data-v="agents">${ic("bot", "icon-sm")}<span>Agentes</span></button>
+            <button class="c-mode-pill pressable ${state.teleMode === "gaming" ? "is-on" : ""}" data-act="teleMode" data-v="gaming">${ic("gamepad", "icon-sm")}<span>Juegos</span></button>
+          </div>
+
+          <div class="collapse-wrap ${state.cCastOpen || state.casting || state.teleMode ? "is-open" : ""}">
+            <div class="collapse-inner">
+              <div style="display:flex;flex-direction:column;gap:8px;padding-top:2px;">
+                ${state.teleMode ? `
+                  <div style="display:flex;gap:6px;">
+                    <button class="c-expand-chip pressable ${state.interacting ? "is-on" : ""}" style="flex:1;justify-content:center;height:32px;" data-act="interact">${ic("touch", "icon-sm")}<span>${state.interacting ? "Devolver a Tele" : "Interactuar"}</span></button>
+                    <button class="c-expand-chip pressable" style="flex:1;justify-content:center;height:32px;" data-act="toast" data-msg="Escaparate alternado">${ic("slides", "icon-sm")}<span>Escaparate</span></button>
+                  </div>
+                ` : ""}
+
+                ${state.casting ? `
+                  <div class="a-player" style="border-radius:16px;">
+                    <div class="a-player-top">
+                      <div class="a-player-meta">
+                        <div class="a-player-title">${state.castTitle}</div>
+                        <div class="a-player-sub mono">00:48:12 / 02:46:00</div>
+                      </div>
+                      <div class="a-cast-actions">
+                        <button class="a-icon-chip pressable" style="border-radius:999px;" data-act="castPlayPause">${ic(state.castPlaying ? "pause" : "play", "icon-sm")}</button>
+                        <button class="a-icon-chip pressable" style="border-radius:999px;color:var(--m3-error);" data-act="castStop">${ic("stop", "icon-sm")}</button>
+                      </div>
+                    </div>
+                    <div class="a-progress"><div class="a-progress-fill"></div></div>
+                  </div>
+                ` : (state.cCastOpen ? `
+                  <div class="a-cast-bar" style="border-radius:15px;">
+                    <button class="a-cast-bar-text" data-act="castStart">${ic("folder", "icon-sm")}<span>Elegir o soltar vídeo</span></button>
+                    <div class="a-cast-actions">
+                      <button class="a-icon-chip pressable" style="border-radius:999px;" data-act="castStart" title="Enlace">${ic("link", "icon-sm")}</button>
+                      <button class="a-icon-chip pressable" style="border-radius:999px;" data-act="cycleTarget" title="Cambiar tele">${ic("tv", "icon-sm")}</button>
+                    </div>
+                  </div>
+                ` : "")}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="c-atmo-row">
+          <div class="c-atmo-capsule">
+            <button class="c-atmo-btn pressable ${state.desktopMode === "cosmos" ? "is-on" : ""}" data-act="desktopMode" data-v="cosmos">${ic("orbit", "icon-sm")}<span>Cosmos</span></button>
+            <button class="c-atmo-btn pressable ${state.desktopMode === "escritorio" ? "is-on" : ""}" data-act="desktopMode" data-v="escritorio">${ic("layout", "icon-sm")}<span>Widgets</span></button>
+            <button class="c-atmo-btn pressable ${state.desktopMode === "limpio" ? "is-on" : ""}" data-act="desktopMode" data-v="limpio">${ic("image", "icon-sm")}<span>Limpio</span></button>
+          </div>
+          <button class="c-boost-capsule pressable ${state.boost100 ? "is-on" : ""}" data-act="boost100">
+            ${ic("bolt")}
+            <span>${state.boost100 ? "100% ON" : "100%"}</span>
+          </button>
+        </div>
+
+        <div class="c-dock-rec ${state.recHistoryOpen && !state.recording ? "is-expanded" : ""}">
+          <div class="c-dock-main">
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${state.recording ? `<span class="rec-dot ${state.recPaused ? "paused" : ""}"></span><span class="mono" style="font-size:13px;font-weight:600;">${fmtTime(state.recSeconds)}</span>` : `${ic("record", "icon-sm")}<span style="font-size:13px;font-weight:500;">Captura · ${state.recMode}</span>`}
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;">
+              ${state.recording ? `
+                <button class="c-expand-chip pressable" data-act="recPause">${ic(state.recPaused ? "play" : "pause", "icon-sm")}</button>
+                <button class="a-rec-btn is-recording pressable" data-act="recStop">Parar</button>
+              ` : `
+                <button class="c-expand-chip pressable" data-act="recHistory">${ic("list", "icon-sm")}<span>${state.recordings.length}</span></button>
+                <button class="a-rec-btn pressable" data-act="recStart">REC</button>
+              `}
+            </div>
+          </div>
+          <div class="collapse-wrap ${state.recHistoryOpen && !state.recording ? "is-open" : ""}" style="width:100%;">
+            <div class="collapse-inner">
+              <div class="a-rec-list" style="margin-top:8px;">
+                ${state.recordings.map(r => `
+                  <div class="rec-item" style="border-radius:12px;">
+                    <div>
+                      <div style="font-weight:500;">${r.name}</div>
+                      <div class="rec-item-meta">${r.meta}</div>
+                    </div>
+                    <button class="a-icon-chip pressable" style="border-radius:999px;width:26px;height:26px;" data-act="delRec" data-id="${r.id}">${ic("trash", "icon-sm")}</button>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderNotes(focus) {
+      const box = document.getElementById("focusNotes");
+      const n = NOTES[focus];
+      if (!n) return;
+      box.innerHTML = `
+        <h2>${n.title}</h2>
+        <p>${n.desc}</p>
+        <ul>${n.points.map(p => `<li>${p}</li>`).join("")}</ul>
+      `;
+    }
+
+    function renderAll() {
+      renderA();
+      renderB();
+      renderC();
+    }
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-act]");
+      if (!btn) return;
+      const act = btn.dataset.act;
+
+      if (act === "toggle") {
+        const k = btn.dataset.k;
+        state.toggles[k] = !state.toggles[k];
+      } else if (act === "target") {
+        state.target = btn.dataset.v;
+      } else if (act === "cycleTarget") {
+        const list = ["Comedor", "Family", "HDMI"];
+        state.target = list[(list.indexOf(state.target) + 1) % list.length];
+      } else if (act === "teleMode") {
+        const v = btn.dataset.v;
+        state.teleMode = state.teleMode === v ? null : v;
+        if (!state.teleMode) state.interacting = false;
+      } else if (act === "teleOff") {
+        state.teleMode = null;
+        state.interacting = false;
+        showToast("Tele apagada");
+      } else if (act === "interact") {
+        state.interacting = !state.interacting;
+      } else if (act === "castStart") {
+        state.casting = true;
+        state.castPlaying = true;
+        showToast(`Enviando a ${state.target}`);
+      } else if (act === "castPlayPause") {
+        state.castPlaying = !state.castPlaying;
+      } else if (act === "castStop") {
+        state.casting = false;
+        showToast("Reproducción detenida");
+      } else if (act === "bTab") {
+        state.bTab = btn.dataset.v;
+      } else if (act === "cCastToggle") {
+        state.cCastOpen = !state.cCastOpen;
+      } else if (act === "desktopMode") {
+        state.desktopMode = btn.dataset.v;
+        const map = { cosmos: "Gargantua · Binario", escritorio: "Escena · Noche Cracovia", limpio: "Wallpaper limpio" };
+        state.sceneName = map[state.desktopMode];
+      } else if (act === "randomScene") {
+        const pool = ["Gargantua · Binario", "Órbita · Noche", "Silueta · Montaña", "Nebulosa · Minimal"];
+        state.sceneName = pool[(pool.indexOf(state.sceneName) + 1) % pool.length];
+        showToast(`Escena: ${state.sceneName}`);
+      } else if (act === "boost100") {
+        state.boost100 = !state.boost100;
+        showToast(state.boost100 ? "Carga al 100% activada (una vez)" : "Límite de conservación 80% restaurado");
+      } else if (act === "cyclePower") {
+        const list = ["saver", "balance", "perf"];
+        state.powerProfile = list[(list.indexOf(state.powerProfile) + 1) % list.length];
+      } else if (act === "recStart") {
+        state.recording = true;
+        state.recPaused = false;
+        state.recSeconds = 0;
+        state.recHistoryOpen = false;
+        syncRecTimer();
+      } else if (act === "recPause") {
+        state.recPaused = !state.recPaused;
+        syncRecTimer();
+      } else if (act === "recStop") {
+        state.recording = false;
+        state.recPaused = false;
+        syncRecTimer();
+        state.recordings.unshift({ id: Date.now(), name: `grabacion-${fmtTime(state.recSeconds).replace(":", "m")}s.mp4`, meta: "Ahora mismo" });
+        showToast("Grabación guardada");
+      } else if (act === "cycleRecMode") {
+        const list = ["Pantalla", "Región", "Pantalla + audio"];
+        state.recMode = list[(list.indexOf(state.recMode) + 1) % list.length];
+      } else if (act === "recHistory") {
+        state.recHistoryOpen = !state.recHistoryOpen;
+      } else if (act === "delRec") {
+        const id = Number(btn.dataset.id);
+        state.recordings = state.recordings.filter(r => r.id !== id);
+      } else if (act === "toast") {
+        showToast(btn.dataset.msg);
+      }
+
+      renderAll();
+    });
+
+    document.querySelectorAll("[data-view]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const v = btn.dataset.view;
+        document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        const grid = document.getElementById("stageGrid");
+        grid.dataset.focus = v;
+        document.querySelectorAll(".variant-col").forEach(col => {
+          col.classList.toggle("is-hidden", v !== "all" && col.dataset.variant !== v);
+        });
+        if (v !== "all") renderNotes(v);
+      });
+    });
+
+    document.querySelectorAll("[data-scene]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const s = btn.dataset.scene;
+        document.querySelectorAll("[data-scene]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        state.casting = s === "casting";
+        state.castPlaying = true;
+        state.recording = s === "recording";
+        state.recPaused = false;
+        state.recSeconds = 84;
+        state.teleMode = s === "tele" ? "agents" : null;
+        state.target = s === "tele" ? "HDMI" : "Comedor";
+        state.interacting = false;
+        state.boost100 = s === "tele";
+        syncRecTimer();
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll("[data-pal]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = btn.dataset.pal;
+        document.querySelectorAll("[data-pal]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        document.body.dataset.palette = p;
+      });
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

@@ -137,7 +137,7 @@ TextFieldBase {
                     type: Anim.DefaultEffects
                 }
                 AnchorAnim {
-                    duration: Tokens.anim.durations.expressiveDefaultEffects
+                    duration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveDefaultEffects
                     easing: Tokens.anim.expressiveDefaultEffects
                 }
             }

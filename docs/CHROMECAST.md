@@ -1,5 +1,7 @@
 # Chromecast — enviar vídeo desde el escritorio
 
+> **Integración con el Centro de Pantallas:** `cast-helper` forma parte del sistema unificado de destinos (`wifi`) gestionado por `screens-ctl`. Consulta [SCREENS_SYSTEM.md](SCREENS_SYSTEM.md) para el modelo `Destino × Modo`, el estado unificado y la política de ahorro de batería (sin mDNS en segundo plano en batería; escaneo manual con `cast-helper scan` / `screens-ctl scan`).
+
 Enviar vídeos locales o URLs al Chromecast de casa sin terminal: tarjeta en el panel lateral
 rápido de Caelestia + reproductor MPRIS que aparece en el panel de música (dashboard).
 
@@ -23,6 +25,7 @@ Dependencias: `catt` (instalado con `uv tool`, aporta pychromecast/zeroconf/yt-d
 
 ```
 cast-helper devices
+cast-helper scan                       # escaneo manual mDNS bajo demanda (ideal en batería/ahorro)
 cast-helper probe <archivo>            # códecs, pistas, modo direct/transcode
 cast-helper cast Гостиная <archivo|url> [--audio N] [--sub N|--sub-file F|--no-subs] [--start S]
 cast-helper toggle | stop | seek 3600 | volume 50 | mute

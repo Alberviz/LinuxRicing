@@ -27,7 +27,7 @@ LazyListView {
 
     readyDelay: 1
     cacheBuffer: 400
-    removeDuration: Tokens.anim.durations.normal
+    removeDuration: PowerSaving.active ? 0 : Tokens.anim.durations.normal
 
     useCustomViewport: true
     viewport: {

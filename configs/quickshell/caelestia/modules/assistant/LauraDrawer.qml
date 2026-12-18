@@ -31,7 +31,7 @@ StyledWindow {
     property real prog: shown ? 1 : 0
     Behavior on prog {
         NumberAnimation {
-            duration: 420
+            duration: PowerSaving.active ? 0 : 420
             easing.type: Easing.OutCubic
         }
     }

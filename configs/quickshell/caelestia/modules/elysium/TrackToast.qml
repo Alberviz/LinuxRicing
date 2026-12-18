@@ -49,14 +49,14 @@ PanelWindow {
 
         Behavior on x {
             NumberAnimation {
-                duration: 380
+                duration: PowerSaving.active ? 0 : 380
                 easing.type: Easing.OutExpo
             }
         }
 
         Behavior on opacity {
             NumberAnimation {
-                duration: 280
+                duration: PowerSaving.active ? 0 : 280
                 easing.type: Easing.OutCubic
             }
         }

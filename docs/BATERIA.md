@@ -34,7 +34,9 @@ El paquete del procesador no bajaba de PC2/PC3 por ASPM apagado, SATA en `max_pe
 
 - `/sys/module/pcie_aspm/parameters/policy` pasa a `powersupersave`.
 - `power/control=auto` en todos los dispositivos PCI (la NVIDIA ya estaba en `auto`).
-- `link_power_management_policy=med_power_with_dipm` en los hosts SATA.
+- `link_power_management_policy=med_power_with_dipm` en los hosts SATA y `power/control=auto` en sus puertos `ata*` (no hay discos SATA:
+  el controlador puede dormir). `host0`–`host3` no admiten el cambio y avisan; es inofensivo.
+- `vm.dirty_writeback_centisecs=1500`: el disco se despierta para escribir cada 15 s en vez de cada 5 s.
 - `power/control=auto` del controlador RGB ITE `048d:c996` (OpenRGB está parado en batería).
 - Turbo apagado, ahorro de audio y teclado retroiluminado a 0 (como antes).
 
@@ -51,8 +53,8 @@ parada (Laura apagada a mano, p. ej.) sigue parada al enchufar.
 
 | Quién | Lista (orden de arranque; se paran al revés) | Estado |
 |---|---|---|
-| `caelestia-power-tweaks` (usuario) | `openrgb`, `argb-wave`, `laura`, `minecraft-telegram-bot` | `$XDG_RUNTIME_DIR/caelestia-power/{active,units}` |
-| `caelestia-power-root` (sistema) | `ollama`, `httpd`, `cloudflared-web`, `playit` | `/run/caelestia-power/{active,units}` |
+| `caelestia-power-tweaks` (usuario) | `openrgb`, `argb-wave`, `laura`, `minecraft-telegram-bot`, servicio de MATLAB (`app-mathworks\x2dservice\x2dhost@autostart`) | `$XDG_RUNTIME_DIR/caelestia-power/{active,units}` |
+| `caelestia-power-root` (sistema) | `ollama`, `httpd`, `cloudflared-web`, `playit`, `nvidia-powerd` (Dynamic Boost: solo sirve con cargador) | `/run/caelestia-power/{active,units}` |
 
 Orden: en `on` se paran las unidades de usuario y después se llama al helper; en `off` el helper arranca primero Ollama y luego
 las unidades de usuario (Laura lo necesita). Bluetooth: solo se vuelve a encender si el ahorro lo apagó. Se siguen ejecutando en
@@ -64,6 +66,11 @@ causa de la carrera al enchufar (el kernel aún no marcaba el cargador como onli
 
 ## Pantalla
 
+- **Refresco:** `caelestia-power-tweaks on` baja el panel interno a 60 Hz nada más crear la marca `active` (antes de los pasos
+  lentos de LEDs y sudo); `off` vuelve a 144 Hz. Como cualquier recarga de Hyprland reaplica las reglas de monitor (y HyprMod
+  recarga Hyprland al abrirse, con `eDP-2` a 144 Hz en `~/.config/hypr/hyprland-gui.lua`), el final de `hyprland.lua` vuelve a
+  fijar `eDP-2` a 60 Hz mientras exista `$XDG_RUNTIME_DIR/caelestia-power/active`. Ese bloque tiene que quedar **después** del
+  `require("hyprland-gui")` para ganar a la regla de HyprMod.
 - **Brillo:** la primera vez que llega `on`, `caelestia-power-tweaks` guarda el brillo bruto de `nvidia_wmi_ec_backlight`
   (`brightnessctl`, sin root vía logind) en `$XDG_RUNTIME_DIR/caelestia-power/brightness` y lo baja al 25 % (`BATTERY_BRIGHTNESS_PCT`);
   si ya estaba por debajo no lo sube. `off` lo devuelve al valor guardado aunque se haya tocado a mano mientras tanto.
@@ -71,12 +78,11 @@ causa de la carrera al enchufar (el kernel aún no marcaba el cargador como onli
   (600 s, `dpms off`). Con `PowerSaving.active`, los temporizadores con `idleAction: "dpms off"` usan
   `min(timeout, PowerSaving.batteryDpmsTimeout)` (180 s). El JSON del usuario no se toca; al enchufar manda otra vez su valor.
 
-## Disco externo (sin cambios)
+## Disco externo (a mano)
 
-`disco-externo-automount.timer` (30 s) ejecuta `~/.local/bin/mount-disco`, que hace ping a `100.82.69.90` y monta `/media/DiscoExterno`:
-es un recurso CIFS de otra máquina por Tailscale, no un disco USB. No hay evento udev al que engancharse, así que no se cambia.
-Alternativa si molesta el sondeo: `x-systemd.automount` en la línea de `/etc/fstab` (monta al primer acceso y desaparece el temporizador,
-pero también la notificación «DiscoExterno conectado»). Decisión de Alberto, no aplicada.
+`/media/DiscoExterno` es un recurso CIFS de otra máquina por Tailscale (`100.82.69.90`), no un disco USB. Se usa casi nunca, así que
+`disco-externo-automount.timer` (un ping cada 30 s) está deshabilitado (Alberto, 2026-12-14). Montar a voluntad: en Nautilus aparece
+«DiscoExterno» (la línea de `/etc/fstab` lleva `user` y `x-gvfs-show`) y se monta al pulsarlo, sin contraseña; o `mount-disco`.
 
 ## Wifi
 
@@ -103,6 +109,10 @@ lleva `running` atado a visibilidad real y a `!PowerSaving.active`; los sondeos 
   tráfico) mientras el servicio no está apagado.
 - **Tareas** (`Tasks.qml`): el escaneo de `tasks-index` cada 30 s se para en modo ahorro. No se puede quitar de raíz mientras el widget de
   tareas del sistema solar (`modules/background/solarsystem/Tasks*.qml`) lo siga consumiendo.
+- **Transiciones**: `Anim` y `CAnim` valen 0 ms con `PowerSaving.active`. Toda duración que lea `Tokens.anim.durations` por su cuenta
+  (popouts de la barra, ripple de `StateLayer`, la bola de workspace activo, interruptores, deslizadores, listas…) y toda duración fija
+  (`duration: 300`) lleva `PowerSaving.active ? 0 : …`. `tools/check-anim-ahorro` falla si aparece una nueva sin ese corte y
+  `tools/check-anim-ahorro --arreglar` la corta sola. Los bucles infinitos no se ponen a 0 (girarían sin pausa): se paran con `running`.
 - **Barra**: el pulso del contador de agentes, el borde de actividad oculta, el parpadeo del Bluetooth al conectar y el reloj de los orbes
   de Laura se paran en modo ahorro (`PowerSaving.active`).
 - **Elysium / mando** (parches pendientes en `docs/plans/parches-pendientes/`): `gamepad-watch` y el sondeo de actualización de Hookshot
@@ -121,6 +131,31 @@ y aunque se pusiera la activación por socket, el primer `docker` que se ejecuta
   parar el demonio (apagado, reinicio) para antes los contenedores con la etiqueta `com.supabase.cli.project`. Un
   contenedor parado así cuenta como parado a mano, y `unless-stopped` no lo revive.
 - Uso: `cd ~/proyectos/krakount && supabase start` cuando haga falta; `supabase stop` o reiniciar para quitarlo.
+
+## Spotify en reposo
+
+`spotify-reposo` (`widgets/`, unidad `systemd/spotify-reposo.service`) sigue el estado de Spotify por MPRIS (`playerctl --follow`,
+sin sondeo) y lo cierra cuando lleva 60 s en pausa o parado (`SPOTIFY_REPOSO_S`). Solo en batería: `caelestia-power-tweaks on` arranca la
+unidad y `off` la para (no está habilitada al arranque). Spotify gastaba ~20 % de CPU abierto en batería. Nada lo abre solo:
+`spotify-sync-youtube` solo actúa `--si-abierto`. Para escuchar gastando poco: `ncspot` (cliente de terminal en Rust, paquete `ncspot`).
+
+## WhatsApp (Karere)
+
+Karere (cliente GTK con CEF) tenía `gpu-rendering false` en gsettings (`io.github.tobagin.karere`): pintaba WhatsApp Web por CPU,
+~90 % de un núcleo, incluso escondido en `special:whatsapp`. Ahora `gpu-rendering true` y `reduce-motion true` (la iGPU, por
+`karere-wrapper`): ~55 %. Sigue alto porque CEF no se entera de que la ventana está oculta y no frena la página, así que en batería
+`karere-congelar` (`widgets/`, unidad `systemd/karere-congelar.service`, arrancada y parada por `caelestia-power-tweaks on/off`)
+escucha los eventos de Hyprland (`socket2`) y congela con `SIGSTOP` los subprocesos de CEF de Karere (render, GPU, red) mientras
+ninguna de sus ventanas está en un workspace visible. El proceso principal (GTK) no se congela: es el que contesta a los pings de
+Wayland, y congelarlo hacía saltar el aviso de Hyprland «Karere no responde»; al mostrarla (o al parar la unidad, o al enchufar) manda `SIGCONT`. Escondido gasta ~0 %.
+Mientras está congelado no llegan avisos de WhatsApp (decisión de Alberto, 2026-12-14).
+
+## Procesos de fondo sin sondeo
+
+- `cast-helper` ya no comprueba cada 10 s los Chromecast (conexión TCP a cada uno) ni las pantallas (`gpu-screen-recorder
+  --list-monitors`): la tarjeta de Chromecast y el diálogo de proyectar piden `devices` al abrirse, y el diálogo pide las pantallas.
+- `musica-marco` (`~/proyectos/web-laura/scripts/musica-portatil.sh`) espera a Spotify con `playerctl --follow` en vez de preguntar cada
+  10 s, y mata su seguidor de `playerctl` al cerrar cada sesión (antes se quedaba huérfano y se acumulaban decenas).
 
 ## Medir
 

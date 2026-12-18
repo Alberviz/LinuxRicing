@@ -233,7 +233,7 @@ StyledRect {
             target: hold
             property: "progress"
             to: 0
-            duration: 220
+            duration: PowerSaving.active ? 0 : 220
             easing.type: Easing.OutCubic
         }
 

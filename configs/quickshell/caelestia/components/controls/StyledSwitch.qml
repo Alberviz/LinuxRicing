@@ -166,7 +166,7 @@ Switch {
     }
 
     component PropAnim: PropertyAnimation {
-        duration: Tokens.anim.durations.expressiveFastSpatial
+        duration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveFastSpatial
         easing: Tokens.anim.expressiveFastSpatial
     }
 }

@@ -79,7 +79,7 @@ Slider {
                             target: icon
                             property: "scale"
                             to: 0.3
-                            duration: Tokens.anim.durations.small / 2
+                            duration: PowerSaving.active ? 0 : Tokens.anim.durations.small / 2
                             easing: Tokens.anim.standardAccel
                         }
                         PropertyAction {}
@@ -87,7 +87,7 @@ Slider {
                             target: icon
                             property: "scale"
                             to: 1
-                            duration: Tokens.anim.durations.normal / 2
+                            duration: PowerSaving.active ? 0 : Tokens.anim.durations.normal / 2
                             easing: Tokens.anim.standardDecel
                         }
                     }

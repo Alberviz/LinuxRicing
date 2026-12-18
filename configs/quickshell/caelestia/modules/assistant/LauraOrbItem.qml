@@ -34,7 +34,7 @@ Item {
     property real d: (isMain && !quiet) ? 46 : 20
     Behavior on d {
         NumberAnimation {
-            duration: 450
+            duration: PowerSaving.active ? 0 : 450
             easing.type: Easing.OutCubic
         }
     }
@@ -49,19 +49,19 @@ Item {
     transformOrigin: Item.Right
     Behavior on opacity {
         NumberAnimation {
-            duration: 700
+            duration: PowerSaving.active ? 0 : 700
         }
     }
     Behavior on scale {
         NumberAnimation {
-            duration: 700
+            duration: PowerSaving.active ? 0 : 700
             easing.type: Easing.InOutQuad
         }
     }
     NumberAnimation on appear {
         from: 0
         to: 1
-        duration: 900
+        duration: PowerSaving.active ? 0 : 900
         easing.type: Easing.OutBack
         easing.overshoot: 0.6
     }
@@ -85,7 +85,7 @@ Item {
         property: "pulseP"
         from: 0
         to: 1
-        duration: 1500
+        duration: PowerSaving.active ? 0 : 1500
     }
 
     // Aviso: halo de doble anillo que late 3 veces y se queda quieto
@@ -97,7 +97,7 @@ Item {
         property: "bellP"
         from: 0
         to: 3
-        duration: 4800
+        duration: PowerSaving.active ? 0 : 4800
     }
 
     // Fases derivadas del reloj compartido
@@ -402,13 +402,13 @@ Item {
             x: orb.hovered ? 0 : 6
             Behavior on x {
                 NumberAnimation {
-                    duration: 180
+                    duration: PowerSaving.active ? 0 : 180
                 }
             }
         }
         Behavior on opacity {
             NumberAnimation {
-                duration: 180
+                duration: PowerSaving.active ? 0 : 180
             }
         }
 

@@ -33,7 +33,7 @@ LazyListView {
     useCustomViewport: true
     viewport: Qt.rect(0, container.contentY, width, container.height)
 
-    removeDuration: Tokens.anim.durations.normal
+    removeDuration: PowerSaving.active ? 0 : Tokens.anim.durations.normal
 
     model: ScriptModel {
         values: {

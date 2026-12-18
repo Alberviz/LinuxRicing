@@ -55,7 +55,7 @@ Item {
 
     Behavior on opacity {
         NumberAnimation {
-            duration: 350
+            duration: PowerSaving.active ? 0 : 350
             easing.type: Easing.OutCubic
         }
     }
@@ -81,7 +81,7 @@ Item {
 
         Behavior on scale {
             NumberAnimation {
-                duration: 600
+                duration: PowerSaving.active ? 0 : 600
                 easing.type: Easing.OutBack
                 easing.overshoot: 1.2
             }
@@ -91,7 +91,7 @@ Item {
 
         Behavior on shownPct {
             NumberAnimation {
-                duration: 900
+                duration: PowerSaving.active ? 0 : 900
                 easing.type: Easing.OutCubic
             }
         }
@@ -270,7 +270,7 @@ Item {
 
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: 400
+                        duration: PowerSaving.active ? 0 : 400
                     }
                 }
 
@@ -367,7 +367,7 @@ Item {
 
                             Behavior on width {
                                 NumberAnimation {
-                                    duration: 600
+                                    duration: PowerSaving.active ? 0 : 600
                                     easing.type: Easing.OutCubic
                                 }
                             }

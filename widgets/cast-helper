@@ -594,7 +594,6 @@ def save_prefs(**kw):
 
 
 def power_state():
-    """{ac: bool, profile: power-saver|balanced|performance|None}."""
     ac = None
     for d in glob.glob("/sys/class/power_supply/*"):
         try:
@@ -606,11 +605,24 @@ def power_state():
         except OSError:
             pass
     prof = None
-    try:
-        prof = subprocess.run(["powerprofilesctl", "get"], capture_output=True, text=True, timeout=3).stdout.strip() or None
-    except Exception:  # noqa: BLE001
-        pass
+    acpi_path = "/sys/firmware/acpi/platform_profile"
+    if os.path.exists(acpi_path):
+        try:
+            raw = open(acpi_path).read().strip().lower()
+            prof = "power-saver" if raw in ("low-power", "quiet") else raw
+        except OSError:
+            pass
+    if prof is None:
+        try:
+            prof = subprocess.run(["powerprofilesctl", "get"], capture_output=True, text=True, timeout=3).stdout.strip() or None
+        except Exception:
+            pass
     return {"ac": True if ac is None else ac, "profile": prof}
+
+
+def is_low_power():
+    pw = power_state()
+    return (not pw["ac"]) or pw["profile"] == "power-saver"
 
 
 def encoder_auto(power):
@@ -2157,12 +2169,6 @@ class CastStreamSession(Session):
             self.audio_fifo = None
         super().cleanup()
 
-    def cleanup(self):
-        self.stopping = True
-        self._kill_all()
-        self._release_virtual()
-        super().cleanup()
-
 
 class FakeSession(Session):
     """Sesion ficticia (pruebas): no toca ningun Chromecast."""
@@ -2437,21 +2443,23 @@ class Daemon:
         self.server = MediaServer(port_from_env())
         self.browser = None
         self.zc = None
+        self._pychromecast = None
         self.mpris = None
         self.no_art = False
         self.monitors = []
         self._stop = threading.Event()
+        self._active_ev = threading.Event()
         self._load_cache()
 
-    # -- dispositivos --
     def _load_cache(self):
         try:
             for d in json.load(open(CACHE_PATH, encoding="utf-8")):
                 d["online"] = False
                 self.devices[d["uuid"]] = d
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
-        self.refresh_devices_online()
+        if not is_low_power():
+            self.refresh_devices_online()
 
     def _save_cache(self):
         try:
@@ -2495,6 +2503,8 @@ class Daemon:
             threading.Thread(target=_check, daemon=True).start()
 
     def start_discovery(self):
+        if self.browser is not None:
+            return
         import pychromecast
         from pychromecast.discovery import AbstractCastListener, CastBrowser, create_zeroconf
         d = self
@@ -2513,6 +2523,20 @@ class Daemon:
         self.browser = CastBrowser(L(), self.zc)
         self.browser.start_discovery()
         self._pychromecast = pychromecast
+
+    def stop_discovery(self):
+        if self.browser is not None:
+            try:
+                self.browser.stop_discovery()
+            except Exception:
+                pass
+            self.browser = None
+        if self.zc is not None:
+            try:
+                self.zc.close()
+            except Exception:
+                pass
+            self.zc = None
 
     def _on_device(self, uuid, online=True):
         info = self.browser.devices.get(uuid)
@@ -2559,12 +2583,15 @@ class Daemon:
 
     def get_cast(self, dev):
         import uuid as uuidlib
+        if self._pychromecast is None:
+            import pychromecast
+            self._pychromecast = pychromecast
         pc = self._pychromecast
         c = self.casts.get(dev["uuid"])
         if c is not None and not c.socket_client.stop.is_set() and c.socket_client.is_alive():
             return c
         info = self.cast_info.get(dev["uuid"])
-        if info is not None:
+        if info is not None and self.zc is not None:
             c = pc.get_chromecast_from_cast_info(info, self.zc, tries=3, retry_wait=2, timeout=10)
         else:
             c = pc.get_chromecast_from_host(
@@ -2609,6 +2636,8 @@ class Daemon:
             self.active = s
         if old is not None and old is not s:
             old.cleanup()
+        if s is not None:
+            self._active_ev.set()
         self.publish()
 
     def end_session(self, s, error=None):
@@ -2643,27 +2672,26 @@ class Daemon:
         threading.Thread(target=go, daemon=True).start()
 
     def ticker(self):
-        ticks = 0
-        while not self._stop.wait(1.0):
-            ticks += 1
+        while not self._stop.is_set():
+            s = self.active
+            if not s:
+                self._active_ev.clear()
+                if self.active is None and not self._stop.is_set():
+                    self._active_ev.wait()
+                continue
+            if self._stop.wait(1.0):
+                break
             s = self.active
             if s and s.state in ("PLAYING", "BUFFERING"):
                 self.publish()
-            elif ticks % 10 == 0:
-                self.refresh_devices_online()
-                mons = list_monitors()
-                if mons != self.monitors:
-                    self.monitors = mons
-                    self.publish()
 
-    # -- comandos --
     def handle(self, req):
         cmd = req.get("cmd")
         fn = getattr(self, "cmd_" + str(cmd).replace("-", "_"), None)
         if fn is None:
             return {"ok": False, "error": f"comando desconocido: {cmd}"}
         try:
-            if cmd in ("devices", "probe"):
+            if cmd in ("devices", "probe", "scan"):
                 return fn(req)
             with self.cmd_lock:
                 return fn(req)
@@ -2672,12 +2700,26 @@ class Daemon:
                 self.error = str(e)
                 self.publish()
             return {"ok": False, "error": str(e)}
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             log.exception("comando %s", cmd)
             return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 
+    def cmd_scan(self, req):
+        self.monitors = list_monitors() or self.monitors
+        started_here = self.browser is None
+        if started_here:
+            self.start_discovery()
+        time.sleep(2.5)
+        self.refresh_devices_online(sync=True)
+        if started_here and is_low_power():
+            self.stop_discovery()
+        self.publish()
+        return {"ok": True, "devices": self.device_list()}
+
     def cmd_devices(self, req):
         self.monitors = list_monitors() or self.monitors
+        if is_low_power() and self.browser is None:
+            return {"ok": True, "devices": self.device_list()}
         self.refresh_devices_online(sync=True)
         t0 = time.time()
         while not self.devices and time.time() - t0 < 4:
@@ -2977,6 +3019,7 @@ class Daemon:
 
     def shutdown(self):
         self._stop.set()
+        self._active_ev.set()
         s = self.active
         if s:
             s.cleanup()
@@ -2985,11 +3028,7 @@ class Daemon:
             os.unlink(SOCK_PATH)
         except OSError:
             pass
-        try:
-            if self.browser:
-                self.browser.stop_discovery()
-        except Exception:  # noqa: BLE001
-            pass
+        self.stop_discovery()
 
 
 def describe_default_sub(info):
@@ -3023,7 +3062,10 @@ def run_daemon():
         d.mpris = Mpris(d)
     except Exception as e:  # noqa: BLE001
         log.warning("MPRIS desactivado: %s", e)
-    d.start_discovery()
+    if not is_low_power():
+        d.start_discovery()
+    else:
+        log.info("modo batería/ahorro: mDNS en reposo hasta escaneo manual")
     srv = d.serve_socket()
     d.publish()
     threading.Thread(target=d.ticker, daemon=True).start()
@@ -3119,6 +3161,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("daemon", help="proceso largo (unidad systemd)")
     sub.add_parser("devices", help="lista los Chromecast")
+    sub.add_parser("scan", help="escaneo manual bajo demanda de Chromecast")
     p = sub.add_parser("probe", help="analiza un archivo")
     p.add_argument("path")
     p = sub.add_parser("cast", help="reproduce un archivo o URL")

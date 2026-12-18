@@ -249,7 +249,7 @@ Item {
         onModelChanged: Qt.callLater(() => positionViewAtIndex(currentIndex, ListView.Center))
 
         highlightRangeMode: ListView.ApplyRange
-        highlightMoveDuration: Tokens.anim.durations.large
+        highlightMoveDuration: PowerSaving.active ? 0 : Tokens.anim.durations.large
         highlightMoveVelocity: -1
         preferredHighlightBegin: (height - (currentItem?.implicitHeight ?? 0)) / 2
         preferredHighlightEnd: (height + (currentItem?.implicitHeight ?? 0)) / 2

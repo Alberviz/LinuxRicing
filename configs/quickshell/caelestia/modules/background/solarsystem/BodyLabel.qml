@@ -22,6 +22,7 @@ pragma ComponentBehavior: Bound
 // sobre qué cablear en `SolarSystem.qml`.
 
 import QtQuick
+import qs.services
 
 Item {
     id: root
@@ -198,7 +199,7 @@ Item {
         property: "opacity"
         from: 0
         to: 1
-        duration: 360
+        duration: PowerSaving.active ? 0 : 360
         easing.type: Easing.OutCubic
     }
 }

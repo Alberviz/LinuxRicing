@@ -33,19 +33,19 @@ StyledRect {
 
     Behavior on scale {
         Anim {
-            duration: 150
+            duration: PowerSaving.active ? 0 : 150
         }
     }
 
     Behavior on color {
         CAnim {
-            duration: 150
+            duration: PowerSaving.active ? 0 : 150
         }
     }
 
     Behavior on border.color {
         CAnim {
-            duration: 150
+            duration: PowerSaving.active ? 0 : 150
         }
     }
 

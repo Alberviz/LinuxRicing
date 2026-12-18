@@ -284,7 +284,7 @@ print(json.dumps(res))
 
                                 Behavior on width {
                                     NumberAnimation {
-                                        duration: 350
+                                        duration: PowerSaving.active ? 0 : 350
                                         easing.type: Easing.OutCubic
                                     }
                                 }

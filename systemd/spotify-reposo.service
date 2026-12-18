@@ -1,0 +1,9 @@
+[Unit]
+Description=Cierra Spotify tras un minuto sin reproducir (docs/BATERIA.md)
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/spotify-reposo
+Restart=always
+RestartSec=5

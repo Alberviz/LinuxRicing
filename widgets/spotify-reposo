@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Documentación: docs/BATERIA.md (Spotify en reposo)
+
+set -uo pipefail
+
+ESPERA_S="${SPOTIFY_REPOSO_S:-60}"
+
+cerrar() {
+    [ "$(playerctl -p spotify status 2>/dev/null)" = Playing ] && return 0
+    pkill -x spotify
+}
+
+estado=""
+while true; do
+    case "$estado" in
+        Paused|Stopped)
+            IFS= read -r -t "$ESPERA_S" estado
+            codigo=$?
+            if [ "$codigo" -gt 128 ]; then
+                cerrar
+                estado=""
+            elif [ "$codigo" -ne 0 ]; then
+                exit 1
+            fi
+            ;;
+        *)
+            IFS= read -r estado || exit 1
+            ;;
+    esac
+done < <(exec playerctl -p spotify --follow status 2>/dev/null)

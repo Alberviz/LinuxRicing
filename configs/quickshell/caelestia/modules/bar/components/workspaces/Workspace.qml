@@ -112,7 +112,7 @@ Item {
             scale: root.focused ? 2 / 3 : root.isOccupied ? 1 / 3 : 1 / 4
 
             animationEasing: Tokens.anim.expressiveDefaultSpatial
-            animationDuration: Tokens.anim.durations.expressiveDefaultSpatial * Tokens.anim.durations.scale
+            animationDuration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveDefaultSpatial * Tokens.anim.durations.scale
 
             Behavior on color {
                 CAnim {}
@@ -249,7 +249,7 @@ Item {
                 spacing: 0
                 implicitHeight: contentHeight
                 cullDelegates: false
-                removeDuration: Tokens.anim.durations.expressiveDefaultEffects
+                removeDuration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveDefaultEffects
 
                 model: ScriptModel {
                     values: {

@@ -1,0 +1,103 @@
+{
+  "pantalla": [
+    1920,
+    1080
+  ],
+  "iconos": {
+    "grande": 334,
+    "pequeno": 48
+  },
+  "agujero": {
+    "cx": 960,
+    "cy": 188,
+    "sombra": 112,
+    "elevacion": 5.5,
+    "giro": -11,
+    "distancia": 1000,
+    "disco_interior": 4.6,
+    "disco_exterior": 17,
+    "semilla": 31,
+    "brillo": 0.42,
+    "caida": 8,
+    "cola": 0.05,
+    "contraste": 1.35,
+    "doppler": 0.35
+  },
+  "paleta": {
+    "tinta": "#f7e9d4",
+    "espacio": "#050304",
+    "rampa": [
+      "#120402",
+      "#4a1708",
+      "#b9541f",
+      "#f0a068",
+      "#ffdcb8",
+      "#fff5ea"
+    ],
+    "estrella_fria": "#b9cdf5",
+    "encendido": "#fff3e2"
+  },
+  "tipografia": {
+    "etiqueta": "Geist",
+    "peso": 650,
+    "cuerpo": 27,
+    "mono": "Geist Mono",
+    "mono_peso": 500,
+    "mono_cuerpo": 22
+  },
+  "mundos": [
+    {
+      "id": "cachyos",
+      "nombre": "CachyOS",
+      "glifo": "cachyos"
+    },
+    {
+      "id": "eac",
+      "nombre": "Juegos EAC",
+      "glifo": "mando"
+    },
+    {
+      "id": "windows",
+      "nombre": "Windows",
+      "glifo": "windows"
+    },
+    {
+      "id": "rescate",
+      "nombre": "Rescate",
+      "glifo": "rescate"
+    }
+  ],
+  "herramientas": [
+    {
+      "fichero": "func_firmware",
+      "glifo": "firmware"
+    },
+    {
+      "fichero": "func_reset",
+      "glifo": "reiniciar"
+    },
+    {
+      "fichero": "func_shutdown",
+      "glifo": "apagar"
+    }
+  ],
+  "mar": {
+    "horizonte": 586,
+    "orilla": 601,
+    "foco": 1400,
+    "oleaje": 0.0048,
+    "reflejo": 0.42,
+    "reflejo_encendido": 0.72,
+    "semilla": 77
+  },
+  "estrellas": {
+    "cantidad": 620,
+    "semilla": 12
+  },
+  "simbolos": {
+    "tamano": 98,
+    "base_texto": 740,
+    "herramienta": 30
+  },
+  "espera": 8
+}

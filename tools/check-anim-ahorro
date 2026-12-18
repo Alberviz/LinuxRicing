@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+# Documentación: docs/BATERIA.md (Shell en reposo)
+import re
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent / "configs/quickshell/caelestia"
+CLAVES = r"(?:duration|removeDuration|highlightMoveDuration|animationDuration)"
+POR_TOKENS = re.compile(r"Tokens\.anim\.durations")
+LINEA_PROPIA = re.compile(r"^(\s*)(" + CLAVES + r"):\s*(.+?)\s*$")
+EXENTOS = {"Anim.qml", "CAnim.qml", "AnchorAnim.qml", "CircularIndicator.qml", "InputField.qml",
+           "LoadingIndicator.qml", "Colours.qml"}
+
+
+def dentro_de_bucle(lineas, i):
+    profundidad = 0
+    for j in range(i - 1, -1, -1):
+        linea = lineas[j]
+        profundidad += linea.count("}") - linea.count("{")
+        if profundidad < 0:
+            bloque, nivel = [], 0
+            for k in range(j, len(lineas)):
+                nivel += lineas[k].count("{") - lineas[k].count("}")
+                if nivel == 1 or k == j:
+                    bloque.append(lineas[k])
+                if nivel <= 0 and k > j:
+                    break
+            if any("Animation.Infinite" in b for b in bloque):
+                return True
+            if re.search(r"\bPauseAnimation\b", linea):
+                return True
+            profundidad = 0
+    return False
+
+
+def revisar(qml, arreglar):
+    lineas = qml.read_text(encoding="utf-8").split("\n")
+    fallos, cambios = [], 0
+    for i, linea in enumerate(lineas):
+        if "PowerSaving.active" in linea:
+            continue
+        m = LINEA_PROPIA.match(linea)
+        valor = m.group(3) if m else ""
+        literal = bool(m) and re.fullmatch(r"[0-9]+", valor) and valor != "0"
+        tokens = POR_TOKENS.search(linea) is not None
+        if not (literal or tokens):
+            continue
+        if dentro_de_bucle(lineas, i) or "PauseAnimation" in linea:
+            continue
+        if arreglar and m:
+            lineas[i] = f"{m.group(1)}{m.group(2)}: PowerSaving.active ? 0 : {valor}"
+            cambios += 1
+        elif arreglar and "const " in linea and tokens:
+            lineas[i] = re.sub(r"=\s*(Tokens\.anim\.durations[^;]*);", r"= PowerSaving.active ? 0 : \1;", linea)
+            cambios += lineas[i] != linea
+        else:
+            fallos.append(f"{qml.relative_to(RAIZ)}:{i + 1}: {linea.strip()}")
+    if cambios:
+        texto = "\n".join(lineas)
+        if not re.search(r"^import qs\.services\s*$", texto, re.M):
+            texto = re.sub(r"((?:^import .*\n)+)", lambda b: b.group(1) + "import qs.services\n", texto, count=1, flags=re.M)
+        qml.write_text(texto, encoding="utf-8")
+    return fallos, cambios
+
+
+arreglar = "--arreglar" in sys.argv
+todos, total = [], 0
+for qml in sorted(RAIZ.rglob("*.qml")):
+    if qml.name in EXENTOS:
+        continue
+    fallos, cambios = revisar(qml, arreglar)
+    todos += fallos
+    total += cambios
+if arreglar:
+    print(f"{total} duraciones cortadas en modo ahorro")
+if todos:
+    print("Duraciones que se saltan el modo ahorro (usa Anim/CAnim o PowerSaving.active ? 0 : …):")
+    print("\n".join(todos))
+    sys.exit(1)
+print("ok")

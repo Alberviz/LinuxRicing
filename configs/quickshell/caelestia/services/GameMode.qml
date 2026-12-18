@@ -78,7 +78,13 @@ Singleton {
         }
 
         function disable(): void {
-            props.enabled = false;
+            if (props.enabled) {
+                props.enabled = false;
+            } else if (Hypr.options["decoration:rounding"] === 0) {
+                Hypr.extras.message("reload");
+                if (PowerProfiles.profile === PowerProfile.Performance)
+                    PowerProfiles.profile = PowerProfile.Balanced;
+            }
         }
 
         target: "gameMode"

@@ -37,7 +37,7 @@ Item {
                     values: root.workspaces
                 }
 
-                removeDuration: Tokens.anim.durations.expressiveDefaultEffects
+                removeDuration: PowerSaving.active ? 0 : Tokens.anim.durations.expressiveDefaultEffects
 
                 OccupiedRect {}
             }

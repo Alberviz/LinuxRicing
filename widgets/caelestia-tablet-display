@@ -1,15 +1,31 @@
 #!/usr/bin/env bash
-# ==============================================================================
-# caelestia-tablet-display — Monitor virtual y streaming para Honor MagicPad 2
-# ==============================================================================
-
 set -euo pipefail
 
 MONITOR_NAME="Tablet"
 RESOLUTION="3000x1920@144"
 SCALE="1.6"
 POSITION="auto-right"
+TRANSFORM="0"
+LAYOUT_FILE="$HOME/.config/caelestia/monitors-layout.json"
 SUNSHINE_SERVICE="app-dev.lizardbyte.app.Sunshine.service"
+
+load_saved_layout() {
+    if [[ -f "$LAYOUT_FILE" ]] && command -v jq >/dev/null 2>&1; then
+        local lx ly lt
+        lx=$(jq -r '.tablet.x // empty' "$LAYOUT_FILE" 2>/dev/null || true)
+        ly=$(jq -r '.tablet.y // empty' "$LAYOUT_FILE" 2>/dev/null || true)
+        lt=$(jq -r '.tablet.transform // 0' "$LAYOUT_FILE" 2>/dev/null || true)
+        if [[ -n "$lx" && -n "$ly" ]]; then
+            POSITION="${lx}x${ly}"
+            TRANSFORM="${lt:-0}"
+        fi
+    fi
+}
+
+apply_monitor_spec() {
+    load_saved_layout
+    hyprctl keyword monitor "${MONITOR_NAME},${RESOLUTION},${POSITION},${SCALE},transform,${TRANSFORM}" >/dev/null 2>&1 || true
+}
 
 is_monitor_active() {
     hyprctl monitors -j 2>/dev/null | jq -e ".[] | select(.name == \"$MONITOR_NAME\")" >/dev/null 2>&1
@@ -22,8 +38,7 @@ is_sunshine_active() {
 start_monitor() {
     if ! is_monitor_active; then
         hyprctl output create headless "$MONITOR_NAME" >/dev/null 2>&1 || true
-        # Aplicar resolución, tasa de refresco, escala y posición
-        hyprctl eval "hl.monitor({ output = \"$MONITOR_NAME\", mode = \"$RESOLUTION\", position = \"$POSITION\", scale = $SCALE })" >/dev/null 2>&1 || true
+        apply_monitor_spec
     fi
 
     if ! is_sunshine_active; then
@@ -48,7 +63,7 @@ stop_monitor() {
 ensure_monitor() {
     if ! is_monitor_active; then
         hyprctl output create headless "$MONITOR_NAME" >/dev/null 2>&1 || true
-        hyprctl eval "hl.monitor({ output = \"$MONITOR_NAME\", mode = \"$RESOLUTION\", position = \"$POSITION\", scale = $SCALE })" >/dev/null 2>&1 || true
+        apply_monitor_spec
     fi
 }
 

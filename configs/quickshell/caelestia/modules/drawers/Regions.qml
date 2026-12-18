@@ -68,6 +68,13 @@ Region {
     }
 
     R {
+        panel: root.panels.screensWing
+        y: panel.visible ? panel.y + root.borderThickness : root.win.height
+        width: panel.visible ? panel.width : 0
+        height: panel.visible ? panel.height : 0
+    }
+
+    R {
         panel: root.panels.castDrawer
         y: root.win.height - height
         height: panel.height * (1 - root.panels.castDrawer.offsetScale) + root.borderThickness
