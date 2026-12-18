@@ -5,18 +5,16 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Caelestia.Config
+import Caelestia.Services
 import qs.components
 import qs.services
 
-// Mini-reproductor flotante encima del juego (LB + ↓).
-// Esquina superior derecha, margen 40 px, sin foco de teclado y con máscara solo
-// en la tarjeta para no bloquear clics fuera. Aro de 6 s en el borde.
 PanelWindow {
     id: win
 
     required property var elysium
     readonly property bool shown: elysium.musicHudVisible
-    readonly property color accent: Colours.palette.m3primary
+    readonly property color accent: "#f5b963"
     property real ringFrac: 0
 
     screen: elysium.consoleScreen
@@ -28,8 +26,8 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     anchors.top: true
     anchors.right: true
-    implicitWidth: 540
-    implicitHeight: 240
+    implicitWidth: 490
+    implicitHeight: 300
 
     mask: Region {
         item: maskTarget
@@ -44,7 +42,10 @@ PanelWindow {
         height: win.shown ? card.height : 0
     }
 
-    // Reinicia el aro de 6 s cada vez que se abre o se pulsa un botón en el HUD.
+    ServiceRef {
+        service: win.shown && win.elysium.spotifyPlaying ? Audio.cava : null
+    }
+
     function restartRing(): void {
         ringAnim.stop();
         win.ringFrac = 1.0;
@@ -78,312 +79,337 @@ PanelWindow {
         duration: PowerSaving.active ? 0 : 6000
     }
 
-    onRingFracChanged: {
-        if (borderRing.visible)
-            borderRing.requestPaint();
-    }
-
     Rectangle {
         id: card
 
-        readonly property int r: 24
-
         anchors.right: parent.right
         anchors.rightMargin: 40
-        y: win.shown ? 40 : 0
-        width: 460
-        height: 158
-        radius: r
-        color: Qt.alpha(Colours.palette.m3surfaceContainer, 0.92)
+        y: win.shown ? 36 : 16
+        width: 410
+        implicitHeight: body.implicitHeight + 38
+        height: implicitHeight
+        radius: 26
+        color: Qt.rgba(12 / 255, 14 / 255, 22 / 255, 0.96)
         border.width: 1
-        border.color: Qt.alpha(win.accent, 0.30)
+        border.color: Qt.rgba(1, 1, 1, 0.16)
         opacity: win.shown ? 1 : 0
+        scale: win.shown ? 1 : 0.96
+        transformOrigin: Item.TopRight
         clip: true
 
         Behavior on y {
             NumberAnimation {
-                duration: PowerSaving.active ? 0 : 380
-                easing.type: Easing.OutExpo
+                duration: PowerSaving.active ? 0 : 280
+                easing.type: Easing.OutCubic
             }
         }
 
         Behavior on opacity {
             NumberAnimation {
-                duration: PowerSaving.active ? 0 : 380
-                easing.type: Easing.OutExpo
+                duration: PowerSaving.active ? 0 : 220
+                easing.type: Easing.OutCubic
             }
         }
 
-        // Resplandor sutil del acento detrás de la carátula.
+        Behavior on scale {
+            NumberAnimation {
+                duration: PowerSaving.active ? 0 : 280
+                easing.type: Easing.OutCubic
+            }
+        }
+
         Rectangle {
-            x: -50
-            y: -50
-            width: 200
-            height: 200
-            radius: 100
-            gradient: Gradient {
-                GradientStop {
-                    position: 0
-                    color: Qt.alpha(win.accent, 0.16)
-                }
-                GradientStop {
-                    position: 1
-                    color: "transparent"
-                }
-            }
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            height: 1
+            color: Qt.rgba(1, 1, 1, 0.24)
         }
 
-        RowLayout {
+        ColumnLayout {
+            id: body
+
             anchors.fill: parent
-            anchors.margins: 18
-            spacing: 16
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            anchors.topMargin: 20
+            anchors.bottomMargin: 18
+            spacing: 11
 
-            // Carátula 110 px con esquinas redondeadas + fallback disco.
-            StyledClippingRect {
-                Layout.preferredWidth: 110
-                Layout.preferredHeight: 110
-                Layout.alignment: Qt.AlignVCenter
-                radius: 16
-                color: Qt.alpha(Colours.palette.m3onSurface, 0.06)
-
-                Image {
-                    id: hudCover
-
-                    anchors.fill: parent
-                    source: win.elysium.trackArtUrl
-                    sourceSize.width: 240
-                    sourceSize.height: 240
-                    fillMode: Image.PreserveAspectCrop
-                    smooth: true
-                    mipmap: true
-                    asynchronous: true
-                    visible: status === Image.Ready
-                }
-
-                Item {
-                    anchors.fill: parent
-                    visible: hudCover.status !== Image.Ready
-
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 90
-                        height: 90
-                        radius: 45
-                        color: Qt.tint("#0a0c14", Qt.alpha(win.accent, 0.14))
-                        border.width: 1.5
-                        border.color: Qt.alpha(win.accent, 0.45)
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 62
-                            height: 62
-                            radius: 31
-                            color: "transparent"
-                            border.width: 1
-                            border.color: Qt.alpha(Colours.palette.m3onSurface, 0.12)
-                        }
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 28
-                            height: 28
-                            radius: 14
-                            color: Qt.alpha(win.accent, 0.28)
-                            border.width: 1
-                            border.color: Qt.alpha(win.accent, 0.75)
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: 8
-                                height: 8
-                                radius: 4
-                                color: Colours.palette.m3surfaceContainer
-                            }
-                        }
-                    }
-                }
-
-                // Insignia de Me gusta en la esquina si está marcado.
-                Rectangle {
-                    visible: win.elysium.spotifyLiked
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 6
-                    width: 24
-                    height: 24
-                    radius: 12
-                    color: Qt.rgba(0, 0, 0, 0.65)
-
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: "favorite"
-                        fill: 1
-                        color: win.accent
-                        fontStyle: Tokens.font.icon.builders.small.build()
-                    }
-                }
-            }
-
-            // Metadatos, progreso y pistas.
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                spacing: 4
+                spacing: 14
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
+                StyledClippingRect {
+                    Layout.preferredWidth: 64
+                    Layout.preferredHeight: 64
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: 14
+                    color: Qt.rgba(1, 1, 1, 0.06)
+
+                    Image {
+                        id: hudCover
+
+                        anchors.fill: parent
+                        source: win.elysium.trackArtUrl
+                        sourceSize.width: 192
+                        sourceSize.height: 192
+                        fillMode: Image.PreserveAspectCrop
+                        smooth: true
+                        mipmap: true
+                        asynchronous: true
+                        visible: status === Image.Ready
+                    }
 
                     MaterialIcon {
-                        text: win.elysium.spotifyPlaying ? "graphic_eq" : "music_note"
+                        anchors.centerIn: parent
+                        visible: hudCover.status !== Image.Ready
+                        text: "music_note"
                         color: win.accent
-                        fontStyle: Tokens.font.icon.builders.small.build()
+                        fontStyle: Tokens.font.icon.size(21).build()
+                        renderType: Text.CurveRendering
                     }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: (win.elysium.spotifyDeviceLabel ? qsTr("SPOTIFY · %1").arg(win.elysium.spotifyDeviceLabel) : "SPOTIFY").toUpperCase()
+                        text: {
+                            const parts = ["LB + ↓"];
+                            const dev = win.elysium.spotifyDeviceLabel;
+                            parts.push(dev ? `SPOTIFY ${dev}` : "SPOTIFY");
+                            if (win.elysium.spotifyVolumeText.length > 0)
+                                parts.push(win.elysium.spotifyVolumeText);
+                            return parts.join(" · ").toUpperCase();
+                        }
                         color: win.accent
                         font.family: Tokens.font.label.small.family
-                        font.pointSize: 8
+                        font.pixelSize: 12
                         font.weight: Font.DemiBold
-                        font.letterSpacing: 2.2
+                        font.letterSpacing: 0.9
                         elide: Text.ElideRight
                     }
 
                     StyledText {
-                        visible: win.elysium.spotifyVolumeText.length > 0
-                        text: win.elysium.spotifyVolumeText
-                        color: Colours.palette.m3onSurface
-                        font: Tokens.font.label.small
+                        Layout.fillWidth: true
+                        text: win.elysium.hasTrack ? win.elysium.trackTitle : qsTr("Nada sonando")
+                        color: "#f7f5fa"
+                        font.family: Tokens.font.title.medium.family
+                        font.pixelSize: 20
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: win.elysium.hasTrack
+                            ? (win.elysium.trackArtist || "Spotify")
+                            : qsTr("Pulsa A para reproducir")
+                        color: "#c6c2ce"
+                        font.pixelSize: 13
+                        elide: Text.ElideRight
                     }
                 }
+            }
 
-                StyledText {
-                    Layout.fillWidth: true
-                    text: win.elysium.hasTrack ? win.elysium.trackTitle : qsTr("Nada sonando")
-                    color: Colours.palette.m3onSurface
-                    font: Tokens.font.title.medium
-                    elide: Text.ElideRight
-                }
+            Row {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 22
+                spacing: 3
 
-                StyledText {
-                    Layout.fillWidth: true
-                    text: win.elysium.hasTrack
-                        ? ([win.elysium.trackArtist, win.elysium.trackAlbum].filter(Boolean).join(" · ") || "Spotify")
-                        : qsTr("Pulsa A para reproducir")
-                    color: Colours.palette.m3onSurfaceVariant
-                    font: Tokens.font.body.small
-                    elide: Text.ElideRight
-                }
+                Repeater {
+                    model: 24
 
-                // Progreso fino.
-                Item {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 2
-                    implicitHeight: 4
-                    visible: win.elysium.hasTrack && win.elysium.trackLength > 0
+                    delegate: Rectangle {
+                        required property int index
 
-                    Rectangle {
-                        anchors.fill: parent
+                        readonly property var vals: Audio.cava.values || []
+                        readonly property real raw: (win.shown && win.elysium.spotifyPlaying && vals.length > 0)
+                            ? (vals[Math.min(vals.length - 1, Math.floor(index * vals.length / 24))] ?? 0)
+                            : 0
+                        readonly property real norm: Math.max(0, Math.min(1, raw))
+
+                        width: Math.max(2, (parent.width - 23 * 3) / 24)
+                        height: Math.max(4, Math.round(4 + norm * 18))
+                        anchors.bottom: parent.bottom
                         radius: 2
-                        color: Qt.alpha(Colours.palette.m3onSurface, 0.16)
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: "#ffe0ad" }
+                            GradientStop { position: 0.7; color: "#f5b963" }
+                            GradientStop { position: 1.0; color: Qt.rgba(245 / 255, 185 / 255, 99 / 255, 0.25) }
+                        }
 
-                        Rectangle {
-                            height: parent.height
-                            radius: 2
-                            color: win.accent
-                            width: parent.width * Math.max(0, Math.min(1, win.elysium.trackPosition / Math.max(1, win.elysium.trackLength)))
-
-                            Behavior on width {
-                                NumberAnimation {
-                                    duration: PowerSaving.active ? 0 : 280
-                                    easing.type: Easing.OutCubic
-                                }
+                        Behavior on height {
+                            NumberAnimation {
+                                duration: PowerSaving.active ? 0 : 95
+                                easing.type: Easing.OutQuad
                             }
                         }
                     }
                 }
+            }
 
-                Item {
-                    Layout.fillHeight: true
+            Row {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 2
+                Layout.bottomMargin: 2
+                spacing: 12
+
+                TransportBtn {
+                    iconName: "skip_previous"
+                    filled: true
+                    iconSize: 21
+                    onClicked: {
+                        win.elysium.bumpMusicHud();
+                        win.elysium.sfx("move");
+                        win.elysium.spotifyPrev();
+                    }
                 }
 
-                // Fila compacta de pistas.
-                RowLayout {
+                TransportBtn {
+                    primary: true
+                    size: 46
+                    iconName: win.elysium.spotifyPlaying ? "pause" : "play_arrow"
+                    filled: true
+                    iconSize: 26
+                    onClicked: {
+                        win.elysium.bumpMusicHud();
+                        win.elysium.sfx(win.elysium.spotifyPlaying ? "toggle_off" : "toggle_on");
+                        win.elysium.spotifyPlayPause();
+                    }
+                }
+
+                TransportBtn {
+                    iconName: "skip_next"
+                    filled: true
+                    iconSize: 21
+                    onClicked: {
+                        win.elysium.bumpMusicHud();
+                        win.elysium.sfx("move");
+                        win.elysium.spotifyNext();
+                    }
+                }
+
+                TransportBtn {
+                    iconName: "shuffle"
+                    toggled: win.elysium.spotifyShuffle
+                    iconSize: 19
+                    onClicked: {
+                        win.elysium.bumpMusicHud();
+                        win.elysium.spotifyToggleShuffle();
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 1
+                color: Qt.rgba(1, 1, 1, 0.08)
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                HudHint {
+                    letter: "A"
+                    label: win.elysium.spotifyPlaying ? qsTr("Pausa") : qsTr("Play")
+                }
+
+                HudHint {
+                    letter: "LB/RB"
+                    label: qsTr("Pista")
+                }
+
+                HudHint {
+                    letter: "X"
+                    label: qsTr("Aleatorio")
+                    accented: win.elysium.spotifyShuffle
+                }
+
+                HudHint {
+                    letter: "↑↓"
+                    label: qsTr("Vol")
+                }
+
+                Item {
                     Layout.fillWidth: true
-                    spacing: 10
+                }
 
-                    HudHint {
-                        letter: "A"
-                        label: win.elysium.spotifyPlaying ? qsTr("Pausa") : qsTr("Play")
-                    }
+                HudHint {
+                    letter: "B"
+                    label: qsTr("Cerrar")
+                }
+            }
 
-                    HudHint {
-                        letter: "LB/RB"
-                        label: qsTr("Pista")
-                    }
+            Rectangle {
+                Layout.fillWidth: true
+                height: 2.5
+                radius: 2
+                color: Qt.rgba(1, 1, 1, 0.12)
 
-                    HudHint {
-                        letter: "↑↓"
-                        label: qsTr("Vol")
-                    }
-
-                    HudHint {
-                        letter: "X"
-                        label: "♥"
-                        accented: win.elysium.spotifyLiked
-                    }
-
-                    HudHint {
-                        letter: "B"
-                        label: qsTr("Cerrar")
-                    }
+                Rectangle {
+                    height: parent.height
+                    width: parent.width * Math.max(0, Math.min(1, win.ringFrac))
+                    radius: 2
+                    color: win.accent
                 }
             }
         }
+    }
 
-        // Aro de 6 s en el borde que se va vaciando hasta ocultarse.
-        Canvas {
-            id: borderRing
+    component TransportBtn: Rectangle {
+        id: tb
+
+        property string iconName
+        property bool filled: false
+        property bool primary: false
+        property bool toggled: false
+        property int size: 40
+        property int iconSize: 20
+
+        signal clicked()
+
+        width: size
+        height: size
+        radius: size / 2
+        color: primary
+            ? win.accent
+            : (toggled
+                ? Qt.rgba(245 / 255, 185 / 255, 99 / 255, 0.22)
+                : (tbArea.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)))
+        border.width: primary ? 0 : 1
+        border.color: toggled ? Qt.rgba(245 / 255, 185 / 255, 99 / 255, 0.65) : Qt.rgba(1, 1, 1, 0.14)
+        scale: tbArea.pressed ? 0.92 : 1.0
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: 120
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        MaterialIcon {
+            anchors.centerIn: parent
+            text: tb.iconName
+            fill: tb.filled ? 1 : 0
+            color: tb.primary ? "#0c0906" : (tb.toggled ? win.accent : "#f7f5fa")
+            fontStyle: Tokens.font.icon.size(Math.max(10, Math.round((tb.iconSize) * 0.75))).build()
+            renderType: Text.CurveRendering
+        }
+
+        MouseArea {
+            id: tbArea
 
             anchors.fill: parent
-            visible: card.opacity > 0.01 && win.ringFrac > 0.002
-
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.clearRect(0, 0, width, height);
-                if (win.ringFrac <= 0.002)
-                    return;
-
-                const pad = 1.5;
-                const w = width - pad * 2;
-                const h = height - pad * 2;
-                const r = card.r - pad;
-                const straight = 2 * (w - 2 * r) + 2 * (h - 2 * r);
-                const perim = straight + 2 * Math.PI * r;
-                const drawLen = perim * Math.max(0, Math.min(1, win.ringFrac));
-
-                ctx.save();
-                ctx.beginPath();
-                ctx.moveTo(pad + w / 2, pad);
-                ctx.lineTo(pad + w - r, pad);
-                ctx.arcTo(pad + w, pad, pad + w, pad + r, r);
-                ctx.lineTo(pad + w, pad + h - r);
-                ctx.arcTo(pad + w, pad + h, pad + w - r, pad + h, r);
-                ctx.lineTo(pad + r, pad + h);
-                ctx.arcTo(pad, pad + h, pad, pad + h - r, r);
-                ctx.lineTo(pad, pad + r);
-                ctx.arcTo(pad, pad, pad + r, pad, r);
-                ctx.closePath();
-
-                ctx.strokeStyle = String(win.accent);
-                ctx.lineWidth = 2.5;
-                ctx.lineCap = "round";
-                ctx.setLineDash([drawLen, perim]);
-                ctx.stroke();
-                ctx.restore();
-            }
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: tb.clicked()
         }
     }
 
@@ -392,21 +418,22 @@ PanelWindow {
         property string label
         property bool accented: false
 
-        spacing: 4
+        spacing: 5
 
         PadGlyph {
             anchors.verticalCenter: parent.verticalCenter
-            size: 18
+            size: 20
             letter: parent.letter
-            tone: parent.accented ? win.accent : Colours.palette.m3onSurfaceVariant
+            tone: parent.accented ? win.accent : "#f7f5fa"
         }
 
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
             text: parent.label
-            color: parent.accented ? win.accent : Colours.palette.m3onSurfaceVariant
+            color: parent.accented ? win.accent : "#c6c2ce"
             font.family: Tokens.font.label.small.family
-            font.pointSize: 8.5
+            font.pixelSize: 12
+            font.weight: Font.Medium
         }
     }
 }

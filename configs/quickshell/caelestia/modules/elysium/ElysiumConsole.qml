@@ -3,231 +3,227 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
-import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.UPower
 import Caelestia.Config
-import Caelestia.Services
 import qs.components
 import qs.services
+import qs.modules.assistant
 
-// Pantalla completa de Elysium: campo de estrellas, el limbo de un planeta que
-// se ilumina con el acento del tema y la fila de juegos posada en el horizonte.
 PanelWindow {
     id: win
 
     required property var elysium
+    readonly property bool shown: elysium.consoleShown
+    readonly property int world: elysium.activeWorld
+    readonly property var games: elysium.games
+    property int gameIdx: 0
+    readonly property var currentGame: games[Math.min(Math.max(0, gameIdx), Math.max(0, games.length - 1))] ?? null
+    property int sysIdx: 0
+    property bool exitArm: false
+    property string clockText: Qt.formatTime(new Date(), "HH:mm")
 
-    readonly property bool shown: elysium.consoleShown && !launching
-    property bool launching: false
-    property int index: 0
+    readonly property color worldAccent: {
+        if (world === 1) return "#f5b963";
+        if (world === 2) return "#9ebaff";
+        return currentGame?.accent ?? "#5ee09a";
+    }
 
-    readonly property var items: elysium.games.concat([
-        {
-            "system": "spotify",
-            "name": "Spotify",
-            "subtitle": elysium.hasTrack
-                ? ([elysium.trackArtist, elysium.trackAlbum].filter(Boolean).join(" · ") || "Spotify")
-                : qsTr("Nada sonando · A para elegir música"),
-            "tag": elysium.hasTrack
-                ? (elysium.spotifyDeviceLabel ? qsTr("Ahora suena · %1").arg(elysium.spotifyDeviceLabel) : qsTr("Ahora suena"))
-                : qsTr("Música"),
-            "glyph": "album",
-            "art": elysium.trackArtUrl
-        }
-    ], [
-        ...(elysium.onTv ? [
-                {
-                    "system": "laptop",
-                    "name": qsTr("Portátil"),
-                    "subtitle": ({ "apoyo": qsTr("Pantalla de apoyo: métricas, Laura y avisos"), "escritorio": qsTr("Escritorio normal para trabajar"), "apagada": qsTr("Pantalla apagada, todo para la tele") })[elysium.companionMode],
-                    "tag": qsTr("Pantalla del portátil · A para cambiar"),
-                    "glyph": ({ "apoyo": "monitoring", "escritorio": "laptop_chromebook", "apagada": "desktop_access_disabled" })[elysium.companionMode]
-                }
-            ] : []),
-        ...(elysium.canPlayOnTv ? [
-                {
-                    "system": "screen",
-                    "name": qsTr("Pantalla de juego"),
-                    "subtitle": elysium.onTv
-                        ? (elysium.tvIsWifi ? qsTr("En la tele por Wi-Fi (~200 ms) · A para volver al portátil") : qsTr("Jugando en la tele · A para jugar en el portátil"))
-                        : (elysium.hdmiTvScreen ? qsTr("Jugando en el portátil · A para jugar en la tele") : qsTr("En el portátil · A para probar en la tele por Wi-Fi (~200 ms)")),
-                    "tag": qsTr("Sistema"),
-                    "glyph": elysium.onTv ? "tv" : "laptop"
-                }
-            ] : []),
-        {
-            "system": "laura",
-            "name": "Laura",
-            "subtitle": ({ "on": qsTr("Lista · A para apagarla y liberar la gráfica"), "off": qsTr("Apagada · A para encenderla (~%1 s)").arg(Math.round(LauraService.typicalStart)), "starting": qsTr("Encendiéndose…"), "stopping": qsTr("Apagándose…"), "error": qsTr("No arrancó · A para reintentar") })[LauraService.state] ?? "",
-            "tag": qsTr("Asistente"),
-            "glyph": LauraService.state === "off" ? "voice_over_off" : "graphic_eq"
-        },
-        {
-            "system": "music",
-            "name": qsTr("Ambiente"),
-            "subtitle": elysium.musicOn ? (elysium.userTracks.length ? qsTr("Sonando tu música (%1 pistas en ~/Música/Elysium) · A para quitarla").arg(elysium.userTracks.length) : qsTr("Sonando el ambiente espacial de Elysium · A para quitarlo")) : qsTr("En silencio · A para poner música"),
-            "tag": qsTr("Ambiente"),
-            "glyph": elysium.musicOn ? "music_note" : "music_off"
-        },
-        {
-            "system": "gamemode",
-            "name": qsTr("Modo juego"),
-            "subtitle": qsTr("Volver al escritorio y seguir con el modo juego activo"),
-            "tag": qsTr("Sistema"),
-            "glyph": "sports_esports"
-        },
-        {
-            "system": "desktop",
-            "name": qsTr("Escritorio"),
-            "subtitle": qsTr("Salir de Elysium y restaurar el sistema"),
-            "tag": qsTr("Sistema"),
-            "glyph": "space_dashboard"
-        }
-    ])
-    readonly property var current: items[Math.min(index, items.length - 1)]
-    readonly property bool isRunning: elysium.playing && current.proc !== undefined && elysium.runningGame?.proc === current.proc
-    readonly property color accent: Colours.palette.m3primary
+    readonly property bool batteryPresent: UPower.displayDevice?.isPresent ?? false
+    readonly property int batteryPct: Math.round((UPower.displayDevice?.percentage ?? 0) * 100)
+    readonly property bool lauraOn: currentGame ? elysium.lauraFor(currentGame) : false
+    readonly property bool lauraServiceOn: LauraService.state === "on"
 
-    function activate(): void {
-        const it = current;
-        if (it.system === "spotify") {
-            if (elysium.hasTrack) {
-                elysium.sfx(elysium.spotifyPlaying ? "toggle_off" : "toggle_on");
-                elysium.spotifyPlayPause();
-            } else {
-                elysium.openSpotifyLibrary();
-            }
-        } else if (it.system === "laptop")
-            elysium.cycleCompanion();
-        else if (it.system === "laura") {
-            if (LauraService.state === "on" || LauraService.state === "starting") {
-                elysium.lauraManuallyDisabled = true;
-                LauraService.stop();
-            } else {
-                elysium.lauraManuallyDisabled = false;
-                LauraService.start();
-            }
-        }
-        else if (it.system === "music")
-            elysium.setMusic(!elysium.musicOn);
-        else if (it.system === "screen")
-            elysium.setPlayOnTv(!elysium.playOnTv);
-        else if (it.system === "desktop")
-            elysium.leave(false);
-        else if (it.system === "gamemode")
-            elysium.leave(true);
-        else if (isRunning)
+    screen: elysium.consoleScreen
+    visible: elysium.active || rootItem.opacity > 0.01
+    color: "transparent"
+    WlrLayershell.namespace: "caelestia-elysium"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
+    }
+
+    Timer {
+        interval: 15000
+        repeat: true
+        triggeredOnStart: true
+        running: win.shown
+        onTriggered: win.clockText = Qt.formatTime(new Date(), "HH:mm")
+    }
+
+    Timer {
+        id: exitArmTimer
+        interval: 2500
+        onTriggered: win.exitArm = false
+    }
+
+    function launchCurrentGame(): void {
+        if (!currentGame) return;
+        elysium.sfx("confirm");
+        if (elysium.playing && elysium.runningGame?.proc === currentGame.proc) {
             elysium.summoned = false;
-        else if (it.updates && elysium.updRunning) {
-            elysium.updView = true;   // se está actualizando: enseñar el progreso
-            elysium.sfx("dialog");
-        } else if (it.updates && elysium.hsCheck.update) {
-            elysium.updAskGame = it;
-            elysium.updAsk = true;    // hay versión nueva: preguntar
-            elysium.sfx("dialog");
         } else {
-            elysium.sfx("launch");
-            launchSeq.start();
+            elysium.launch(currentGame);
         }
     }
 
-    property bool confirmClose: false
+    function selectGame(idx: int): void {
+        const next = Math.max(0, Math.min(games.length - 1, idx));
+        if (next === gameIdx) return;
+        gameIdx = next;
+        elysium.sfx("move");
+        heroSwapAnim.restart();
+    }
 
-    function pad(b: string): void {
-        const E = elysium;
-        if (launching)
-            return;
-        // Biblioteca de Spotify a pantalla completa.
-        if (E.spotifyLibraryOpen) {
-            spotifyLibrary.pad(b);
-            return;
-        }
-        // Pantalla de progreso de la actualización: B = segundo plano, Y = cancelar.
-        if (E.updView) {
-            if (b === "b" || b === "home" || ((b === "a" || b === "start") && !E.updRunning)) {
-                E.updView = false;
-                E.sfx("back");
-            } else if (b === "y" && E.updRunning) {
-                E.hookshotCancel();
+    function runSysModule(idx: int): void {
+        if (idx === 0) {
+            elysium.setPlayOnTv(!elysium.playOnTv);
+            elysium.sfx("toggle_on");
+        } else if (idx === 1) {
+            elysium.openAudioMenu();
+        } else if (idx === 2) {
+            elysium.cycleCompanion();
+            elysium.sfx("move");
+        } else if (idx === 3) {
+            if (lauraServiceOn) {
+                LauraService.stop();
+                elysium.lauraManuallyDisabled = true;
+                elysium.sfx("toggle_off");
+            } else {
+                LauraService.start();
+                elysium.lauraManuallyDisabled = false;
+                elysium.sfx("toggle_on");
             }
-            return;
+        } else if (idx === 4) {
+            elysium.setMusic(!elysium.musicOn);
+        } else if (idx === 5) {
+            elysium.setSound(!elysium.soundOn);
+        } else if (idx === 6) {
+            elysium.sfx("back");
+            elysium.leave(true);
+        } else if (idx === 7) {
+            elysium.sfx("back");
+            elysium.leave(false);
         }
-        // «Hay una versión nueva»: A actualiza, B juega con la actual, Y/Home más tarde.
-        if (E.updAsk) {
+    }
+
+    function handlePad(b: string): void {
+        if (elysium.updAsk) {
             if (b === "a" || b === "start") {
-                E.hookshotUpdate(false);
+                elysium.updAsk = false;
+                elysium.hookshotUpdate(elysium.hsSimulate);
             } else if (b === "b") {
-                E.updAsk = false;
-                E.sfx("launch");
-                launchSeq.start();
-            } else if (b === "y" || b === "home") {
-                E.updAsk = false;
-                E.sfx("back");
+                elysium.updAsk = false;
+                elysium.sfx("back");
             }
             return;
         }
-        // Diálogo «¿Cerrar el juego?»: A cierra, B (o Y otra vez) cancela.
-        if (confirmClose) {
-            if (b === "a" || b === "start") {
-                confirmClose = false;
-                E.sfx("toggle_off");
-                E.closeGame();
-            } else if (b === "b" || b === "y" || b === "home") {
-                confirmClose = false;
-                E.sfx("back");
+        if (elysium.updView) {
+            if (b === "b") {
+                elysium.updView = false;
+                elysium.sfx("back");
             }
             return;
         }
-        if (b === "y") {
-            if (current.system === "spotify") {
-                E.openSpotifyLibrary();
-            } else if (isRunning) {
-                confirmClose = true;
-                E.sfx("dialog");
+        if (elysium.audioMenuOpen) {
+            audioMenu.pad(b);
+            return;
+        }
+        if (elysium.gameInfoOpen) {
+            gameInfo.handlePad(b);
+            return;
+        }
+
+        // Home: si hay juego en marcha y la consola fue invocada, vuelve al juego.
+        if (b === "home") {
+            if (elysium.playing && elysium.summoned) {
+                elysium.summoned = false;
+                elysium.sfx("back");
             }
             return;
         }
-        // X en Spotify: Me gusta. X en un juego: Laura sí/no en ese juego (se recuerda).
-        if (b === "x") {
-            if (current.system === "spotify") {
-                E.spotifyToggleLike();
-            } else if (current.proc) {
-                const on = !E.lauraFor(current);
-                E.setLauraFor(current, on);
-                E.sfx(on ? "toggle_on" : "toggle_off");
-            }
+
+        // Cuando estamos dentro de una playlist, LB/RB saltan de 8 en 8 pistas.
+        if (world === 1 && spotifyLib.inPlaylist) {
+            spotifyLib.handlePad(b);
             return;
         }
-        if (b === "lb" || b === "rb") {
-            if (current.system === "spotify") {
-                if (b === "lb")
-                    E.spotifyPrev();
-                else
-                    E.spotifyNext();
-                E.sfx("move");
-            }
+
+        if (b === "lb") {
+            elysium.setActiveWorld(world - 1);
             return;
         }
-        if (b === "left" || b === "right") {
-            const next = Math.max(0, Math.min(items.length - 1, index + (b === "left" ? -1 : 1)));
-            if (next !== index) {
-                index = next;
-                E.sfx("move");
+        if (b === "rb") {
+            elysium.setActiveWorld(world + 1);
+            return;
+        }
+
+        if (world === 0) {
+            if (b === "left") {
+                selectGame(gameIdx - 1);
+            } else if (b === "right") {
+                selectGame(gameIdx + 1);
+            } else if (b === "a" || b === "start") {
+                launchCurrentGame();
+            } else if (b === "y") {
+                if (currentGame)
+                    elysium.openGameInfo(currentGame);
+            } else if (b === "x") {
+                if (currentGame) {
+                    const next = !elysium.lauraFor(currentGame);
+                    elysium.setLauraFor(currentGame, next);
+                    elysium.sfx(next ? "toggle_on" : "toggle_off");
+                }
+            } else if (b === "b") {
+                if (elysium.playing && elysium.summoned) {
+                    elysium.summoned = false;
+                    elysium.sfx("back");
+                } else if (exitArm) {
+                    exitArm = false;
+                    exitArmTimer.stop();
+                    elysium.leave(false);
+                } else {
+                    exitArm = true;
+                    exitArmTimer.restart();
+                    elysium.sfx("back");
+                }
             }
-        } else if (b === "a" || b === "start") {
-            if (current.system && current.system !== "spotify")
-                E.sfx("select");
-            activate();
-        } else if (b === "b" || b === "home") {
-            E.sfx("back");
-            if (E.playing)
-                E.summoned = false;
-            else if (current.system === "desktop")
-                E.leave(false);   // B dos veces = salir
-            else
-                index = items.length - 1;
+        } else if (world === 1) {
+            spotifyLib.handlePad(b);
+        } else if (world === 2) {
+            if (b === "b") {
+                elysium.setActiveWorld(0);
+            } else if (b === "left") {
+                if (sysIdx === 7) sysIdx = 6;
+                else if (sysIdx < 6 && sysIdx % 3 > 0) sysIdx--;
+                else return;
+                elysium.sfx("move");
+            } else if (b === "right") {
+                if (sysIdx === 6) sysIdx = 7;
+                else if (sysIdx < 6 && sysIdx % 3 < 2) sysIdx++;
+                else return;
+                elysium.sfx("move");
+            } else if (b === "up") {
+                if (sysIdx === 6) sysIdx = 3;
+                else if (sysIdx === 7) sysIdx = 5;
+                else if (sysIdx >= 3) sysIdx -= 3;
+                else return;
+                elysium.sfx("move");
+            } else if (b === "down") {
+                if (sysIdx < 3) sysIdx += 3;
+                else if (sysIdx === 3 || sysIdx === 4) sysIdx = 6;
+                else if (sysIdx === 5) sysIdx = 7;
+                else return;
+                elysium.sfx("move");
+            } else if (b === "a" || b === "start") {
+                runSysModule(sysIdx);
+            }
         }
     }
 
@@ -235,993 +231,877 @@ PanelWindow {
         target: win.elysium
 
         function onPad(b: string): void {
-            win.pad(b);
+            if (win.shown)
+                win.handlePad(b);
         }
     }
 
-    screen: elysium.consoleScreen
-    visible: elysium.consoleShown || stage.opacity > 0.01
-    color: "transparent"
-    WlrLayershell.namespace: "caelestia-elysium"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.keyboardFocus: elysium.consoleShown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    anchors.top: true
-    anchors.bottom: true
-    anchors.left: true
-    anchors.right: true
+    onShownChanged: {
+        if (shown) {
+            keyHandler.forceActiveFocus();
+            exitArm = false;
+            elysium.loadGameInfo(currentGame);
+            updateNavPill();
+        }
+    }
+
+    onWorldChanged: updateNavPill()
+
+    function updateNavPill(): void {
+        const targetBtn = world === 0 ? navGames : (world === 1 ? navMusic : navSys);
+        navPill.x = targetBtn.x;
+        navPill.width = targetBtn.width;
+    }
 
     Item {
-        id: stage
+        id: rootItem
 
         anchors.fill: parent
-        opacity: win.elysium.consoleShown ? 1 : 0
+        opacity: win.shown ? 1 : 0
         focus: true
 
         Behavior on opacity {
             NumberAnimation {
-                duration: PowerSaving.active ? 0 : 450
+                duration: PowerSaving.active ? 0 : 280
                 easing.type: Easing.OutCubic
             }
         }
 
-        Keys.onPressed: e => {
-            const m = {
-                [Qt.Key_Left]: "left",
-                [Qt.Key_Right]: "right",
-                [Qt.Key_Return]: "a",
-                [Qt.Key_Enter]: "a",
-                [Qt.Key_Space]: "a",
-                [Qt.Key_Backspace]: "b",
-                [Qt.Key_X]: "x",
-                [Qt.Key_Y]: "y",
-                [Qt.Key_Delete]: "y",
-                [Qt.Key_BracketLeft]: "lb",
-                [Qt.Key_BracketRight]: "rb"
-            };
-            // Esc desde teclado: salida inmediata, siempre.
-            if (e.key === Qt.Key_Escape) {
-                win.elysium.leave(false);
-                e.accepted = true;
-                return;
-            }
-            if (m[e.key]) {
-                win.pad(m[e.key]);
-                e.accepted = true;
-            }
-        }
-
-        // --- cielo ---
-        Rectangle {
+        // Atajos de teclado equivalentes al mando.
+        Item {
+            id: keyHandler
             anchors.fill: parent
-            gradient: Gradient {
-                GradientStop {
-                    position: 0
-                    color: "#030409"
+            focus: true
+
+            Keys.onPressed: event => {
+                if (event.isAutoRepeat) return;
+                if (event.key === Qt.Key_Q) { win.handlePad("lb"); event.accepted = true; }
+                else if (event.key === Qt.Key_E) { win.handlePad("rb"); event.accepted = true; }
+                else if (event.key === Qt.Key_Left) { win.handlePad("left"); event.accepted = true; }
+                else if (event.key === Qt.Key_Right) { win.handlePad("right"); event.accepted = true; }
+                else if (event.key === Qt.Key_Up) { win.handlePad("up"); event.accepted = true; }
+                else if (event.key === Qt.Key_Down) { win.handlePad("down"); event.accepted = true; }
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { win.handlePad("a"); event.accepted = true; }
+                else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace) { win.handlePad("b"); event.accepted = true; }
+                else if (event.key === Qt.Key_X) { win.handlePad("x"); event.accepted = true; }
+                else if (event.key === Qt.Key_Y) { win.handlePad("y"); event.accepted = true; }
+                else if (event.key === Qt.Key_M) { win.elysium.toggleMusicHud(); event.accepted = true; }
+            }
+        }
+
+        // --- Atmósfera dinámica (Canvas estático: se pinta solo al cambiar mundo o tamaño) ---
+        Canvas {
+            id: atmoCanvas
+
+            anchors.fill: parent
+            readonly property color accentColor: win.worldAccent
+            readonly property real worldOffset: win.world * -0.03
+
+            onAccentColorChanged: requestPaint()
+            onWorldOffsetChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            Component.onCompleted: requestPaint()
+
+            onPaint: {
+                const ctx = getContext("2d");
+                const w = width;
+                const h = height;
+                if (w <= 0 || h <= 0) return;
+
+                ctx.clearRect(0, 0, w, h);
+                ctx.fillStyle = "#04050b";
+                ctx.fillRect(0, 0, w, h);
+
+                const c = accentColor;
+                const r = Math.round(c.r * 255);
+                const g = Math.round(c.g * 255);
+                const b = Math.round(c.b * 255);
+
+                function drawRadial(cx, cy, radius, a0) {
+                    const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+                    grd.addColorStop(0, `rgba(${r},${g},${b},${a0})`);
+                    grd.addColorStop(0.45, `rgba(${r},${g},${b},${a0 * 0.42})`);
+                    grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+                    ctx.fillStyle = grd;
+                    ctx.fillRect(0, 0, w, h);
                 }
-                GradientStop {
-                    position: 0.7
-                    color: Qt.tint("#05060c", Qt.alpha(win.accent, 0.10))
+
+                // 3 radiales suaves fieles a Horizonte Vivo v3
+                drawRadial(w * 0.72, h * 0.28, w * 0.56, 0.26);
+                drawRadial(w * 0.50, h * 0.96, w * 0.62, 0.20);
+                drawRadial(w * 0.14, h * 0.18, w * 0.36, 0.10);
+
+                // Planeta curvo inferior (círculo real de gran radio)
+                const pr = w * 1.95;
+                const px = w * 0.5 + w * worldOffset;
+                const py = h * 0.82 + pr;
+
+                // Resplandor atmosférico exterior sobre el limbo del planeta
+                const rimGlow = ctx.createRadialGradient(px, py, pr - 6, px, py, pr + 95);
+                rimGlow.addColorStop(0, `rgba(${r},${g},${b},0.34)`);
+                rimGlow.addColorStop(0.35, `rgba(${r},${g},${b},0.14)`);
+                rimGlow.addColorStop(1, `rgba(${r},${g},${b},0)`);
+                ctx.fillStyle = rimGlow;
+                ctx.beginPath();
+                ctx.arc(px, py, pr + 95, Math.PI, 2 * Math.PI);
+                ctx.fill();
+
+                // Cuerpo del planeta
+                const bodyGrad = ctx.createLinearGradient(0, h * 0.80, 0, h);
+                bodyGrad.addColorStop(0, `rgba(${r},${g},${b},0.18)`);
+                bodyGrad.addColorStop(0.45, "#05060c");
+                bodyGrad.addColorStop(1, "#000000");
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.arc(px, py, pr, 0, 2 * Math.PI);
+                ctx.fill();
+
+                // Línea especular fina del horizonte
+                ctx.strokeStyle = "rgba(255,255,255,0.78)";
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(px, py, pr, Math.PI * 1.15, Math.PI * 1.85);
+                ctx.stroke();
+            }
+        }
+
+        // Campo de estrellas con parallax
+        Item {
+            id: starField
+            width: parent.width * 1.4
+            height: parent.height * 0.65
+            x: -parent.width * (0.06 + win.world * 0.06)
+            opacity: 0.72
+
+            Behavior on x {
+                NumberAnimation {
+                    duration: PowerSaving.active ? 0 : 720
+                    easing.type: Easing.OutCubic
                 }
-                GradientStop {
-                    position: 1
-                    color: "#000000"
+            }
+
+            Repeater {
+                model: [
+                    [0.08, 0.18, 2.0, 0.72], [0.15, 0.42, 1.4, 0.48], [0.22, 0.14, 2.2, 0.80],
+                    [0.29, 0.34, 1.6, 0.52], [0.36, 0.22, 1.8, 0.64], [0.43, 0.46, 1.3, 0.40],
+                    [0.50, 0.12, 2.0, 0.60], [0.57, 0.38, 1.6, 0.62], [0.64, 0.20, 1.9, 0.70],
+                    [0.71, 0.48, 1.4, 0.44], [0.78, 0.24, 2.1, 0.65], [0.85, 0.40, 1.6, 0.70],
+                    [0.91, 0.16, 1.8, 0.56], [0.12, 0.62, 1.3, 0.42], [0.34, 0.68, 1.5, 0.50],
+                    [0.62, 0.60, 1.4, 0.46], [0.82, 0.66, 1.7, 0.52]
+                ]
+
+                delegate: Rectangle {
+                    required property var modelData
+                    x: starField.width * modelData[0]
+                    y: starField.height * modelData[1]
+                    width: modelData[2]
+                    height: modelData[2]
+                    radius: width / 2
+                    color: (modelData[0] > 0.2 && modelData[0] < 0.25) || (modelData[0] > 0.8 && modelData[0] < 0.88)
+                        ? win.worldAccent
+                        : "#ffffff"
+                    opacity: modelData[3]
                 }
             }
         }
 
-        // Arte del juego, gigante y desenfocado, a la derecha.
-        Image {
-            id: heroArt
-
-            anchors.right: parent.right
-            anchors.rightMargin: -parent.width * 0.06
+        // --- Barra superior persistente ---
+        Item {
+            id: topbar
             anchors.top: parent.top
-            anchors.topMargin: -parent.height * 0.1
-            width: parent.height * 0.95
-            height: width
-            source: win.current.logo ?? win.current.icon ?? win.current.art ?? ""
-            sourceSize.width: 512
-            fillMode: Image.PreserveAspectFit
-            visible: false
-        }
-
-        MultiEffect {
-            anchors.fill: heroArt
-            source: heroArt
-            visible: heroArt.status === Image.Ready
-            blurEnabled: true
-            blur: 0.7
-            blurMax: 48
-            saturation: 0.2
-            opacity: win.shown ? 0.32 : 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: PowerSaving.active ? 0 : 900
-                }
-            }
-        }
-
-        // Estrellas: dos copias pintadas una vez; solo se desplaza el Item.
-        Item {
-            id: starfield
-
-            width: parent.width * 2
-            height: parent.height * 0.75
-
-            NumberAnimation on x {
-                from: 0
-                to: -win.width
-                duration: 300000
-                loops: Animation.Infinite
-                running: win.shown
-            }
-
-            Canvas {
-                anchors.fill: parent
-                renderStrategy: Canvas.Cooperative
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.clearRect(0, 0, width, height);
-                    let seed = 7;
-                    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-                    const half = width / 2;
-                    for (let i = 0; i < 260; i++) {
-                        const x = rnd() * half, y = rnd() * height, r = rnd() < 0.08 ? 1.6 : 0.5 + rnd() * 0.7;
-                        ctx.globalAlpha = 0.25 + rnd() * 0.65;
-                        ctx.fillStyle = rnd() < 0.15 ? String(win.accent) : "#ffffff";
-                        for (const off of [0, half]) {
-                            ctx.beginPath();
-                            ctx.arc(x + off, y, r, 0, Math.PI * 2);
-                            ctx.fill();
-                        }
-                    }
-                }
-            }
-        }
-
-        // --- el planeta ---
-        Item {
-            id: planet
-
-            readonly property real horizon: win.height * 0.72
-            readonly property real d: win.width * 2.4
-
-            anchors.fill: parent
-
-            transform: Translate {
-                y: win.shown ? 0 : win.height * 0.28
-                Behavior on y {
-                    NumberAnimation {
-                        duration: PowerSaving.active ? 0 : 1400
-                        easing.type: Easing.OutQuart
-                    }
-                }
-            }
-
-            // Atmósfera sobre el horizonte.
-            Rectangle {
-                x: 0
-                width: parent.width
-                y: planet.horizon - height + 40
-                height: win.height * 0.34
-                gradient: Gradient {
-                    GradientStop {
-                        position: 0
-                        color: "transparent"
-                    }
-                    GradientStop {
-                        position: 0.88
-                        color: Qt.alpha(win.accent, 0.13)
-                    }
-                    GradientStop {
-                        position: 1
-                        color: "transparent"
-                    }
-                }
-            }
-            // Cava solo activo cuando el menú es visible y suena Spotify.
-            Loader {
-                active: win.shown && win.elysium.spotifyPlaying
-                sourceComponent: Item {
-                    ServiceRef {
-                        service: Audio.cava
-                    }
-                }
-            }
-
-            // Limbo del planeta en GPU (Shape). Un Canvas aquí colgaba el shell.
-            Shape {
-                id: limb
-
-                readonly property real rr: planet.d / 2
-                readonly property real cx: win.width / 2
-                readonly property real cy: planet.horizon + rr
-                readonly property bool audioReactive: win.shown && win.elysium.spotifyPlaying
-                readonly property real rawBass: {
-                    if (!audioReactive)
-                        return 0;
-                    const vals = Audio.cava.values;
-                    if (!vals || vals.length === 0)
-                        return 0;
-                    const n = Math.min(4, vals.length);
-                    let sum = 0;
-                    for (let i = 0; i < n; i++)
-                        sum += Math.max(0, Math.min(1, vals[i] ?? 0));
-                    return sum / n;
-                }
-                // Rango sutil (±35 % del valor base) suavizado 120 ms.
-                property real bassMod: audioReactive ? (0.65 + rawBass * 0.70) : 1.0
-
-                Behavior on bassMod {
-                    NumberAnimation {
-                        duration: PowerSaving.active ? 0 : 120
-                        easing.type: Easing.OutQuad
-                    }
-                }
-
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    strokeColor: "transparent"
-                    fillGradient: LinearGradient {
-                        y1: planet.horizon
-                        y2: win.height
-                        GradientStop {
-                            position: 0
-                            color: Qt.tint("#07080e", Qt.alpha(win.accent, 0.22))
-                        }
-                        GradientStop {
-                            position: 0.25
-                            color: "#030306"
-                        }
-                        GradientStop {
-                            position: 1
-                            color: "#000000"
-                        }
-                    }
-                    PathAngleArc {
-                        centerX: limb.cx
-                        centerY: limb.cy
-                        radiusX: limb.rr
-                        radiusY: limb.rr
-                        startAngle: 180
-                        sweepAngle: 180
-                    }
-                }
-
-                GlowArc {
-                    strokeWidth: 30
-                    strokeColor: Qt.alpha(win.accent, Math.min(1, 0.05 * limb.bassMod))
-                }
-
-                GlowArc {
-                    strokeWidth: 16
-                    strokeColor: Qt.alpha(win.accent, Math.min(1, 0.09 * limb.bassMod))
-                }
-
-                GlowArc {
-                    strokeWidth: 8
-                    strokeColor: Qt.alpha(win.accent, Math.min(1, 0.16 * limb.bassMod))
-                }
-
-                GlowArc {
-                    strokeWidth: 4
-                    strokeColor: Qt.alpha(win.accent, Math.min(1, 0.32 * limb.bassMod))
-                }
-
-                ShapePath {
-                    fillColor: "transparent"
-                    strokeWidth: 1.6
-                    strokeColor: Qt.alpha("white", 0.85)
-                    PathAngleArc {
-                        centerX: limb.cx
-                        centerY: limb.cy
-                        radiusX: limb.rr
-                        radiusY: limb.rr
-                        startAngle: 200
-                        sweepAngle: 140
-                    }
-                }
-            }
-
-            // Amanecer en el centro del horizonte.
-            Rectangle {
-                x: win.width * 0.2
-                y: planet.horizon - height / 2
-                width: win.width * 0.6
-                height: win.height * 0.5
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop {
-                        position: 0
-                        color: "transparent"
-                    }
-                    GradientStop {
-                        position: 0.5
-                        color: Qt.alpha(win.accent, 0.10)
-                    }
-                    GradientStop {
-                        position: 1
-                        color: "transparent"
-                    }
-                }
-                opacity: 0.8
-                visible: false
-            }
-        }
-
-        // --- barra superior ---
-        Row {
-            x: 72
-            y: 48
-            spacing: 14
-            opacity: win.shown ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: PowerSaving.active ? 0 : 600
-                }
-            }
-
-            MaterialIcon {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "stadia_controller"
-                color: win.accent
-                fontStyle: Tokens.font.icon.builders.medium.scale(1.4).build()
-                fill: 1
-            }
-
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "ELYSIUM"
-                color: Colours.palette.m3onSurface
-                font.family: Tokens.font.title.large.family
-                font.pointSize: 15
-                font.weight: Font.Light
-                font.letterSpacing: win.shown ? 9 : 30
-
-                Behavior on font.letterSpacing {
-                    NumberAnimation {
-                        duration: PowerSaving.active ? 0 : 1100
-                        easing.type: Easing.OutExpo
-                    }
-                }
-            }
-        }
-
-        Row {
+            anchors.left: parent.left
             anchors.right: parent.right
-            anchors.rightMargin: 72
-            y: 48
-            spacing: 26
-            opacity: win.shown ? 1 : 0
+            anchors.topMargin: 28
+            anchors.leftMargin: 56
+            anchors.rightMargin: 56
+            height: 46
+            z: 50
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: PowerSaving.active ? 0 : 600
-                }
-            }
-
+            // Izquierda: marca ELYSIUM
             Row {
+                anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                visible: win.elysium.updRunning && !win.elysium.updView
-                spacing: 8
+                spacing: 11
 
                 MaterialIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: win.elysium.upd.stage === "shaders" ? "deployed_code" : "downloading"
-                    color: win.accent
-                }
+                    text: "stadia_controller"
+                    fill: 1
+                    color: win.worldAccent
+                    fontStyle: Tokens.font.icon.size(16).build()
+                    renderType: Text.CurveRendering
 
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Longshot %1 %").arg(Math.round((win.elysium.upd.pct ?? 0) * 100))
-                    color: Colours.palette.m3onSurface
-                    font: Tokens.font.label.large
-                }
-            }
-
-            LauraStatus {
-                anchors.verticalCenter: parent.verticalCenter
-                compact: true
-            }
-
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
-                opacity: win.elysium.padName ? 1 : 0.35
-
-                MaterialIcon {
-                    text: win.elysium.padName ? "gamepad" : "videogame_asset_off"
-                    color: Colours.palette.m3onSurfaceVariant
-                    fontStyle: Tokens.font.icon.builders.medium.scale(1.1).build()
-                }
-            }
-
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
-                visible: UPower.displayDevice.isLaptopBattery
-
-                MaterialIcon {
-                    text: UPower.onBattery ? "battery_5_bar" : "bolt"
-                    color: Colours.palette.m3onSurfaceVariant
-                    fontStyle: Tokens.font.icon.builders.medium.scale(1.1).build()
-                }
-
-                StyledText {
-                    text: Math.round(UPower.displayDevice.percentage * 100) + "%"
-                    color: Colours.palette.m3onSurfaceVariant
-                    font: Tokens.font.label.large
-                }
-            }
-
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Time.format("HH:mm")
-                color: Colours.palette.m3onSurface
-                font.family: Tokens.font.title.large.family
-                font.pointSize: 18
-                font.weight: Font.Light
-            }
-        }
-
-        // --- héroe: el elemento seleccionado ---
-        Column {
-            id: hero
-
-            x: 96
-            y: win.height * 0.12
-            spacing: 10
-            opacity: win.shown ? 1 : 0
-
-            transform: Translate {
-                x: win.shown ? 0 : -40
-                Behavior on x {
-                    NumberAnimation {
-                        duration: PowerSaving.active ? 0 : 900
-                        easing.type: Easing.OutExpo
+                    Behavior on color {
+                        ColorAnimation { duration: 400 }
                     }
                 }
-            }
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: PowerSaving.active ? 0 : 700
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "ELYSIUM"
+                    color: "#f7f5fa"
+                    font.family: Tokens.font.label.small.family
+                    font.pixelSize: 13
+                    font.weight: Font.Medium
+                    font.letterSpacing: 5.7
                 }
             }
 
-            StyledText {
-                text: (win.isRunning ? qsTr("En juego") : win.current.tag).toUpperCase()
-                color: win.accent
-                font.family: Tokens.font.label.small.family
-                font.pointSize: 10
-                font.weight: Font.DemiBold
-                font.letterSpacing: 3.5
-            }
-
-            Image {
-                visible: !!win.current.logo
-                source: win.current.logo ?? ""
-                height: win.height * 0.15
-                width: height * 2.08
-                sourceSize.height: height
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-                mipmap: true
-            }
-
-            StyledText {
-                id: heroName
-
-                visible: !win.current.logo
-                width: win.width * 0.50
-                text: win.current.system === "spotify" && win.elysium.hasTrack ? win.elysium.trackTitle : win.current.name
-                color: Colours.palette.m3onSurface
-                font.family: Tokens.font.title.large.family
-                font.pointSize: win.current.system === "spotify" && win.elysium.hasTrack && win.elysium.trackTitle.length > 22 ? 36 : 50
-                font.weight: Font.Light
-                maximumLineCount: 2
-                wrapMode: Text.WordWrap
-                elide: Text.ElideRight
-            }
-
-            StyledText {
-                text: win.current.subtitle
-                color: Colours.palette.m3onSurfaceVariant
-                font.family: Tokens.font.title.large.family
-                font.pointSize: 19
-                width: win.width * 0.45
-                wrapMode: Text.WordWrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-            }
-
-            // Spotify: barra de progreso ancha.
-            Column {
-                visible: win.current.system === "spotify" && win.elysium.hasTrack && win.elysium.trackLength > 0
-                width: win.width * 0.36
-                spacing: 6
+            // Centro: selector LB [ Juegos · Música · Sistema ] RB con píldora deslizante
+            Rectangle {
+                id: worldNav
+                anchors.centerIn: parent
+                implicitWidth: navRow.implicitWidth + 16
+                implicitHeight: 44
+                radius: 22
+                color: Qt.rgba(1, 1, 1, 0.06)
+                border.width: 1
+                border.color: Qt.rgba(1, 1, 1, 0.14)
 
                 Rectangle {
-                    width: parent.width
-                    height: 4
-                    radius: 2
-                    color: Qt.alpha(Colours.palette.m3onSurface, 0.14)
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 18
+                    anchors.rightMargin: 18
+                    height: 1
+                    color: Qt.rgba(1, 1, 1, 0.22)
+                }
 
+                Item {
+                    id: navRow
+                    anchors.centerIn: parent
+                    implicitWidth: navInner.implicitWidth
+                    implicitHeight: 36
+
+                    // Píldora deslizante
                     Rectangle {
-                        height: parent.height
-                        radius: 2
-                        color: win.accent
-                        width: parent.width * Math.max(0, Math.min(1, win.elysium.trackPosition / Math.max(1, win.elysium.trackLength)))
+                        id: navPill
+                        y: 0
+                        height: 36
+                        radius: 18
+                        color: Qt.rgba(win.worldAccent.r, win.worldAccent.g, win.worldAccent.b, 0.28)
+                        border.width: 1
+                        border.color: Qt.rgba(1, 1, 1, 0.30)
 
-                        Behavior on width {
+                        Behavior on x {
                             NumberAnimation {
-                                duration: PowerSaving.active ? 0 : 280
+                                duration: PowerSaving.active ? 0 : 340
                                 easing.type: Easing.OutCubic
                             }
                         }
+                        Behavior on width {
+                            NumberAnimation {
+                                duration: PowerSaving.active ? 0 : 340
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        Behavior on color {
+                            ColorAnimation { duration: 360 }
+                        }
                     }
-                }
-
-                RowLayout {
-                    width: parent.width
-
-                    StyledText {
-                        text: win.fmtTime(win.elysium.trackPosition)
-                        color: Colours.palette.m3onSurfaceVariant
-                        font: Tokens.font.label.medium
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
-                    }
-
-                    StyledText {
-                        text: win.fmtTime(win.elysium.trackLength)
-                        color: Colours.palette.m3onSurfaceVariant
-                        font: Tokens.font.label.medium
-                    }
-                }
-            }
-
-            // Juego con actualizaciones: versión y estado.
-            Row {
-                visible: !!win.current.updates
-                spacing: 10
-
-                MaterialIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: win.elysium.updRunning ? "downloading" : win.elysium.hsChecking ? "sync" : win.elysium.hsCheck.update ? "system_update_alt" : "verified"
-                    color: win.elysium.hsCheck.update || win.elysium.updRunning ? win.accent : Colours.palette.m3onSurfaceVariant
-                    fill: 1
-                }
-
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: win.elysium.updRunning ? qsTr("Actualizando · %1 %  ·  A para ver el progreso").arg(Math.round((win.elysium.upd.pct ?? 0) * 100)) : win.elysium.hsChecking ? qsTr("Buscando actualizaciones…") : win.elysium.hsCheck.update ? qsTr("Nueva versión %1 disponible (tienes %2)").arg(win.elysium.hsCheck.latest).arg(win.elysium.hsCheck.current) : win.elysium.hsCheck.current ? qsTr("%1 · al día").arg(win.elysium.hsCheck.current) : ""
-                    color: win.elysium.hsCheck.update || win.elysium.updRunning ? win.accent : Colours.palette.m3onSurfaceVariant
-                    font: Tokens.font.body.large
-                }
-            }
-
-            // Juego: Laura sí/no en este juego (X).
-            Row {
-                visible: !!win.current.proc
-                spacing: 10
-
-                MaterialIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: win.elysium.lauraFor(win.current) ? "graphic_eq" : "voice_over_off"
-                    color: win.elysium.lauraFor(win.current) ? win.accent : Colours.palette.m3onSurfaceVariant
-                }
-
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: win.elysium.lauraFor(win.current) ? qsTr("Laura activa en este juego") : qsTr("Laura apagada en este juego (más gráfica para el juego)")
-                    color: Colours.palette.m3onSurfaceVariant
-                    font: Tokens.font.body.large
-                }
-
-                Glyph {
-                    anchors.verticalCenter: parent.verticalCenter
-                    letter: "X"
-                    tone: Colours.palette.m3onSurfaceVariant
-                }
-            }
-
-            // Tarjeta Laura: estado con fases y progreso.
-            LauraStatus {
-                visible: win.current.system === "laura"
-                barWidth: win.width * 0.32
-            }
-
-            Item {
-                width: 1
-                height: 18
-            }
-
-            Row {
-                spacing: 14
-
-                Rectangle {
-                    implicitHeight: 52
-                    implicitWidth: playRow.implicitWidth + 40
-                    radius: 26
-                    color: win.accent
 
                     Row {
-                        id: playRow
+                        id: navInner
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
 
-                        anchors.centerIn: parent
-                        spacing: 12
-
-                        Glyph {
+                        PadGlyph {
                             anchors.verticalCenter: parent.verticalCenter
-                            letter: "A"
-                            tone: Colours.palette.m3onPrimary
+                            letter: "LB"
+                            size: 22
+                        }
+
+                        Item { width: 6; height: 1 }
+
+                        NavBtn {
+                            id: navGames
+                            label: qsTr("Juegos")
+                            active: win.world === 0
+                            onClicked: win.elysium.setActiveWorld(0)
+                        }
+
+                        NavBtn {
+                            id: navMusic
+                            label: qsTr("Música")
+                            active: win.world === 1
+                            onClicked: win.elysium.setActiveWorld(1)
+                        }
+
+                        NavBtn {
+                            id: navSys
+                            label: qsTr("Sistema")
+                            active: win.world === 2
+                            onClicked: win.elysium.setActiveWorld(2)
+                        }
+
+                        Item { width: 6; height: 1 }
+
+                        PadGlyph {
+                            anchors.verticalCenter: parent.verticalCenter
+                            letter: "RB"
+                            size: 22
+                        }
+                    }
+                }
+
+                Component.onCompleted: win.updateNavPill()
+            }
+
+            // Derecha: micro-beacon Spotify + audio + batería + reloj
+            Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 12
+
+                Rectangle {
+                    id: spotifyBeacon
+                    visible: win.elysium.hasTrack
+                    opacity: win.world === 1 ? 0 : 1
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: Math.min(260, beaconRow.implicitWidth + 24)
+                    implicitHeight: 34
+                    radius: 17
+                    color: Qt.rgba(1, 1, 1, 0.06)
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.14)
+
+                    Behavior on opacity {
+                        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                    }
+
+                    Row {
+                        id: beaconRow
+                        anchors.centerIn: parent
+                        spacing: 8
+
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2.5
+                            height: 13
+
+                            Repeater {
+                                model: 3
+                                delegate: Rectangle {
+                                    required property int index
+                                    width: 2.5
+                                    height: 5
+                                    anchors.bottom: parent.bottom
+                                    radius: 1.5
+                                    color: "#f5b963"
+
+                                    SequentialAnimation on height {
+                                        running: win.shown && win.world !== 1 && win.elysium.spotifyPlaying && !PowerSaving.active
+                                        loops: Animation.Infinite
+                                        NumberAnimation { to: 13; duration: 360 + index * 110; easing.type: Easing.InOutSine }
+                                        NumberAnimation { to: 4; duration: 360 + index * 110; easing.type: Easing.InOutSine }
+                                    }
+                                }
+                            }
                         }
 
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: win.current.system === "spotify"
-                                ? (win.elysium.hasTrack ? (win.elysium.spotifyPlaying ? qsTr("Pausar") : qsTr("Reanudar")) : qsTr("Elegir música"))
-                                : win.current.updates && win.elysium.updRunning && !win.isRunning ? qsTr("Ver progreso") : win.current.updates && win.elysium.hsCheck.update && !win.isRunning ? qsTr("Jugar o actualizar") : win.current.system === "laptop" || win.current.system === "screen" ? qsTr("Cambiar") : win.current.system === "laura" ? (LauraService.on || LauraService.state === "starting" ? qsTr("Apagar") : qsTr("Encender")) : win.current.system === "music" ? (win.elysium.musicOn ? qsTr("Silenciar") : qsTr("Poner música")) : win.current.system === "desktop" ? qsTr("Salir") : win.current.system === "gamemode" ? qsTr("Ir al escritorio") : win.isRunning ? qsTr("Volver al juego") : qsTr("Jugar")
-                            color: Colours.palette.m3onPrimary
-                            font: Tokens.font.title.medium
+                            width: Math.min(180, implicitWidth)
+                            text: [win.elysium.trackTitle, win.elysium.trackArtist].filter(Boolean).join(" · ")
+                            color: "#f7f5fa"
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                            elide: Text.ElideRight
                         }
                     }
 
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: win.pad("a")
+                        enabled: win.world !== 1
+                        onClicked: win.elysium.setActiveWorld(1)
                     }
                 }
 
-                // Pistas interactivas de Spotify en el héroe.
-                Row {
-                    visible: win.current.system === "spotify"
+                Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 12
+                    width: 34
+                    height: 34
+                    radius: 17
+                    color: Qt.rgba(1, 1, 1, 0.06)
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.14)
 
-                    Rectangle {
-                        implicitHeight: 48
-                        implicitWidth: libRow.implicitWidth + 32
-                        radius: 24
-                        color: Qt.alpha(Colours.palette.m3onSurface, 0.08)
-                        border.width: 1
-                        border.color: Qt.alpha(Colours.palette.m3onSurface, 0.14)
-
-                        Row {
-                            id: libRow
-
-                            anchors.centerIn: parent
-                            spacing: 10
-
-                            PadGlyph {
-                                anchors.verticalCenter: parent.verticalCenter
-                                letter: "Y"
-                            }
-
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: qsTr("Biblioteca")
-                                color: Colours.palette.m3onSurface
-                                font: Tokens.font.title.small
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: win.pad("y")
-                        }
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        text: win.elysium.currentAudioIcon
+                        color: "#f7f5fa"
+                        fontStyle: Tokens.font.icon.size(14).build()
+                        renderType: Text.CurveRendering
                     }
 
-                    Row {
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: win.elysium.openAudioMenu()
+                    }
+                }
+
+                Row {
+                    visible: win.batteryPresent
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4
+
+                    MaterialIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 16
-
-                        Row {
-                            spacing: 6
-
-                            PadGlyph {
-                                anchors.verticalCenter: parent.verticalCenter
-                                letter: "LB"
-                                tone: Colours.palette.m3onSurfaceVariant
-                            }
-
-                            PadGlyph {
-                                anchors.verticalCenter: parent.verticalCenter
-                                letter: "RB"
-                                tone: Colours.palette.m3onSurfaceVariant
-                            }
-
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: qsTr("Pista")
-                                color: Colours.palette.m3onSurfaceVariant
-                                font: Tokens.font.label.large
-                            }
-                        }
-
-                        Item {
-                            implicitWidth: likeRow.implicitWidth
-                            implicitHeight: likeRow.implicitHeight
-
-                            Row {
-                                id: likeRow
-
-                                spacing: 6
-
-                                PadGlyph {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    letter: "X"
-                                    tone: win.elysium.spotifyLiked ? win.accent : Colours.palette.m3onSurfaceVariant
-                                }
-
-                                StyledText {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: win.elysium.spotifyLiked ? qsTr("♥ Me gusta") : qsTr("Me gusta")
-                                    color: win.elysium.spotifyLiked ? win.accent : Colours.palette.m3onSurfaceVariant
-                                    font: Tokens.font.label.large
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: win.pad("x")
-                            }
-                        }
+                        text: win.batteryPct > 80 ? "battery_full" : (win.batteryPct > 40 ? "battery_4_bar" : "battery_2_bar")
+                        color: "#c6c2ce"
+                        fontStyle: Tokens.font.icon.size(14).build()
+                        renderType: Text.CurveRendering
                     }
+
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: `${win.batteryPct}%`
+                        color: "#c6c2ce"
+                        font.pixelSize: 13
+                    }
+                }
+
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: win.clockText
+                    color: "#f7f5fa"
+                    font.family: Tokens.font.label.small.family
+                    font.pixelSize: 19
                 }
             }
         }
 
-        // --- fila de juegos sobre el horizonte ---
-        Row {
-            id: shelf
+        // --- Carrusel horizontal de 3 mundos ---
+        Item {
+            id: railViewport
+            anchors.fill: parent
+            clip: true
+            z: 10
 
-            readonly property int tile: Math.round(win.height * 0.17)
+            Row {
+                id: rail
+                width: railViewport.width * 3
+                height: railViewport.height
+                x: -win.world * railViewport.width
 
-            x: 96
-            y: planet.horizon - tile - 48
-            spacing: 28
+                Behavior on x {
+                    NumberAnimation {
+                        duration: PowerSaving.active ? 0 : 520
+                        easing.type: Easing.OutExpo
+                    }
+                }
 
-            Repeater {
-                model: win.items
-
+                // ========== MUNDO 0: JUEGOS ==========
                 Item {
-                    id: slot
+                    width: railViewport.width
+                    height: railViewport.height
 
-                    required property var modelData
-                    required property int index
-                    readonly property bool sel: index === win.index
-
-                    width: shelf.tile
-                    height: shelf.tile
-                    z: sel ? 1 : 0
-
-                    property real rise: win.shown ? 0 : 80
-                    opacity: win.shown ? (sel ? 1 : 0.55) : 0
-
-                    Behavior on rise {
-                        SequentialAnimation {
-                            PauseAnimation {
-                                duration: win.shown ? 300 + slot.index * 80 : 0
-                            }
-                            NumberAnimation {
-                                duration: PowerSaving.active ? 0 : 700
-                                easing.type: Easing.OutBack
-                                easing.overshoot: 1.2
-                            }
-                        }
-                    }
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: PowerSaving.active ? 0 : 300
-                        }
-                    }
-
-                    Rectangle {
-                        id: face
-
-                        property real lift: slot.sel ? -14 : 0
-
-                        width: parent.width
-                        height: parent.height
-                        y: slot.rise + lift
-                        scale: slot.sel ? 1.12 : 0.9
-                        radius: 22
-                        color: slot.modelData.system ? Qt.alpha(Colours.palette.m3onSurface, 0.06) : (slot.modelData.tint ?? "#222")
-                        border.width: slot.sel ? 3 : 1
-                        border.color: slot.sel ? win.accent : Qt.alpha(Colours.palette.m3onSurface, 0.12)
-
-                        Behavior on scale {
-                            NumberAnimation {
-                                duration: PowerSaving.active ? 0 : 320
-                                easing.type: Easing.OutBack
-                                easing.overshoot: 1.6
-                            }
-                        }
-
-                        Behavior on lift {
-                            NumberAnimation {
-                                duration: PowerSaving.active ? 0 : 320
-                                easing.type: Easing.OutCubic
-                            }
-                        }
+                    // Arte difuminado gigante a la derecha
+                    Item {
+                        id: heroArt
+                        x: parent.width * 0.48
+                        y: parent.height * 0.10
+                        width: parent.width * 0.46
+                        height: parent.height * 0.46
+                        opacity: 0.24
 
                         Image {
+                            id: heroArtImg
                             anchors.fill: parent
-                            anchors.margins: parent.width * 0.12
-                            visible: !slot.modelData.system
-                            source: slot.modelData.logo ?? slot.modelData.icon ?? ""
-                            sourceSize.width: 400
+                            source: win.currentGame?.logo ? `file://${win.currentGame.logo}` : ""
                             fillMode: Image.PreserveAspectFit
                             smooth: true
                             mipmap: true
+                            asynchronous: true
+                            visible: false
                         }
 
-                        // Carátula de Spotify a sangre + velo sutil + ecualizador animado abajo a la derecha.
-                        StyledClippingRect {
-                            anchors.fill: parent
-                            radius: face.radius
-                            visible: slot.modelData.system === "spotify" && spotCover.status === Image.Ready
+                        MultiEffect {
+                            anchors.fill: heroArtImg
+                            source: heroArtImg
+                            visible: heroArtImg.status === Image.Ready
+                            blurEnabled: true
+                            blur: 0.42
+                            blurMax: 32
+                        }
+                    }
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 56
+                        anchors.rightMargin: 56
+                        anchors.topMargin: 104
+                        anchors.bottomMargin: 76
+                        spacing: 12
+
+                        // Zona superior: Hero del juego
+                        ColumnLayout {
+                            id: gameHero
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 700
+                            Layout.topMargin: 18
+                            spacing: 14
+
+                            SequentialAnimation {
+                                id: heroSwapAnim
+                                NumberAnimation { target: gameHero; property: "opacity"; to: 0; duration: PowerSaving.active ? 0 : 90; easing.type: Easing.OutCubic }
+                                NumberAnimation { target: gameHero; property: "opacity"; to: 1; duration: PowerSaving.active ? 0 : 200; easing.type: Easing.OutCubic }
+                            }
 
                             Image {
-                                id: spotCover
-
-                                anchors.fill: parent
-                                source: slot.modelData.art ?? ""
-                                sourceSize.width: 400
-                                sourceSize.height: 400
-                                fillMode: Image.PreserveAspectCrop
+                                Layout.preferredHeight: 124
+                                Layout.preferredWidth: 380
+                                source: win.currentGame?.logo ? `file://${win.currentGame.logo}` : ""
+                                fillMode: Image.PreserveAspectFit
+                                horizontalAlignment: Image.AlignLeft
                                 smooth: true
                                 mipmap: true
                                 asynchronous: true
-                            }
-
-                            Rectangle {
-                                anchors.fill: parent
-                                gradient: Gradient {
-                                    GradientStop {
-                                        position: 0
-                                        color: Qt.rgba(0, 0, 0, 0.08)
-                                    }
-                                    GradientStop {
-                                        position: 1
-                                        color: Qt.rgba(0, 0, 0, 0.56)
-                                    }
-                                }
-                            }
-                        }
-
-                        // Ecualizador de 3 barritas abajo a la derecha cuando hay música en Spotify.
-                        Row {
-                            visible: slot.modelData.system === "spotify" && win.elysium.hasTrack
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.margins: 12
-                            height: 18
-                            spacing: 3
-                            z: 2
-
-                            EqBar {
-                                running: win.shown && win.elysium.spotifyPlaying
-                                dur: 380
-                                minH: 5
-                                maxH: 16
-                            }
-
-                            EqBar {
-                                running: win.shown && win.elysium.spotifyPlaying
-                                dur: 520
-                                minH: 6
-                                maxH: 18
-                            }
-
-                            EqBar {
-                                running: win.shown && win.elysium.spotifyPlaying
-                                dur: 440
-                                minH: 4
-                                maxH: 14
-                            }
-                        }
-
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            visible: !!slot.modelData.system && !(slot.modelData.system === "spotify" && spotCover.status === Image.Ready)
-                            text: slot.modelData.glyph ?? ""
-                            color: slot.sel ? win.accent : Colours.palette.m3onSurfaceVariant
-                            fontStyle: Tokens.font.icon.builders.medium.scale(2.6).build()
-                            fill: slot.sel ? 1 : 0
-                        }
-
-                        // Progreso de la actualización sobre la carátula.
-                        Shape {
-                            anchors.centerIn: parent
-                            width: parent.width * 0.5
-                            height: width
-                            visible: !!slot.modelData.updates && win.elysium.updRunning
-                            preferredRendererType: Shape.CurveRenderer
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: parent.width + 14
-                                height: width
-                                radius: width / 2
-                                color: Qt.rgba(0, 0, 0, 0.55)
-                                z: -1
-                            }
-
-                            ShapePath {
-                                fillColor: "transparent"
-                                strokeColor: win.accent
-                                strokeWidth: 4
-                                capStyle: ShapePath.RoundCap
-                                PathAngleArc {
-                                    centerX: face.width * 0.25
-                                    centerY: face.width * 0.25
-                                    radiusX: face.width * 0.25 - 4
-                                    radiusY: face.width * 0.25 - 4
-                                    startAngle: -90
-                                    sweepAngle: Math.max(1, 360 * (win.elysium.upd.pct ?? 0))
-                                }
+                                visible: status === Image.Ready
                             }
 
                             StyledText {
-                                anchors.centerIn: parent
-                                text: Math.round((win.elysium.upd.pct ?? 0) * 100) + "%"
-                                color: "white"
-                                font: Tokens.font.title.small
+                                visible: !(win.currentGame?.logo)
+                                text: win.currentGame?.shortName ?? win.currentGame?.name ?? ""
+                                color: "#f7f5fa"
+                                font.family: Tokens.font.display.large.family
+                                font.pixelSize: 60
+                                font.weight: Font.Medium
+                            }
+
+                            StyledText {
+                                text: [win.currentGame?.subtitle, win.currentGame?.tag].filter(Boolean).join(" · ")
+                                color: "#c6c2ce"
+                                font.pixelSize: 18
+                            }
+
+                            // Línea de metadatos compacta
+                            Row {
+                                spacing: 20
+
+                                MetaChip {
+                                    iconName: "verified"
+                                    filled: true
+                                    text: win.elysium.gameInfoData.version || "v4.1.0"
+                                }
+                                MetaChip {
+                                    iconName: "hard_drive"
+                                    text: win.elysium.gameInfoData.totalSize || "27 GB"
+                                }
+                                MetaChip {
+                                    iconName: win.lauraOn ? "graphic_eq" : "voice_over_off"
+                                    text: win.lauraOn ? qsTr("Laura activa") : qsTr("Laura apagada")
+                                }
+                            }
+
+                            // 3 acciones
+                            Row {
+                                Layout.topMargin: 6
+                                spacing: 12
+
+                                // A Jugar
+                                Rectangle {
+                                    implicitWidth: playBtnRow.implicitWidth + 38
+                                    implicitHeight: 46
+                                    radius: 23
+                                    color: win.worldAccent
+                                    scale: playBtnArea.pressed ? 0.96 : 1.0
+
+                                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+                                    Row {
+                                        id: playBtnRow
+                                        anchors.centerIn: parent
+                                        spacing: 10
+
+                                        PadGlyph {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            letter: "A"
+                                            dark: true
+                                            size: 24
+                                        }
+
+                                        StyledText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: win.elysium.playing && win.elysium.runningGame?.proc === win.currentGame?.proc
+                                                ? qsTr("Volver al juego")
+                                                : qsTr("Jugar")
+                                            color: "#070a08"
+                                            font.pixelSize: 15
+                                            font.weight: Font.DemiBold
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: playBtnArea
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: win.launchCurrentGame()
+                                    }
+                                }
+
+                                // Y Más información
+                                GlassBtn {
+                                    glyph: "Y"
+                                    label: qsTr("Más información")
+                                    onClicked: if (win.currentGame) win.elysium.openGameInfo(win.currentGame)
+                                }
+
+                                // X Encender/Apagar Laura
+                                GlassBtn {
+                                    glyph: "X"
+                                    label: win.lauraOn ? qsTr("Apagar Laura") : qsTr("Encender Laura")
+                                    onClicked: {
+                                        if (win.currentGame) {
+                                            const next = !win.elysium.lauraFor(win.currentGame);
+                                            win.elysium.setLauraFor(win.currentGame, next);
+                                            win.elysium.sfx(next ? "toggle_on" : "toggle_off");
+                                        }
+                                    }
+                                }
                             }
                         }
 
-                        // Punto verde si el juego está abierto.
-                        Rectangle {
-                            visible: win.elysium.playing && slot.modelData.proc !== undefined && win.elysium.runningGame?.proc === slot.modelData.proc
-                            anchors.top: parent.top
-                            anchors.right: parent.right
-                            anchors.margins: 12
-                            width: 10
-                            height: 10
-                            radius: 5
-                            color: "#5ee08a"
-                        }
+                        Item { Layout.fillHeight: true }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (slot.sel)
-                                    win.activate();
-                                else
-                                    win.index = slot.index;
+                        // Zona inferior: Biblioteca / Carrusel sin saltos de layout
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            StyledText {
+                                text: qsTr("BIBLIOTECA · %1 %2").arg(win.games.length).arg(win.games.length === 1 ? "TÍTULO" : "TÍTULOS")
+                                color: "#c6c2ce"
+                                font.family: Tokens.font.label.small.family
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                                font.letterSpacing: 0.9
+                            }
+
+                            ListView {
+                                id: shelf
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 204
+                                orientation: ListView.Horizontal
+                                spacing: 28
+                                clip: false
+                                model: win.games
+                                leftMargin: 8
+                                rightMargin: 8
+
+                                delegate: Item {
+                                    required property int index
+                                    required property var modelData
+
+                                    readonly property bool selected: index === win.gameIdx
+                                    width: 248
+                                    height: 184
+
+                                    Rectangle {
+                                        anchors.bottom: parent.bottom
+                                        anchors.bottomMargin: 12
+                                        width: 248
+                                        height: 148
+                                        radius: 20
+                                        clip: true
+                                        opacity: selected ? 1.0 : (cardArea.containsMouse ? 0.88 : 0.56)
+                                        scale: selected ? 1.08 : (cardArea.containsMouse ? 1.02 : 1.0)
+                                        y: selected ? 4 : (cardArea.containsMouse ? 16 : 20)
+                                        transformOrigin: Item.Bottom
+                                        border.width: 1.5
+                                        border.color: selected ? (modelData.accent ?? "#5ee09a") : Qt.rgba(1, 1, 1, 0.12)
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: modelData.tint ?? "#0c2218" }
+                                            GradientStop { position: 0.58; color: "#07100c" }
+                                            GradientStop { position: 1.0; color: modelData.tintEnd ?? "#210a0f" }
+                                        }
+
+                                        Behavior on opacity { NumberAnimation { duration: PowerSaving.active ? 0 : 240; easing.type: Easing.OutCubic } }
+                                        Behavior on scale { NumberAnimation { duration: PowerSaving.active ? 0 : 340; easing.type: Easing.OutCubic } }
+                                        Behavior on y { NumberAnimation { duration: PowerSaving.active ? 0 : 340; easing.type: Easing.OutCubic } }
+                                        Behavior on border.color { ColorAnimation { duration: 220 } }
+
+                                        Rectangle {
+                                            anchors.top: parent.top
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.leftMargin: 16
+                                            anchors.rightMargin: 16
+                                            height: 1
+                                            color: Qt.rgba(1, 1, 1, selected ? 0.34 : 0.20)
+                                        }
+
+                                        Image {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 20
+                                            anchors.rightMargin: 20
+                                            anchors.topMargin: 14
+                                            anchors.bottomMargin: 14
+                                            source: modelData.logo ? `file://${modelData.logo}` : ""
+                                            fillMode: Image.PreserveAspectFit
+                                            smooth: true
+                                            mipmap: true
+                                            asynchronous: true
+                                            visible: status === Image.Ready
+                                        }
+
+                                        ColumnLayout {
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.bottom: parent.bottom
+                                            anchors.margins: 16
+                                            visible: !modelData.logo
+                                            spacing: 2
+
+                                            StyledText {
+                                                text: modelData.shortName ?? modelData.name ?? ""
+                                                color: "#ffffff"
+                                                font.pixelSize: 18
+                                                font.weight: Font.DemiBold
+                                                elide: Text.ElideRight
+                                            }
+                                            StyledText {
+                                                text: modelData.tag ?? ""
+                                                color: "#c6c2ce"
+                                                font.pixelSize: 12
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: cardArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (win.gameIdx === index)
+                                                    win.launchCurrentGame();
+                                                else
+                                                    win.selectGame(index);
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
+                }
 
-                    // Reflejo del acento en el horizonte bajo el seleccionado.
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height + 34
-                        height: 3
-                        radius: 2
-                        width: slot.sel ? parent.width * 0.7 : 0
-                        color: win.accent
-                        opacity: 0.9
+                // ========== MUNDO 1: MÚSICA (SPOTIFY) ==========
+                Item {
+                    width: railViewport.width
+                    height: railViewport.height
 
-                        Behavior on width {
-                            NumberAnimation {
-                                duration: PowerSaving.active ? 0 : 380
-                                easing.type: Easing.OutExpo
+                    SpotifyLibrary {
+                        id: spotifyLib
+                        anchors.fill: parent
+                        anchors.leftMargin: 56
+                        anchors.rightMargin: 56
+                        anchors.topMargin: 100
+                        anchors.bottomMargin: 0
+                        elysium: win.elysium
+                    }
+                }
+
+                // ========== MUNDO 2: SISTEMA (CABINA TÁCTICA) ==========
+                Item {
+                    width: railViewport.width
+                    height: railViewport.height
+
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width - 112, 1140)
+                        spacing: 22
+
+                        StyledText {
+                            text: qsTr("Sistema y consola")
+                            color: "#f7f5fa"
+                            font.family: Tokens.font.display.small.family
+                            font.pixelSize: 40
+                            font.weight: Font.Normal
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 3
+                            columnSpacing: 16
+                            rowSpacing: 16
+
+                            SysModule {
+                                modIdx: 0
+                                iconName: win.elysium.playOnTv ? "tv" : "laptop"
+                                title: qsTr("Pantalla de juego")
+                                value: win.elysium.playOnTv
+                                    ? (win.elysium.hdmiTvScreen ? qsTr("Tele %1").arg(win.elysium.hdmiTvScreen.name) : qsTr("Tele"))
+                                    : qsTr("Portátil")
+                                on: win.elysium.playOnTv
+                            }
+
+                            SysModule {
+                                modIdx: 1
+                                iconName: win.elysium.currentAudioIcon
+                                title: qsTr("Salida de audio")
+                                value: qsTr("%1 · cambiar").arg(win.elysium.currentAudioLabel)
+                                on: true
+                            }
+
+                            SysModule {
+                                modIdx: 2
+                                iconName: "monitoring"
+                                title: qsTr("Modo portátil")
+                                value: win.elysium.companionMode === "apoyo"
+                                    ? qsTr("Apoyo")
+                                    : (win.elysium.companionMode === "escritorio" ? qsTr("Escritorio") : qsTr("Apagada"))
+                                on: win.elysium.companionMode === "apoyo"
+                            }
+
+                            SysModule {
+                                modIdx: 3
+                                iconName: win.lauraServiceOn ? "graphic_eq" : "voice_over_off"
+                                title: qsTr("Laura IA")
+                                value: win.lauraServiceOn ? qsTr("Activa") : qsTr("Apagada · VRAM libre")
+                                on: win.lauraServiceOn
+                            }
+
+                            SysModule {
+                                modIdx: 4
+                                iconName: "music_note"
+                                title: qsTr("Ambiente Elysium")
+                                value: win.elysium.musicOn ? qsTr("Sonando") : qsTr("Silencio")
+                                on: win.elysium.musicOn
+                            }
+
+                            SysModule {
+                                modIdx: 5
+                                iconName: win.elysium.soundOn ? "volume_up" : "volume_off"
+                                title: qsTr("Sonidos de interfaz")
+                                value: win.elysium.soundOn ? qsTr("Activos") : qsTr("Silenciados")
+                                on: win.elysium.soundOn
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            spacing: 16
+
+                            SysWideCard {
+                                modIdx: 6
+                                iconName: "desktop_windows"
+                                title: qsTr("Ir al escritorio (modo juego)")
+                                desc: qsTr("Cierra la consola y deja rendimiento alto para jugar")
+                            }
+
+                            SysWideCard {
+                                modIdx: 7
+                                iconName: "power_settings_new"
+                                title: qsTr("Salir de Elysium")
+                                desc: qsTr("Restaurar sistema completo")
+                                danger: true
                             }
                         }
                     }
@@ -1229,435 +1109,450 @@ PanelWindow {
             }
         }
 
-        // --- pistas de mando ---
-        Row {
-            anchors.right: parent.right
+        // --- Barra inferior única de pistas ---
+        Item {
+            id: footer
             anchors.bottom: parent.bottom
-            anchors.margins: 56
-            spacing: 30
-            opacity: win.shown ? 0.85 : 0
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottomMargin: 24
+            anchors.leftMargin: 56
+            anchors.rightMargin: 56
+            height: 28
+            z: 60
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: PowerSaving.active ? 0 : 800
+            StyledText {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: win.exitArm ? qsTr("Pulsa B otra vez para salir de Elysium") : ""
+                color: "#ff9ca6"
+                font.pixelSize: 13
+                font.weight: Font.Medium
+            }
+
+            Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 22
+
+                FooterHint {
+                    visible: win.elysium.gameInfoOpen
+                    letter: "↑↓"
+                    label: qsTr("Elegir fila")
                 }
-            }
+                FooterHint {
+                    visible: win.elysium.gameInfoOpen
+                    letter: "A"
+                    label: qsTr("Ejecutar")
+                }
+                FooterHint {
+                    visible: win.elysium.gameInfoOpen
+                    letter: "B"
+                    label: qsTr("Volver")
+                }
 
-            Hint {
-                letter: "A"
-                label: qsTr("Seleccionar")
-            }
+                // Mundo 0: Juegos
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 0
+                    letter: "<>"
+                    label: qsTr("Navegar")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 0
+                    letter: "A"
+                    label: qsTr("Jugar")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 0
+                    letter: "Y"
+                    label: qsTr("Info")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 0
+                    letter: "X"
+                    label: qsTr("Laura")
+                }
 
-            Hint {
-                letter: "B"
-                label: win.elysium.playing ? qsTr("Volver al juego") : qsTr("Salir")
-            }
+                // Mundo 1: Música
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 1 && !spotifyLib.inPlaylist && spotifyLib.zone === "player"
+                    letter: "A"
+                    label: win.elysium.spotifyPlaying ? qsTr("Pausa") : qsTr("Play")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 1 && !spotifyLib.inPlaylist && spotifyLib.zone === "player"
+                    letter: "X"
+                    label: qsTr("Aleatorio")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 1 && !spotifyLib.inPlaylist && spotifyLib.zone === "playlists"
+                    letter: "A"
+                    label: qsTr("Abrir")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 1 && (spotifyLib.inPlaylist || spotifyLib.zone === "playlists")
+                    letter: "X"
+                    label: qsTr("Desde inicio")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 1 && (spotifyLib.inPlaylist || spotifyLib.zone === "playlists")
+                    letter: "Y"
+                    label: qsTr("Aleatorio")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 1 && spotifyLib.inPlaylist
+                    letter: "LB/RB"
+                    label: qsTr("Saltar 8")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 1 && spotifyLib.inPlaylist
+                    letter: "B"
+                    label: qsTr("Volver")
+                }
 
-            Hint {
-                visible: win.isRunning
-                letter: "Y"
-                label: qsTr("Cerrar juego")
-            }
+                // Mundo 2: Sistema
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 2
+                    letter: "<>"
+                    label: qsTr("Mover")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 2
+                    letter: "A"
+                    label: qsTr("Cambiar")
+                }
+                FooterHint {
+                    visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 2
+                    letter: "B"
+                    label: qsTr("Juegos")
+                }
 
-            Hint {
-                visible: !!win.current.proc
-                letter: "X"
-                label: qsTr("Laura en este juego")
-            }
-
-            Hint {
-                letter: "−"
-                label: qsTr("Mantener: Laura")
+                // AudioOutputMenu
+                FooterHint {
+                    visible: win.elysium.audioMenuOpen
+                    letter: "↑↓"
+                    label: qsTr("Elegir")
+                }
+                FooterHint {
+                    visible: win.elysium.audioMenuOpen
+                    letter: "A"
+                    label: qsTr("Usar")
+                }
+                FooterHint {
+                    visible: win.elysium.audioMenuOpen
+                    letter: "X"
+                    label: qsTr("Actualizar")
+                }
+                FooterHint {
+                    visible: win.elysium.audioMenuOpen
+                    letter: "B"
+                    label: qsTr("Cerrar")
+                }
             }
         }
 
-        // --- diálogo «¿Cerrar el juego?» ---
-        Rectangle {
+        // --- Overlays ---
+        GameInfoView {
+            id: gameInfo
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.6)
-            opacity: win.confirmClose ? 1 : 0
-            visible: opacity > 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: PowerSaving.active ? 0 : 200
-                }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: win.confirmClose = false
-            }
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: 560
-                height: dlg.implicitHeight + 72
-                radius: 28
-                color: Colours.palette.m3surfaceContainer
-                border.width: 1
-                border.color: Qt.alpha(Colours.palette.m3error, 0.45)
-                scale: win.confirmClose ? 1 : 0.92
-
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: PowerSaving.active ? 0 : 260
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 1.4
-                    }
-                }
-
-                Column {
-                    id: dlg
-
-                    anchors.centerIn: parent
-                    width: parent.width - 72
-                    spacing: 14
-
-                    MaterialIcon {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: "power_settings_new"
-                        color: Colours.palette.m3error
-                        fill: 1
-                        fontStyle: Tokens.font.icon.builders.medium.scale(1.8).build()
-                    }
-
-                    StyledText {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: qsTr("¿Cerrar %1?").arg(win.elysium.runningGame?.subtitle?.split(" · ")[0] ?? qsTr("el juego"))
-                        color: Colours.palette.m3onSurface
-                        font: Tokens.font.title.large
-                        wrapMode: Text.WordWrap
-                    }
-
-                    StyledText {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: qsTr("Lo que no hayas guardado se perderá.")
-                        color: Colours.palette.m3onSurfaceVariant
-                        font: Tokens.font.body.large
-                    }
-
-                    Item {
-                        width: 1
-                        height: 10
-                    }
-
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: 16
-
-                        Rectangle {
-                            implicitHeight: 52
-                            implicitWidth: closeRow.implicitWidth + 40
-                            radius: 26
-                            color: Colours.palette.m3error
-
-                            Row {
-                                id: closeRow
-
-                                anchors.centerIn: parent
-                                spacing: 12
-
-                                Glyph {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    letter: "A"
-                                    tone: Colours.palette.m3onError
-                                }
-
-                                StyledText {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: qsTr("Cerrar juego")
-                                    color: Colours.palette.m3onError
-                                    font: Tokens.font.title.medium
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: win.pad("a")
-                            }
-                        }
-
-                        Rectangle {
-                            implicitHeight: 52
-                            implicitWidth: cancelRow.implicitWidth + 40
-                            radius: 26
-                            color: Qt.alpha(Colours.palette.m3onSurface, 0.08)
-
-                            Row {
-                                id: cancelRow
-
-                                anchors.centerIn: parent
-                                spacing: 12
-
-                                Glyph {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    letter: "B"
-                                }
-
-                                StyledText {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: qsTr("Cancelar")
-                                    color: Colours.palette.m3onSurface
-                                    font: Tokens.font.title.medium
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: win.pad("b")
-                            }
-                        }
-                    }
-                }
+            z: 55
+            visible: win.elysium.gameInfoOpen
+            elysium: win.elysium
+            game: win.currentGame
+            onCloseRequested: win.elysium.closeGameInfo()
+            onPlayRequested: {
+                win.elysium.closeGameInfo();
+                win.launchCurrentGame();
             }
         }
 
-        // --- actualización de Hookshot: diálogo y progreso ---
+        AudioOutputMenu {
+            id: audioMenu
+            anchors.fill: parent
+            z: 70
+            visible: win.elysium.audioMenuOpen
+            elysium: win.elysium
+        }
+
         UpdateDialog {
             anchors.fill: parent
+            z: 80
+            visible: win.elysium.updAsk
             elysium: win.elysium
         }
 
         UpdateView {
             anchors.fill: parent
+            z: 85
+            visible: win.elysium.updView
             elysium: win.elysium
         }
-
-        SpotifyLibrary {
-            id: spotifyLibrary
-
-            anchors.fill: parent
-            elysium: win.elysium
-        }
-
-        // --- lanzamiento: el acento se expande desde la carátula ---
-        Rectangle {
-            id: burst
-
-            readonly property real cx: shelf.x + win.index * (shelf.tile + shelf.spacing) + shelf.tile / 2
-            readonly property real cy: shelf.y + shelf.tile / 2
-
-            width: 40
-            height: 40
-            radius: 20
-            x: cx - 20
-            y: cy - 20
-            color: win.current.tint ?? win.accent
-            scale: 0
-            visible: scale > 0
-        }
-
-        Rectangle {
-            id: blackout
-
-            anchors.fill: parent
-            color: "black"
-            opacity: 0
-
-            StyledText {
-                id: launchText
-
-                anchors.centerIn: parent
-                text: win.current.name
-                color: "white"
-                opacity: 0
-                font.family: Tokens.font.title.large.family
-                font.pointSize: 30
-                font.weight: Font.Light
-                font.letterSpacing: 6
-            }
-
-            StyledText {
-                id: launchSub
-
-                anchors.top: launchText.bottom
-                anchors.topMargin: 18
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: win.elysium.onTv ? qsTr("Abriendo en la tele…") : qsTr("Abriendo…")
-                color: "white"
-                opacity: 0
-                font: Tokens.font.title.small
-            }
-        }
     }
 
-    SequentialAnimation {
-        id: launchSeq
+    // --- Componentes locales ---
+    component NavBtn: Rectangle {
+        id: nb
+        property string label
+        property bool active: false
+        signal clicked()
 
-        ScriptAction {
-            script: win.launching = true
-        }
-        NumberAnimation {
-            target: burst
-            property: "scale"
-            from: 0
-            to: Math.hypot(win.width, win.height) / 18
-            duration: PowerSaving.active ? 0 : 650
-            easing.type: Easing.InQuart
-        }
-        NumberAnimation {
-            target: blackout
-            property: "opacity"
-            to: 1
-            duration: PowerSaving.active ? 0 : 250
-        }
-        NumberAnimation {
-            target: launchText
-            property: "opacity"
-            to: 1
-            duration: PowerSaving.active ? 0 : 400
-        }
-        NumberAnimation {
-            target: launchSub
-            property: "opacity"
-            to: 0.7
-            duration: PowerSaving.active ? 0 : 300
-        }
-        ScriptAction {
-            script: win.elysium.launch(win.current)
-        }
-        // La pantalla de carga se queda hasta que la ventana del juego está en su sitio.
-    }
-
-    function resetLaunch(): void {
-        launchSeq.stop();
-        burst.scale = 0;
-        blackout.opacity = 0;
-        launchText.opacity = 0;
-        launchSub.opacity = 0;
-        launching = false;
-    }
-
-    Connections {
-        target: win.elysium
-
-        function onGameReadyChanged(): void {
-            if (win.elysium.gameReady && win.launching)
-                fadeOut.start();
-        }
-
-        function onConsoleShownChanged(): void {
-            win.confirmClose = false;
-            if (!win.elysium.consoleShown)
-                win.elysium.spotifyLibraryOpen = false;
-        }
-
-        function onActiveChanged(): void {
-            if (!win.elysium.active)
-                win.resetLaunch();
-        }
-    }
-
-    SequentialAnimation {
-        id: fadeOut
-
-        NumberAnimation {
-            target: blackout
-            property: "opacity"
-            to: 0
-            duration: PowerSaving.active ? 0 : 300
-        }
-        ScriptAction {
-            script: win.resetLaunch()
-        }
-    }
-
-    function fmtTime(sec: real): string {
-        if (sec < 0 || !isFinite(sec))
-            return "0:00";
-        const s = Math.floor(sec);
-        const h = Math.floor(s / 3600);
-        const m = Math.floor((s % 3600) / 60);
-        const r = (s % 60).toString().padStart(2, "0");
-        return h > 0 ? `${h}:${m.toString().padStart(2, "0")}:${r}` : `${m}:${r}`;
-    }
-
-    component EqBar: Rectangle {
-        id: eb
-
-        property bool running: false
-        property int dur: 420
-        property real minH: 4
-        property real maxH: 16
-
-        anchors.bottom: parent.bottom
-        width: 3.5
-        height: minH
-        radius: 2
-        color: win.accent
-
-        SequentialAnimation on height {
-            running: eb.running
-            loops: Animation.Infinite
-            onRunningChanged: if (!running)
-                eb.height = eb.minH
-            NumberAnimation {
-                to: eb.maxH
-                duration: eb.dur
-                easing.type: Easing.InOutSine
-            }
-            NumberAnimation {
-                to: eb.minH
-                duration: eb.dur
-                easing.type: Easing.InOutSine
-            }
-        }
-    }
-
-    component Glyph: Rectangle {
-        property string letter
-        property color tone: Colours.palette.m3onSurface
-
-        width: 26
-        height: 26
-        radius: 13
+        implicitWidth: nbTxt.implicitWidth + 44
+        height: 36
+        radius: 18
         color: "transparent"
-        border.width: 1.5
-        border.color: tone
 
         StyledText {
+            id: nbTxt
             anchors.centerIn: parent
-            text: parent.letter
-            color: parent.tone
-            font.pointSize: 9
-            font.weight: Font.Bold
+            text: nb.label
+            color: nb.active ? "#ffffff" : "#c6c2ce"
+            font.family: Tokens.font.label.small.family
+            font.pixelSize: 14
+            font.weight: Font.Medium
+
+            Behavior on color { ColorAnimation { duration: 200 } }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: nb.clicked()
         }
     }
 
-    component Hint: Row {
+    component GlassBtn: Rectangle {
+        id: gb
+        property string glyph
+        property string label
+        signal clicked()
+
+        implicitWidth: gbRow.implicitWidth + 32
+        implicitHeight: 46
+        radius: 23
+        color: gbArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.14)
+        scale: gbArea.pressed ? 0.96 : 1.0
+
+        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+        Row {
+            id: gbRow
+            anchors.centerIn: parent
+            spacing: 10
+
+            PadGlyph {
+                anchors.verticalCenter: parent.verticalCenter
+                letter: gb.glyph
+                size: 24
+            }
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: gb.label
+                color: "#f7f5fa"
+                font.pixelSize: 14
+                font.weight: Font.Medium
+            }
+        }
+
+        MouseArea {
+            id: gbArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: gb.clicked()
+        }
+    }
+
+    component MetaChip: Row {
+        property string iconName
+        property bool filled: false
+        property string text
+        spacing: 6
+
+        MaterialIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            text: parent.iconName
+            fill: parent.filled ? 1 : 0
+            color: win.worldAccent
+            fontStyle: Tokens.font.icon.size(13).build()
+            renderType: Text.CurveRendering
+        }
+
+        StyledText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: parent.text
+            color: "#c6c2ce"
+            font.pixelSize: 14
+            font.weight: Font.Medium
+        }
+    }
+
+    component SysModule: Rectangle {
+        id: sm
+        property int modIdx
+        property string iconName
+        property string title
+        property string value
+        property bool on: false
+        readonly property bool selected: win.sysIdx === modIdx
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: 142
+        radius: 22
+        color: Qt.rgba(1, 1, 1, selected ? 0.08 : 0.045)
+        border.width: 1.5
+        border.color: selected ? win.worldAccent : Qt.rgba(1, 1, 1, 0.14)
+        scale: selected ? 1.02 : 1.0
+
+        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on border.color { ColorAnimation { duration: 200 } }
+        Behavior on color { ColorAnimation { duration: 200 } }
+
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 22
+            anchors.rightMargin: 22
+            height: 1
+            color: Qt.rgba(1, 1, 1, 0.20)
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 22
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                MaterialIcon {
+                    text: sm.iconName
+                    fill: sm.on ? 1 : 0
+                    color: (sm.on || sm.selected) ? win.worldAccent : "#c6c2ce"
+                    fontStyle: Tokens.font.icon.size(21).build()
+                    renderType: Text.CurveRendering
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Rectangle {
+                    width: 9
+                    height: 9
+                    radius: 4.5
+                    color: sm.on ? win.worldAccent : Qt.rgba(1, 1, 1, 0.22)
+                }
+            }
+
+            Item { Layout.fillHeight: true }
+
+            StyledText {
+                Layout.fillWidth: true
+                text: sm.title
+                color: "#f7f5fa"
+                font.pixelSize: 19
+                font.weight: Font.Medium
+                elide: Text.ElideRight
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                text: sm.value
+                color: "#c6c2ce"
+                font.pixelSize: 13
+                elide: Text.ElideRight
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onEntered: win.sysIdx = sm.modIdx
+            onClicked: {
+                win.sysIdx = sm.modIdx;
+                win.runSysModule(sm.modIdx);
+            }
+        }
+    }
+
+    component SysWideCard: Rectangle {
+        id: sw
+        property int modIdx
+        property string iconName
+        property string title
+        property string desc
+        property bool danger: false
+        readonly property bool selected: win.sysIdx === modIdx
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: 78
+        radius: 20
+        color: Qt.rgba(1, 1, 1, selected ? 0.08 : 0.045)
+        border.width: 1.5
+        border.color: selected ? (danger ? "#ff8c98" : win.worldAccent) : Qt.rgba(1, 1, 1, 0.14)
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 22
+            anchors.rightMargin: 22
+            spacing: 16
+
+            MaterialIcon {
+                text: sw.iconName
+                color: sw.danger ? "#ff8c98" : "#c6c2ce"
+                fontStyle: Tokens.font.icon.size(18).build()
+                renderType: Text.CurveRendering
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+
+                StyledText {
+                    text: sw.title
+                    color: "#f7f5fa"
+                    font.pixelSize: 16
+                    font.weight: Font.Medium
+                }
+                StyledText {
+                    text: sw.desc
+                    color: "#c6c2ce"
+                    font.pixelSize: 12
+                }
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onEntered: win.sysIdx = sw.modIdx
+            onClicked: {
+                win.sysIdx = sw.modIdx;
+                win.runSysModule(sw.modIdx);
+            }
+        }
+    }
+
+    component FooterHint: Row {
         property string letter
         property string label
+        spacing: 8
 
-        spacing: 10
-
-        Glyph {
+        PadGlyph {
             anchors.verticalCenter: parent.verticalCenter
             letter: parent.letter
+            size: 22
         }
 
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
             text: parent.label
-            color: Colours.palette.m3onSurface
-            font: Tokens.font.label.large
-        }
-    }
-
-    component GlowArc: ShapePath {
-        fillColor: "transparent"
-        capStyle: ShapePath.RoundCap
-        PathAngleArc {
-            centerX: limb.cx
-            centerY: limb.cy
-            radiusX: limb.rr
-            radiusY: limb.rr
-            startAngle: 200
-            sweepAngle: 140
+            color: "#f7f5fa"
+            font.pixelSize: 13
+            font.weight: Font.Medium
         }
     }
 }

@@ -27,17 +27,44 @@ Scope {
     readonly property var games: [
         {
             "name": "The Legend of Zelda",
+            "shortName": "Ocarina of Time",
             "subtitle": "Ocarina of Time · Longshot",
-            "tag": "N64 · Recompilación nativa",
+            "tag": "Recompilación nativa N64",
             "icon": `${Quickshell.env("HOME")}/Games/Longshot/longshot.png`,
             "logo": `${Quickshell.env("HOME")}/Games/Longshot/elysium/oot-logo-light.png`,
+            "installPath": `${Quickshell.env("HOME")}/Games/Longshot`,
+            "logPath": `${Quickshell.env("HOME")}/Games/Longshot/diagnostics/logs/longshot_log.txt`,
             "updates": "hookshot",
             "exec": `env HOS_WM_CLASS=${hookshotClass} LONGSHOT_SKIP_UPDATE_CHECK=1 prime-run ${Quickshell.env("HOME")}/Games/Longshot/longshot`,
             "proc": "Games/Longshot/longshot",
             "wmClass": hookshotClass,
-            "tint": "#0f1a14"
+            "accent": "#5ee09a",
+            "accentRgb": "94, 224, 154",
+            "tint": "#0c2218",
+            "tintEnd": "#210a0f"
         }
     ]
+
+    // --- navegación de mundos (Horizonte Vivo) ---
+    property int activeWorld: 0       // 0: Juegos, 1: Música, 2: Sistema
+    property bool gameInfoOpen: false
+    property var gameInfoData: ({
+        "version": "—",
+        "source": "",
+        "totalSize": "—",
+        "romfsSize": "—",
+        "binSize": "—",
+        "cacheSize": "—",
+        "romfsFrac": 0.92,
+        "binFrac": 0.05,
+        "cacheFrac": 0.03,
+        "lastRun": "—",
+        "logSummary": "Sin datos aún",
+        "logLines": [],
+        "logErrorCount": 0,
+        "logWarnCount": 0,
+        "loading": false
+    })
 
     // --- estado ---
     property bool prompt: false
@@ -76,7 +103,12 @@ Scope {
     // Qué hace el portátil mientras se juega en la tele: apoyo | escritorio | apagada
     property string companionMode: "apoyo"
     property date enteredAt: new Date()
-    property string prevSink: ""
+    property bool audioMenuOpen: false
+    property var audioSinks: []
+    property string currentSink: ""
+    readonly property var currentSinkInfo: audioSinks.find(s => s.name === currentSink) ?? null
+    readonly property string currentAudioLabel: currentSinkInfo?.shortLabel ?? qsTr("Audio")
+    readonly property string currentAudioIcon: currentSinkInfo?.icon ?? "volume_up"
     readonly property var consoleScreen: onTv ? tvScreen : (Quickshell.screens.find(s => Hypr.monitorFor(s) === Hypr.focusedMonitor) ?? Quickshell.screens[0])
 
     function setCompanion(mode: string): void {
@@ -140,21 +172,12 @@ Scope {
         const ws = Hypr.monitorFor(tvScreen)?.activeWorkspace?.name ?? "";
         prevTvWs = ws === "gaming" ? "" : ws;
         companionMode = "apoyo";
-        // Extender (si estaba en espejo/solo externa) y audio por el HDMI de la tele.
         Quickshell.execDetached(["sh", "-c", `m=$(display-mode status | python3 -c 'import json,sys;print(json.load(sys.stdin)["mode"])'); [ "$m" = extend ] || display-mode extend`]);
-        sinkProc.running = true;
         tvRules(true);
     }
 
     function tvTeardown(): void {
         setCompanion("apoyo");
-        // Volver al audio de antes; si no había (ya estaba en el HDMI), a unos cascos
-        // (USB/Bluetooth) o, si no, a los altavoces del portátil.
-        if (prevSink)
-            setSink(prevSink);
-        else
-            audioOffHdmi();
-        prevSink = "";
         tvRules(false);
         restoreTvWorkspace();
         if (tvIsWifi || Tele.mode === "gaming")
@@ -174,15 +197,86 @@ Scope {
             Quickshell.execDetached(["sh", "-c", `hyprctl dispatch 'hl.dsp.focus({ monitor = "${tv}" })'; hyprctl dispatch "hl.dsp.focus({ workspace = \"${ws}\" })"; ${back ? `hyprctl dispatch 'hl.dsp.focus({ monitor = "${back}" })'` : ""}`]);
     }
 
-    // Cambia la salida por defecto Y mueve lo que ya suena: los flujos de Qt (música y
-    // efectos de Elysium) quedan fijados a la salida de cuando se crearon
-    // (node.dont-reconnect) y, sin esto, seguían sonando en los cascos con la tele puesta.
     function setSink(sink: string): void {
-        Quickshell.execDetached(["sh", "-c", `pactl set-default-sink '${sink}'; for r in 0 1.5; do sleep $r; for i in $(pactl list short sink-inputs | cut -f1); do pactl move-sink-input $i '${sink}'; done; done`]);
+        if (!sink)
+            return;
+        currentSink = sink;
+        Quickshell.execDetached(["sh", "-c", "pactl set-default-sink \"$1\" && for r in 0 1.2; do sleep \"$r\"; for i in $(pactl list short sink-inputs | cut -f1); do pactl move-sink-input \"$i\" \"$1\" 2>/dev/null || true; done; done", "_", sink]);
     }
 
-    function audioOffHdmi(): void {
-        Quickshell.execDetached(["sh", "-c", "cur=$(pactl get-default-sink); case $cur in *hdmi*) s=$(pactl list short sinks | awk '{print $2}' | grep -E 'bluez|usb' | head -n1); [ -n \"$s\" ] || s=$(pactl list short sinks | awk '{print $2}' | grep -v hdmi | head -n1); [ -n \"$s\" ] && { pactl set-default-sink \"$s\"; for i in $(pactl list short sink-inputs | cut -f1); do pactl move-sink-input $i \"$s\"; done; };; esac"]);
+    function selectAudioSink(sink: string): void {
+        if (!sink)
+            return;
+        prefs.preferredSink = sink;
+        setSink(sink);
+    }
+
+    function openAudioMenu(): void {
+        audioMenuOpen = true;
+        refreshAudioSinks();
+        sfx("dialog");
+    }
+
+    function refreshAudioSinks(): void {
+        if (!audioSinksProc.running)
+            audioSinksProc.running = true;
+    }
+
+    function classifySink(s: var): var {
+        const name = (s.name ?? "").toString();
+        const desc = (s.description ?? "").toString();
+        const port = (s.active_port ?? "").toString().toLowerCase();
+        const nl = name.toLowerCase();
+        const dl = desc.toLowerCase();
+
+        let kind = "other";
+        let kindLabel = qsTr("Salida de audio");
+        let icon = "volume_up";
+        let label = desc || name;
+        let shortLabel = label;
+
+        if (nl.includes("bluez") || dl.includes("bluetooth")) {
+            kind = "bluetooth";
+            kindLabel = qsTr("Bluetooth");
+            icon = "headphones";
+            shortLabel = label.length > 18 ? label.slice(0, 17) + "…" : label;
+        } else if (nl.includes("hdmi") || port.includes("hdmi")) {
+            kind = "tv";
+            kindLabel = qsTr("HDMI");
+            icon = "tv";
+            const m = desc.match(/\[([^\]]+)\]/);
+            label = m ? m[1] : qsTr("Tele / Monitor HDMI");
+            shortLabel = m ? m[1] : qsTr("HDMI");
+        } else if (nl.includes("usb") || port.includes("headphone") || port.includes("headset")) {
+            kind = "usb";
+            kindLabel = port.includes("headphone") || port.includes("headset") ? qsTr("Auriculares") : qsTr("USB");
+            icon = "headphones";
+            shortLabel = label.length > 18 ? label.slice(0, 17) + "…" : label;
+        } else if (nl.includes("analog") || port.includes("speaker")) {
+            kind = "speaker";
+            kindLabel = qsTr("Portátil");
+            icon = "laptop";
+            label = qsTr("Altavoces del portátil");
+            shortLabel = qsTr("Altavoces");
+        }
+
+        return {
+            "name": name,
+            "description": desc,
+            "label": label,
+            "shortLabel": shortLabel,
+            "kind": kind,
+            "kindLabel": kindLabel,
+            "icon": icon
+        };
+    }
+
+    function applyPreferredSink(): void {
+        const pref = prefs.preferredSink;
+        if (!pref || pref === currentSink)
+            return;
+        if (audioSinks.some(s => s.name === pref))
+            setSink(pref);
     }
 
     function setPlayOnTv(v: bool): void {
@@ -243,8 +337,7 @@ Scope {
             summoned = true;
         if (hdmiTvScreen !== null && playOnTv)
             tvSetup();
-        else if (hdmiTvScreen !== null)
-            audioOffHdmi();  // tele conectada pero se juega en el portátil
+        refreshAudioSinks();
         lauraCmd("gamemode on");
         active = true;
         sfx("open");
@@ -258,6 +351,7 @@ Scope {
         active = false;
         summoned = false;
         spotifyLibraryOpen = false;
+        audioMenuOpen = false;
         musicHudVisible = false;
         hideIdleCursor(false);
         sfx("close");
@@ -398,7 +492,7 @@ Scope {
 
     Behavior on musicLevel {
         NumberAnimation {
-            duration: PowerSaving.active ? 0 : 1600
+            duration: PowerSaving.active ? 0 : 750
             easing.type: Easing.InOutSine
         }
     }
@@ -408,10 +502,10 @@ Scope {
             musicDir.running = true;
             if (music.playbackState !== MediaPlayer.PlayingState)
                 music.play();
+        } else if (music.playbackState === MediaPlayer.PlayingState) {
+            music.pause();
         }
     }
-    onMusicLevelChanged: if (!musicWanted && musicLevel <= 0.001 && music.playbackState === MediaPlayer.PlayingState)
-        music.pause()
 
     function nextTrack(): void {
         if (userTracks.length === 0)
@@ -443,13 +537,7 @@ Scope {
         loops: root.userTracks.length > 0 ? 1 : MediaPlayer.Infinite
         audioOutput: AudioOutput {
             device: mediaDevices.defaultAudioOutput
-            volume: 0.6 * root.musicLevel * (Laura.active ? 0.25 : 1)
-
-            Behavior on volume {
-                NumberAnimation {
-                    duration: PowerSaving.active ? 0 : 500
-                }
-            }
+            volume: 0.65 * root.musicLevel * (Laura.active ? 0.25 : 1)
         }
         onMediaStatusChanged: if (mediaStatus === MediaPlayer.EndOfMedia && root.userTracks.length > 0)
             root.nextTrack()
@@ -457,7 +545,22 @@ Scope {
 
     function setMusic(on: bool): void {
         prefs.music = on;
+        if (on && active && consoleShown && !playing && !spotifyPlaying) {
+            music.play();
+        } else if (!on && music.playbackState === MediaPlayer.PlayingState) {
+            music.pause();
+        }
         sfx(on ? "toggle_on" : "toggle_off");
+    }
+
+    function setSound(on: bool): void {
+        if (on) {
+            prefs.sound = true;
+            sfx("toggle_on");
+        } else {
+            sfx("toggle_off");
+            prefs.sound = false;
+        }
     }
 
     // ================= Actualizaciones de Hookshot =================
@@ -570,18 +673,27 @@ Scope {
         aliveTimer.misses = 0;
     }
 
-    // Guarda el sink actual y pasa el audio al HDMI.
     Process {
-        id: sinkProc
+        id: audioSinksProc
 
-        command: ["sh", "-c", "pactl get-default-sink; pactl list short sinks | awk '/hdmi/ {print $2; exit}'"]
+        command: ["sh", "-c", "pactl get-default-sink; pactl -f json list sinks"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const [cur, hdmi] = text.trim().split("\n");
-                if (hdmi && cur !== hdmi) {
-                    root.prevSink = cur;
-                    root.setSink(hdmi);
-                }
+                const raw = text.trim();
+                const nl = raw.indexOf("\n");
+                if (nl < 0)
+                    return;
+                const def = raw.slice(0, nl).trim();
+                const jsonText = raw.slice(nl + 1).trim();
+                root.currentSink = def;
+                try {
+                    const list = JSON.parse(jsonText);
+                    if (Array.isArray(list)) {
+                        root.audioSinks = list.map(s => root.classifySink(s));
+                        if (root.active)
+                            root.applyPreferredSink();
+                    }
+                } catch (e) {}
             }
         }
     }
@@ -604,6 +716,7 @@ Scope {
         property bool sound: true
         property bool music: true
         property bool trackToasts: true
+        property string preferredSink: ""
         property bool loaded: false
 
         onPlayOnTvChanged: if (loaded)
@@ -616,11 +729,15 @@ Scope {
             prefsFile.save()
         onTrackToastsChanged: if (loaded)
             prefsFile.save()
+        onPreferredSinkChanged: if (loaded)
+            prefsFile.save()
     }
 
     readonly property bool playOnTv: prefs.playOnTv
     readonly property bool musicOn: prefs.music
+    readonly property bool soundOn: prefs.sound
     readonly property bool trackToastsOn: prefs.trackToasts
+    readonly property string preferredSink: prefs.preferredSink
 
     FileView {
         id: prefsFile
@@ -635,6 +752,7 @@ Scope {
                 prefs.sound = j.sound ?? true;
                 prefs.music = j.music ?? true;
                 prefs.trackToasts = j.trackToasts ?? true;
+                prefs.preferredSink = j.preferredSink ?? "";
             } catch (e) {}
             prefs.loaded = true;
         }
@@ -646,7 +764,8 @@ Scope {
                 "lauraOff": prefs.lauraOff,
                 "sound": prefs.sound,
                 "music": prefs.music,
-                "trackToasts": prefs.trackToasts
+                "trackToasts": prefs.trackToasts,
+                "preferredSink": prefs.preferredSink
             }, null, 2));
         }
     }
@@ -659,6 +778,7 @@ Scope {
     property string localHostname: ""
     property var spotifyState: ({ "abierto": false })
     property bool spotifyLiked: false
+    property bool spotifyShuffle: false
     property string spotifyVolumeText: ""
     property bool spotifyLibraryOpen: false
     property bool playlistsLoading: false
@@ -742,6 +862,8 @@ Scope {
                         root.spotifyState = j;
                         if (j.me_gusta !== undefined && j.me_gusta !== null)
                             root.spotifyLiked = !!j.me_gusta;
+                        if (j.aleatorio !== undefined && j.aleatorio !== null)
+                            root.spotifyShuffle = !!j.aleatorio;
                     }
                 } catch (e) {}
             }
@@ -768,6 +890,8 @@ Scope {
                         root.spotifyState = Object.assign({ "abierto": true }, j.ahora);
                         if (j.ahora.me_gusta !== undefined && j.ahora.me_gusta !== null)
                             root.spotifyLiked = !!j.ahora.me_gusta;
+                        if (j.ahora.aleatorio !== undefined && j.ahora.aleatorio !== null)
+                            root.spotifyShuffle = !!j.ahora.aleatorio;
                         if (j.ahora.volumen !== undefined && j.ahora.volumen !== null) {
                             root.spotifyVolumeText = qsTr("Vol %1%").arg(j.ahora.volumen);
                             volHintTimer.restart();
@@ -828,10 +952,134 @@ Scope {
         runSpotifyCmd(["control", nextLike ? "me_gusta" : "no_me_gusta"]);
     }
 
+    function spotifyToggleShuffle(): void {
+        const nextShuf = !spotifyShuffle;
+        spotifyShuffle = nextShuf;
+        sfx(nextShuf ? "toggle_on" : "toggle_off");
+        runSpotifyCmd(["control", "aleatorio", nextShuf ? "si" : "no"]);
+    }
+
+    function setActiveWorld(w: int): void {
+        const clamped = Math.max(0, Math.min(2, w));
+        if (clamped === activeWorld)
+            return;
+        activeWorld = clamped;
+        sfx("move");
+        if (clamped === 1) {
+            refreshSpotifyState();
+            if (playlists.length === 0 && !playlistsLoading)
+                loadPlaylists(false);
+        }
+    }
+
+    function openGameInfo(g: var): void {
+        gameInfoOpen = true;
+        sfx("dialog");
+        loadGameInfo(g);
+    }
+
+    function closeGameInfo(): void {
+        if (!gameInfoOpen)
+            return;
+        gameInfoOpen = false;
+        sfx("back");
+    }
+
+    function loadGameInfo(g: var): void {
+        const base = g?.installPath ?? `${Quickshell.env("HOME")}/Games/Longshot`;
+        const logFile = g?.logPath ?? `${base}/diagnostics/logs/longshot_log.txt`;
+        gameInfoData = Object.assign({}, gameInfoData, { "loading": true });
+        if (gameInfoProc.running)
+            gameInfoProc.running = false;
+        gameInfoProc.command = ["python3", "-c", `
+import json, os, subprocess, datetime, re
+base = ${JSON.stringify(base)}
+logf = ${JSON.stringify(logFile)}
+res = {"version": "—", "source": "", "totalSize": "—", "romfsSize": "—", "binSize": "—", "cacheSize": "—",
+       "romfsFrac": 0.92, "binFrac": 0.05, "cacheFrac": 0.03, "lastRun": "—",
+       "logSummary": "Sin archivo de registro", "logLines": [], "logErrorCount": 0, "logWarnCount": 0}
+vf = os.path.join(base, "longshot_version.txt")
+if os.path.exists(vf):
+    with open(vf, "r", errors="replace") as f:
+        for line in f:
+            if line.startswith("version="): res["version"] = line.split("=",1)[1].strip()
+            elif line.startswith("source="): res["source"] = line.split("=",1)[1].strip()
+def du_bytes(p):
+    if not os.path.exists(p): return 0
+    try:
+        out = subprocess.check_output(["du", "-sb", p], stderr=subprocess.DEVNULL).decode().split()[0]
+        return int(out)
+    except Exception:
+        return 0
+def fmt(b):
+    if b <= 0: return "0 B"
+    if b >= 1024**3: return f"{b/1024**3:.1f} GB".replace(".0 ", " ")
+    if b >= 1024**2: return f"{b/1024**2:.0f} MB"
+    return f"{b/1024:.0f} KB"
+rom = du_bytes(os.path.join(base, "romfs"))
+bn = du_bytes(os.path.join(base, "longshot-game")) + du_bytes(os.path.join(base, "longshot_vk.so"))
+ca = du_bytes(os.path.join(base, "cache"))
+tot = du_bytes(base)
+res["totalSize"] = fmt(tot)
+res["romfsSize"] = fmt(rom)
+res["binSize"] = fmt(bn)
+res["cacheSize"] = fmt(ca)
+denom = max(1, rom + bn + ca)
+res["romfsFrac"] = round(rom / denom, 3)
+res["binFrac"] = round(bn / denom, 3)
+res["cacheFrac"] = round(ca / denom, 3)
+if os.path.exists(logf):
+    st = os.stat(logf)
+    res["lastRun"] = datetime.datetime.fromtimestamp(st.st_mtime).strftime("%d/%m %H:%M")
+    pat = re.compile(r"(error|warn|fail|crash|exception|fatal|assert)", re.I)
+    errs = 0; warns = 0; hits = []
+    with open(logf, "r", errors="replace") as f:
+        for line in f:
+            s = line.strip()
+            if not s: continue
+            if re.search(r"\\b(error|fatal|crash|exception)\\b", s, re.I): errs += 1
+            elif re.search(r"\\bwarn", s, re.I): warns += 1
+            if pat.search(s):
+                hits.append(s[:180])
+    res["logErrorCount"] = errs
+    res["logWarnCount"] = warns
+    res["logLines"] = hits[-28:]
+    if errs == 0 and warns == 0:
+        res["logSummary"] = f"{os.path.basename(logf)} · sin errores ni avisos"
+    else:
+        parts = []
+        if errs: parts.append(f"{errs} error" + ("es" if errs != 1 else ""))
+        if warns: parts.append(f"{warns} aviso" + ("s" if warns != 1 else ""))
+        res["logSummary"] = f"{os.path.basename(logf)} · " + " · ".join(parts)
+print(json.dumps(res))
+`];
+        gameInfoProc.running = true;
+    }
+
+    Process {
+        id: gameInfoProc
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const j = JSON.parse(text);
+                    root.gameInfoData = Object.assign({}, j, { "loading": false });
+                } catch (e) {
+                    root.gameInfoData = Object.assign({}, root.gameInfoData, { "loading": false });
+                }
+            }
+        }
+        onExited: code => {
+            if (code !== 0 && root.gameInfoData.loading)
+                root.gameInfoData = Object.assign({}, root.gameInfoData, { "loading": false });
+        }
+    }
+
     function openSpotifyLibrary(): void {
         activePlaylist = null;
         playlistTracks = [];
         playlistTracksError = "";
+        activeWorld = 1;
         spotifyLibraryOpen = true;
         sfx("dialog");
         loadPlaylists(false);
@@ -908,13 +1156,37 @@ Scope {
         }
     }
 
-    function playPlaylist(pl: var): void {
+    function playPlaylist(pl: var, shuffle: bool): void {
         const uri = pl?.uri ?? "";
-        if (!uri || playPlaylistProc.running)
+        if (!uri)
             return;
+        if (playPlaylistProc.running)
+            playPlaylistProc.running = false;
         launchingPlaylistUri = uri;
         playlistsError = "";
-        playPlaylistProc.command = [spotifyTele, "poner", uri, "--tipo", "playlist", "--donde", "actual"];
+        if (shuffle === true)
+            spotifyShuffle = true;
+        else if (shuffle === false)
+            spotifyShuffle = false;
+        const args = [spotifyTele, "poner", uri, "--tipo", "playlist", "--donde", "actual"];
+        if (shuffle === true)
+            args.push("--aleatorio");
+        else if (shuffle === false)
+            args.push("--en-orden");
+        playPlaylistProc.command = args;
+        playPlaylistProc.running = true;
+    }
+
+    function playPlaylistFromStart(pl: var): void {
+        const uri = pl?.uri ?? "";
+        if (!uri)
+            return;
+        if (playPlaylistProc.running)
+            playPlaylistProc.running = false;
+        launchingPlaylistUri = uri;
+        playlistsError = "";
+        spotifyShuffle = false;
+        playPlaylistProc.command = [spotifyTele, "poner", uri, "--tipo", "playlist", "--donde", "actual", "--desde-inicio"];
         playPlaylistProc.running = true;
     }
 
@@ -932,6 +1204,8 @@ Scope {
                             root.spotifyState = Object.assign({ "abierto": true }, j.ahora);
                             if (j.ahora.me_gusta !== undefined && j.ahora.me_gusta !== null)
                                 root.spotifyLiked = !!j.ahora.me_gusta;
+                            if (j.ahora.aleatorio !== undefined && j.ahora.aleatorio !== null)
+                                root.spotifyShuffle = !!j.ahora.aleatorio;
                         }
                         root.spotifyLibraryOpen = false;
                     } else {
@@ -1065,6 +1339,8 @@ Scope {
                         root.spotifyState = Object.assign({ "abierto": true }, j.ahora);
                         if (j.ahora.me_gusta !== undefined && j.ahora.me_gusta !== null)
                             root.spotifyLiked = !!j.ahora.me_gusta;
+                        if (j.ahora.aleatorio !== undefined && j.ahora.aleatorio !== null)
+                            root.spotifyShuffle = !!j.ahora.aleatorio;
                     } else if (!ok) {
                         root.sfx("error");
                     }
@@ -1162,7 +1438,7 @@ Scope {
             sfx("move");
             spotifyVolDown();
         } else if (b === "x") {
-            spotifyToggleLike();
+            spotifyToggleShuffle();
         }
     }
 
@@ -1574,6 +1850,31 @@ except Exception: pass`]);
             root.openSpotifyLibrary();
         }
 
+        function audioMenu(): void {
+            if (!root.active)
+                root.enter();
+            root.openAudioMenu();
+        }
+
+        function world(idx: int): void {
+            if (!root.active)
+                root.enter();
+            root.setActiveWorld(idx);
+        }
+
+        function gameInfo(open: bool): void {
+            if (!root.active)
+                root.enter();
+            if (open)
+                root.openGameInfo(root.games[0]);
+            else
+                root.closeGameInfo();
+        }
+
+        function setSink(name: string): void {
+            root.selectAudioSink(name);
+        }
+
         function trackToasts(on: bool): void {
             prefs.trackToasts = on;
         }
@@ -1607,7 +1908,11 @@ except Exception: pass`]);
                 "spotifyDevice": root.spotifyDeviceLabel,
                 "musicHudVisible": root.musicHudVisible,
                 "spotifyLibraryOpen": root.spotifyLibraryOpen,
-                "trackToastVisible": root.trackToastVisible
+                "trackToastVisible": root.trackToastVisible,
+                "currentSink": root.currentSink,
+                "preferredSink": root.preferredSink,
+                "audioMenuOpen": root.audioMenuOpen,
+                "audioSinkCount": root.audioSinks.length
             });
         }
 
