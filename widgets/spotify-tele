@@ -382,8 +382,16 @@ async function transferTo(dev) {
 function now() {
   const ps = P.PlayerAPI.getState(), a = P.ConnectAPI.getState().activeDevice;
   const it = ps.item || {};
+  const meta = it.metadata || {};
+  const rawPortada = meta.image_xlarge_url || meta.image_large_url || meta.image_url || "";
+  const portada = rawPortada
+    ? (/^https?:\/\//i.test(rawPortada)
+        ? rawPortada
+        : (rawPortada.match(/^spotify:image:([A-Za-z0-9]+)$/) ? `https://i.scdn.co/image/${rawPortada.match(/^spotify:image:([A-Za-z0-9]+)$/)[1]}` : ""))
+    : (it.album && it.album.images ? pickImg(it.album.images) : "");
   return {sonando: !!ps.item && !ps.isPaused, cancion: it.name || null,
           artista: (it.artists && it.artists[0] && it.artists[0].name) || null,
+          portada: portada || null,
           contexto: (ps.context && ps.context.uri) || null, dispositivo: a ? a.name : null,
           aleatorio: !!(ps.shuffle || ps.smartShuffle), repetir: ["no", "lista", "cancion"][ps.repeat || 0],
           volumen: Math.round(((a && !a.isLocal && typeof a.volume === "number" && a.volume > 0) ? a.volume : (Spicetify.Player.getVolume() || 0)) * 100),

@@ -43,7 +43,7 @@ PanelWindow {
     }
 
     ServiceRef {
-        service: win.shown && win.elysium.spotifyPlaying ? Audio.cava : null
+        service: win.shown ? Audio.cava : null
     }
 
     function restartRing(): void {
@@ -229,7 +229,7 @@ PanelWindow {
                         required property int index
 
                         readonly property var vals: Audio.cava.values || []
-                        readonly property real raw: (win.shown && win.elysium.spotifyPlaying && vals.length > 0)
+                        readonly property real raw: (win.shown && vals.length > 0)
                             ? (vals[Math.min(vals.length - 1, Math.floor(index * vals.length / 24))] ?? 0)
                             : 0
                         readonly property real norm: Math.max(0, Math.min(1, raw))

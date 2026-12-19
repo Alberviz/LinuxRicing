@@ -20,6 +20,7 @@ PanelWindow {
     readonly property var games: elysium.games
     property int gameIdx: 0
     readonly property var currentGame: games[Math.min(Math.max(0, gameIdx), Math.max(0, games.length - 1))] ?? null
+    readonly property bool currentGameRunning: elysium.playing && currentGame !== null && elysium.runningGame?.proc === currentGame.proc
     property int sysIdx: 0
     property bool exitArm: false
     property string clockText: Qt.formatTime(new Date(), "HH:mm")
@@ -175,7 +176,10 @@ PanelWindow {
                 if (currentGame)
                     elysium.openGameInfo(currentGame);
             } else if (b === "x") {
-                if (currentGame) {
+                if (currentGameRunning) {
+                    elysium.sfx("back");
+                    elysium.closeGame();
+                } else if (currentGame) {
                     const next = !elysium.lauraFor(currentGame);
                     elysium.setLauraFor(currentGame, next);
                     elysium.sfx(next ? "toggle_on" : "toggle_off");
@@ -851,12 +855,18 @@ PanelWindow {
                                     onClicked: if (win.currentGame) win.elysium.openGameInfo(win.currentGame)
                                 }
 
-                                // X Encender/Apagar Laura
+                                // X Cerrar juego (si está abierto) o Encender/Apagar Laura
                                 GlassBtn {
                                     glyph: "X"
-                                    label: win.lauraOn ? qsTr("Apagar Laura") : qsTr("Encender Laura")
+                                    danger: win.currentGameRunning
+                                    label: win.currentGameRunning
+                                        ? qsTr("Cerrar juego")
+                                        : (win.lauraOn ? qsTr("Apagar Laura") : qsTr("Encender Laura"))
                                     onClicked: {
-                                        if (win.currentGame) {
+                                        if (win.currentGameRunning) {
+                                            win.elysium.sfx("back");
+                                            win.elysium.closeGame();
+                                        } else if (win.currentGame) {
                                             const next = !win.elysium.lauraFor(win.currentGame);
                                             win.elysium.setLauraFor(win.currentGame, next);
                                             win.elysium.sfx(next ? "toggle_on" : "toggle_off");
@@ -1170,7 +1180,7 @@ PanelWindow {
                 FooterHint {
                     visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 0
                     letter: "X"
-                    label: qsTr("Laura")
+                    label: win.currentGameRunning ? qsTr("Cerrar") : qsTr("Laura")
                 }
 
                 // Mundo 1: Música
@@ -1324,14 +1334,17 @@ PanelWindow {
         id: gb
         property string glyph
         property string label
+        property bool danger: false
         signal clicked()
 
         implicitWidth: gbRow.implicitWidth + 32
         implicitHeight: 46
         radius: 23
-        color: gbArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+        color: danger
+            ? (gbArea.containsMouse ? Qt.rgba(255 / 255, 140 / 255, 152 / 255, 0.24) : Qt.rgba(255 / 255, 140 / 255, 152 / 255, 0.14))
+            : (gbArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06))
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.14)
+        border.color: danger ? Qt.rgba(255 / 255, 140 / 255, 152 / 255, 0.55) : Qt.rgba(1, 1, 1, 0.14)
         scale: gbArea.pressed ? 0.96 : 1.0
 
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -1350,7 +1363,7 @@ PanelWindow {
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: gb.label
-                color: "#f7f5fa"
+                color: gb.danger ? "#ffb3bc" : "#f7f5fa"
                 font.pixelSize: 14
                 font.weight: Font.Medium
             }

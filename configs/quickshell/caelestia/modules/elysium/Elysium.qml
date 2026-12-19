@@ -806,7 +806,7 @@ Scope {
     readonly property string trackTitle: musicPlayer?.trackTitle || spotifyState.cancion || ""
     readonly property string trackArtist: musicPlayer?.trackArtist || spotifyState.artista || ""
     readonly property string trackAlbum: musicPlayer?.trackAlbum || ""
-    readonly property string trackArtUrl: musicPlayer ? Players.getArtUrl(musicPlayer) : ""
+    readonly property string trackArtUrl: (musicPlayer ? Players.getArtUrl(musicPlayer) : "") || spotifyState.portada || ""
     readonly property bool hasTrack: trackTitle.length > 0
     readonly property real trackLength: {
         const l = musicPlayer?.length ?? spotifyState.duracion_s ?? 0;
