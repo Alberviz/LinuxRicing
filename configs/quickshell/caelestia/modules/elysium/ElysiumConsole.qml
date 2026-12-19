@@ -21,6 +21,7 @@ PanelWindow {
     property int gameIdx: 0
     readonly property var currentGame: games[Math.min(Math.max(0, gameIdx), Math.max(0, games.length - 1))] ?? null
     readonly property bool currentGameRunning: elysium.playing && currentGame !== null && elysium.runningGame?.proc === currentGame.proc
+    readonly property bool currentGameUpdating: elysium.updRunning && currentGame?.updates === "hookshot"
     property int sysIdx: 0
     property bool exitArm: false
     property string clockText: Qt.formatTime(new Date(), "HH:mm")
@@ -66,6 +67,11 @@ PanelWindow {
 
     function launchCurrentGame(): void {
         if (!currentGame) return;
+        if (currentGameUpdating) {
+            elysium.sfx("select");
+            elysium.updView = true;
+            return;
+        }
         elysium.sfx("confirm");
         if (elysium.playing && elysium.runningGame?.proc === currentGame.proc) {
             elysium.summoned = false;
@@ -126,9 +132,11 @@ PanelWindow {
             return;
         }
         if (elysium.updView) {
-            if (b === "b") {
+            if (b === "b" || (b === "a" && !elysium.updRunning)) {
                 elysium.updView = false;
                 elysium.sfx("back");
+            } else if (b === "y" && elysium.updRunning) {
+                elysium.hookshotCancel();
             }
             return;
         }
@@ -560,6 +568,65 @@ PanelWindow {
                 spacing: 12
 
                 Rectangle {
+                    id: updateBeacon
+                    visible: win.elysium.updRunning
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: updRow.implicitWidth + 24
+                    implicitHeight: 34
+                    radius: 17
+                    clip: true
+                    color: updArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+                    border.width: 1
+                    border.color: Qt.alpha(win.worldAccent, 0.45)
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: parent.width * win.elysium.upd.pct
+                        color: Qt.alpha(win.worldAccent, 0.16)
+
+                        Behavior on width {
+                            NumberAnimation { duration: 600; easing.type: Easing.OutCubic }
+                        }
+                    }
+
+                    Row {
+                        id: updRow
+                        anchors.centerIn: parent
+                        spacing: 8
+
+                        MaterialIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: win.elysium.upd.stage === "download" ? "downloading" : win.elysium.upd.stage === "shaders" ? "deployed_code" : "memory"
+                            color: win.worldAccent
+                            fontStyle: Tokens.font.icon.size(14).build()
+                            renderType: Text.CurveRendering
+                        }
+
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Longshot · %1 %").arg(Math.round(win.elysium.upd.pct * 100))
+                            color: "#f7f5fa"
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                            font.features: { "tnum": 1 }
+                        }
+                    }
+
+                    MouseArea {
+                        id: updArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            win.elysium.sfx("select");
+                            win.elysium.updView = true;
+                        }
+                    }
+                }
+
+                Rectangle {
                     id: spotifyBeacon
                     visible: win.elysium.hasTrack
                     opacity: win.world === 1 ? 0 : 1
@@ -831,7 +898,9 @@ PanelWindow {
 
                                         StyledText {
                                             anchors.verticalCenter: parent.verticalCenter
-                                            text: win.elysium.playing && win.elysium.runningGame?.proc === win.currentGame?.proc
+                                            text: win.currentGameUpdating
+                                                ? qsTr("Ver actualización · %1 %").arg(Math.round(win.elysium.upd.pct * 100))
+                                                : win.elysium.playing && win.elysium.runningGame?.proc === win.currentGame?.proc
                                                 ? qsTr("Volver al juego")
                                                 : qsTr("Jugar")
                                             color: "#070a08"
@@ -1170,7 +1239,7 @@ PanelWindow {
                 FooterHint {
                     visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 0
                     letter: "A"
-                    label: qsTr("Jugar")
+                    label: win.currentGameUpdating ? qsTr("Ver actualización") : qsTr("Jugar")
                 }
                 FooterHint {
                     visible: !win.elysium.gameInfoOpen && !win.elysium.audioMenuOpen && win.world === 0

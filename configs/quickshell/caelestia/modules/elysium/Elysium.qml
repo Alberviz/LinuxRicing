@@ -362,7 +362,7 @@ Scope {
         if (updRunning) {
             Toaster.toast(
                 qsTr("Actualización en curso"),
-                qsTr("Hookshot continúa de fondo (%1%) · Visible en la barra").arg(Math.round(upd.pct * 100)),
+                qsTr("Longshot sigue actualizándose (%1 %) · lo ves en la barra").arg(Math.round(upd.pct * 100)),
                 "downloading"
             );
         }
@@ -596,6 +596,11 @@ Scope {
         updView = true;
         sfx("select");
         Quickshell.execDetached([hsHelper, "update"].concat(simulate ? ["--simulate"] : []));
+    }
+
+    function openUpdate(): void {
+        enter();
+        updView = true;
     }
 
     function hookshotCancel(): void {
@@ -1918,6 +1923,10 @@ except Exception: pass`]);
 
         function hookshotCheck(): void {
             root.hookshotCheck(true);
+        }
+
+        function showUpdate(): void {
+            root.openUpdate();
         }
 
         // Actualiza Hookshot (simulate=true: recorrido acelerado para probar la interfaz).

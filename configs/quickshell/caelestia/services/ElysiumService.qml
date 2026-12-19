@@ -15,7 +15,7 @@ Singleton {
     property var upd: ({})
     property bool updAlive: false
     readonly property bool updInProgress: ["downloading", "building", "shaders"].indexOf(upd.state ?? "") >= 0
-    readonly property bool updating: updInProgress && updAlive && !PowerSaving.active
+    readonly property bool updating: updInProgress && updAlive
     readonly property string state: upd.state ?? ""
     readonly property string stage: upd.stage ?? ""
     readonly property string text: upd.text ?? ""
@@ -44,9 +44,9 @@ Singleton {
     Timer {
         id: updAliveTimer
 
-        interval: 2500
+        interval: PowerSaving.active ? 10000 : 2500
         repeat: true
-        running: root.updInProgress && !PowerSaving.active
+        running: root.updInProgress
         triggeredOnStart: true
         onTriggered: updAliveProc.running = true
     }

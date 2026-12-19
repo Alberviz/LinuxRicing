@@ -7,8 +7,8 @@ import qs.components
 import qs.components.controls
 import qs.services
 
-// Píldora en la barra de tareas cuando Hookshot/Elysium tiene una descarga o actualización en segundo plano.
-// Clic izquierdo: entra a Elysium para ver el progreso o jugar.
+// Píldora en la barra de tareas cuando Longshot se está actualizando en segundo plano.
+// Clic izquierdo: abre Elysium en la pantalla de progreso.
 // Clic derecho: muestra un aviso con los detalles exactos (etapa, archivos, tiempo estimado).
 StyledRect {
     id: root
@@ -31,14 +31,14 @@ StyledRect {
         onClicked: event => {
             if (event.button === Qt.RightButton) {
                 Toaster.toast(
-                    qsTr("Hookshot %1").arg(ElysiumService.version || qsTr("Actualizando")),
+                    qsTr("Longshot %1").arg(ElysiumService.version || qsTr("Actualizando")),
                     (ElysiumService.text || qsTr("En segundo plano")) +
                         (ElysiumService.files && ElysiumService.files.length >= 2 ? ` (${ElysiumService.files[0]}/${ElysiumService.files[1]})` : "") +
                         (ElysiumService.eta > 0 ? ` · ~${ElysiumService.eta} s` : ""),
                     ElysiumService.stage === "shaders" ? "deployed_code" : "downloading"
                 );
             } else {
-                Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "elysium", "enter"]);
+                Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "elysium", "showUpdate"]);
             }
         }
     }
