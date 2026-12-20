@@ -41,7 +41,9 @@ StyledRect {
     implicitWidth: 468
     implicitHeight: col.implicitHeight + 44
     radius: Tokens.rounding.extraLarge
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.palette.m3surface
+    border.width: 1
+    border.color: Qt.alpha(Colours.palette.m3onSurface, 0.08)
     clip: true
 
     function dimsOf(d): var {
@@ -264,7 +266,7 @@ StyledRect {
                 Layout.fillWidth: true
                 implicitHeight: 204
                 radius: Tokens.rounding.large + 2
-                color: Colours.tPalette.m3surfaceContainerLowest
+                color: Colours.palette.m3surfaceContainerLowest
                 clip: true
 
                 Canvas {
@@ -331,7 +333,7 @@ StyledRect {
                     width: arrangeStage.laptopPxW
                     height: arrangeStage.laptopPxH
                     radius: 10
-                    color: Colours.tPalette.m3surfaceContainerHigh
+                    color: Colours.palette.m3surfaceContainerHigh
                     z: 2
 
                     StyledRect {
@@ -396,7 +398,7 @@ StyledRect {
                     Layout.fillWidth: true
                     implicitHeight: 36
                     radius: Tokens.rounding.full
-                    color: Colours.tPalette.m3surfaceContainerLowest
+                    color: Colours.palette.m3surfaceContainerLowest
 
                     RowLayout {
                         anchors.fill: parent
@@ -648,7 +650,7 @@ StyledRect {
                     Layout.fillWidth: true
                     implicitHeight: tuningRow.implicitHeight + 16
                     radius: Tokens.rounding.medium
-                    color: Colours.tPalette.m3surfaceContainerLowest
+                    color: Colours.palette.m3surfaceContainerLowest
 
                     RowLayout {
                         id: tuningRow
@@ -694,7 +696,7 @@ StyledRect {
         implicitWidth: 34
         implicitHeight: 34
         radius: Tokens.rounding.full
-        color: Colours.tPalette.m3surfaceContainerHigh
+        color: Colours.palette.m3surfaceContainerHigh
         scale: riaArea.pressed ? 0.94 : 1
 
         Behavior on scale {
@@ -741,7 +743,7 @@ StyledRect {
         width: Math.max(48, Math.round(dim.w * root.stageScale))
         height: Math.max(38, Math.round(dim.h * root.stageScale))
         radius: 10
-        color: isSelected ? Colours.palette.m3primaryContainer : (isLive ? Colours.tPalette.m3surfaceContainerHighest : Colours.tPalette.m3surfaceContainerHigh)
+        color: isSelected ? Colours.palette.m3primaryContainer : (isLive ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3surfaceContainerHigh)
         border.width: (!isSelected && isLive) ? 1.5 : 0
         border.color: Colours.palette.m3primaryContainer
         scale: dragging ? 1.04 : 1
@@ -877,7 +879,7 @@ StyledRect {
         Layout.fillWidth: true
         Layout.fillHeight: true
         radius: Tokens.rounding.full
-        color: dtab.selected ? Colours.tPalette.m3surfaceContainerHighest : "transparent"
+        color: dtab.selected ? Colours.palette.m3surfaceContainerHighest : "transparent"
 
         StateLayer {
             radius: dtab.radius
@@ -917,7 +919,7 @@ StyledRect {
         Layout.fillWidth: true
         implicitHeight: mtileCol.implicitHeight + 28
         radius: mtile.selected ? Tokens.rounding.medium : Tokens.rounding.large
-        color: mtile.selected ? Colours.palette.m3primary : Colours.tPalette.m3surfaceContainerHigh
+        color: mtile.selected ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHigh
         scale: mtileArea.pressed ? 0.97 : 1
 
         Behavior on radius {
@@ -994,7 +996,7 @@ StyledRect {
         implicitWidth: achipRow.implicitWidth + 24
         implicitHeight: 36
         radius: achip.active ? Tokens.rounding.medium : Tokens.rounding.full
-        color: achip.active ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainerHigh
+        color: achip.active ? Colours.palette.m3primaryContainer : Colours.palette.m3surfaceContainerHigh
         scale: achipArea.pressed ? 0.97 : 1
 
         Behavior on radius {
