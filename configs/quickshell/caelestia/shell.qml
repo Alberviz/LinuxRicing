@@ -9,6 +9,7 @@ import "modules/drawers"
 import "modules/background"
 import "modules/background/solarsystem"
 import "modules/areapicker"
+import "modules/screenshots"
 import "modules/portals"
 import "modules/whitehole"
 import "modules/rgbcontrol"
@@ -42,6 +43,7 @@ ShellRoot {
     Background {}
     Drawers {}
     AreaPicker {}
+    ScreenshotsOverlay {}
     Portals {}
     WhiteHole {}
     RgbControl {}

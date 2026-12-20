@@ -16,6 +16,7 @@ Scope {
         Players;
         Brightness;
         Agents;
+        Screenshots;
         Weather.reload();
 
         if (GlobalConfig.utilities.vpn.enabled)
