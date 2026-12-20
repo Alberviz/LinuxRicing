@@ -82,7 +82,7 @@ StyledRect {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: 10
 
             StyledRect {
                 implicitWidth: 42
@@ -142,7 +142,7 @@ StyledRect {
             }
 
             StyledRect {
-                implicitWidth: wingBtnRow.implicitWidth + 28
+                implicitWidth: wingBtnRow.implicitWidth + 20
                 implicitHeight: 34
                 radius: root.props.screensWingOpen ? Tokens.rounding.small : Tokens.rounding.full
                 color: root.props.screensWingOpen ? Colours.palette.m3primary : Colours.palette.m3primaryContainer
@@ -283,9 +283,10 @@ StyledRect {
         readonly property bool isLive: Boolean(root.dests?.[destKey]?.active || (destKey === "wifi" && root.castAct))
 
         Layout.fillWidth: true
-        implicitHeight: 72
+        implicitHeight: Math.max(82, pillCol.implicitHeight + 24)
         radius: pill.isLive ? Tokens.rounding.medium : Tokens.rounding.large
         color: pill.isLive ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainerHigh
+        clip: true
 
         StateLayer {
             radius: pill.radius
@@ -304,9 +305,11 @@ StyledRect {
         }
 
         ColumnLayout {
+            id: pillCol
+
             anchors.fill: parent
             anchors.margins: 12
-            spacing: 6
+            spacing: 8
 
             RowLayout {
                 Layout.fillWidth: true
@@ -325,7 +328,7 @@ StyledRect {
                     implicitWidth: 6
                     implicitHeight: 6
                     radius: Tokens.rounding.full
-                    color: pill.isLive ? Colours.palette.m3primary : Colours.palette.m3outline
+                    color: pill.isLive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3outline
                 }
             }
 
@@ -346,7 +349,6 @@ StyledRect {
                     text: root.destStatus(pill.destKey)
                     font: Tokens.font.label.small
                     color: pill.isLive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
-                    opacity: 0.85
                     elide: Text.ElideRight
                 }
             }
