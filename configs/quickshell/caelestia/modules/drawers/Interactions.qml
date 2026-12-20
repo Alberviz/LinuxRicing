@@ -53,6 +53,19 @@ CustomMouseArea {
         return y > height - Math.max(Config.border.minThickness, Config.border.thickness + panelHeight) - (isCorner ? Config.border.rounding : 0) && withinPanelWidth(panel, x, y);
     }
 
+    function inWingBridge(x: real, y: real): bool {
+        if (!panels.screensWing.visible)
+            return false;
+        const left = bar.implicitWidth + panels.screensWing.x + panels.screensWing.width - Config.border.rounding;
+        const right = bar.implicitWidth + panels.utilities.x + Config.border.rounding;
+        const top = borderThickness + Math.min(panels.screensWing.y, panels.utilities.y) - Config.border.rounding;
+        return x >= left && x <= right && y >= top && y <= height;
+    }
+
+    function inScreensWing(x: real, y: real): bool {
+        return panels.screensWing.visible && ((withinPanelWidth(panels.screensWing, x, y) && withinPanelHeight(panels.screensWing, x, y)) || inWingBridge(x, y));
+    }
+
     function onWheel(event: WheelEvent): void {
         if (fullscreen)
             return;
@@ -77,7 +90,7 @@ CustomMouseArea {
             if (!dashboardShortcutActive)
                 screenState.dashboard = false;
 
-            if (!utilitiesShortcutActive && !Cast.picking)
+            if (!utilitiesShortcutActive && !Cast.picking && !panels.screensWing.anyDragging)
                 screenState.utilities = false;
 
             if (!castShortcutActive)
@@ -233,8 +246,8 @@ CustomMouseArea {
 
         // Show utilities on hover
         const showCast = screenState.cast && inBottomPanel(panels.castDrawer, x, y, true);
-        const inWing = panels.screensWing.visible && withinPanelWidth(panels.screensWing, x, y) && withinPanelHeight(panels.screensWing, x, y);
-        const showUtilities = !screenState.cast && (inBottomPanel(panels.utilities, x, y, true) || inWing);
+        const inWing = inScreensWing(x, y);
+        const showUtilities = !screenState.cast && (inBottomPanel(panels.utilities, x, y, true) || inWing || panels.screensWing.anyDragging);
 
         // El drawer «Proyectar» comparte hueco con utilities; solo se abre por atajo, y se cierra al
         // salir el ratón de él (igual que utilities abierto con atajo)
@@ -332,7 +345,7 @@ CustomMouseArea {
             if (root.screenState.utilities) {
                 root.screenState.cast = false;
                 // Utilities became visible, immediately check if this should be shortcut mode
-                const inUtilitiesArea = root.inBottomPanel(root.panels.utilities, root.mouseX, root.mouseY);
+                const inUtilitiesArea = root.inBottomPanel(root.panels.utilities, root.mouseX, root.mouseY) || root.inScreensWing(root.mouseX, root.mouseY);
                 if (!inUtilitiesArea) {
                     root.utilitiesShortcutActive = true;
                 }

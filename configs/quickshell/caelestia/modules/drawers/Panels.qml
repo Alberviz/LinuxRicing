@@ -146,7 +146,7 @@ Item {
         anchors.right: utilities.left
         anchors.bottom: parent.bottom
         anchors.rightMargin: Tokens.spacing.medium
-        anchors.bottomMargin: Tokens.padding.large
+        anchors.bottomMargin: Tokens.padding.large + 4
     }
 
     CastDrawer.Wrapper {

@@ -69,9 +69,10 @@ Region {
 
     R {
         panel: root.panels.screensWing
+        x: panel.visible ? panel.x + root.bar.implicitWidth : root.win.width
         y: panel.visible ? panel.y + root.borderThickness : root.win.height
-        width: panel.visible ? panel.width : 0
-        height: panel.visible ? panel.height : 0
+        width: panel.visible ? Math.max(panel.width, root.panels.utilities.x - panel.x + 2) : 0
+        height: panel.visible ? Math.max(panel.height, root.win.height - (panel.y + root.borderThickness)) : 0
     }
 
     R {

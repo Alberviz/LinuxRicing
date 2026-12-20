@@ -23,10 +23,18 @@ StyledRect {
     readonly property var castAct: Cast.active
     readonly property int laptopW: ScreensCenter.laptop?.w ?? 1920
     readonly property int laptopH: ScreensCenter.laptop?.h ?? 1080
-    readonly property real stageScale: 0.062
+    readonly property real maxMonW: Math.max(1920, dimsOf(dests?.tablet).w, dimsOf(dests?.hdmi).w, dimsOf(dests?.wifi).w)
+    readonly property real maxMonH: Math.max(1080, dimsOf(dests?.tablet).h, dimsOf(dests?.hdmi).h, dimsOf(dests?.wifi).h)
+    readonly property real stageScale: {
+        const sw = arrangeStage.width > 0 ? arrangeStage.width : 400;
+        const sh = arrangeStage.height > 0 ? arrangeStage.height : 224;
+        return Math.min((sw - 24) / (laptopW + maxMonW * 2), (sh - 24) / (laptopH + maxMonH * 2), 0.062);
+    }
 
     property bool wifiTuningOpen: false
     property string qualityChoice: "auto"
+    property string draggingDest: ""
+    readonly property bool anyDragging: draggingDest.length > 0
 
     visible: isOpen
     implicitWidth: 468
@@ -261,7 +269,7 @@ StyledRect {
                     readonly property real laptopPxY: Math.round((height - laptopPxH) / 2)
 
                     Layout.fillWidth: true
-                    implicitHeight: 260
+                    implicitHeight: 224
                     radius: Tokens.rounding.large
                     color: Colours.palette.m3surface
                     border.width: 1
@@ -531,7 +539,7 @@ StyledRect {
                     Layout.fillWidth: true
                     spacing: 10
 
-                    RowLayout {
+                    Flow {
                         Layout.fillWidth: true
                         spacing: 8
 
@@ -549,10 +557,6 @@ StyledRect {
                                 active: (root.dests?.wifi?.device_name ?? "") === modelData.name
                                 onClicked: ScreensCenter.selectWifi(modelData.uuid || modelData.name)
                             }
-                        }
-
-                        Item {
-                            Layout.fillWidth: true
                         }
                     }
 
@@ -636,7 +640,7 @@ StyledRect {
         readonly property bool isLive: Boolean(d?.active || (destKey === "wifi" && root.castAct))
         readonly property bool isSelected: root.selectedKey === destKey
 
-        property bool dragging: false
+        readonly property bool dragging: root.draggingDest === destKey
         property real dragPxX: 0
         property real dragPxY: 0
 
@@ -662,6 +666,7 @@ StyledRect {
 
         ColumnLayout {
             anchors.centerIn: parent
+            width: Math.max(0, parent.width - 6)
             spacing: 0
 
             MaterialIcon {
@@ -672,11 +677,18 @@ StyledRect {
             }
 
             StyledText {
-                Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
                 text: mnode.label
                 font: Tokens.font.label.small
                 color: Colours.palette.m3onSurface
+                elide: Text.ElideRight
             }
+        }
+
+        Component.onDestruction: {
+            if (root.draggingDest === mnode.destKey)
+                root.draggingDest = "";
         }
 
         MouseArea {
@@ -695,7 +707,6 @@ StyledRect {
                 startNodeY = mnode.y;
                 mnode.dragPxX = mnode.x;
                 mnode.dragPxY = mnode.y;
-                mnode.dragging = false;
             }
 
             onPositionChanged: mouse => {
@@ -705,12 +716,12 @@ StyledRect {
                 const dx = pt.x - pressOrigin.x;
                 const dy = pt.y - pressOrigin.y;
                 if (!mnode.dragging && Math.hypot(dx, dy) > 5) {
-                    mnode.dragging = true;
+                    root.draggingDest = mnode.destKey;
                     ScreensCenter.selectedDest = mnode.destKey;
                 }
                 if (mnode.dragging) {
-                    mnode.dragPxX = startNodeX + dx;
-                    mnode.dragPxY = startNodeY + dy;
+                    mnode.dragPxX = Math.max(4, Math.min(arrangeStage.width - mnode.width - 4, startNodeX + dx));
+                    mnode.dragPxY = Math.max(4, Math.min(arrangeStage.height - mnode.height - 4, startNodeY + dy));
                 }
             }
 
@@ -722,11 +733,14 @@ StyledRect {
                 const rawX = (mnode.dragPxX - arrangeStage.laptopPxX) / root.stageScale;
                 const rawY = (mnode.dragPxY - arrangeStage.laptopPxY) / root.stageScale;
                 const snapped = root.snapToPerimeter(rawX, rawY, mnode.dim.w, mnode.dim.h);
-                mnode.dragging = false;
+                root.draggingDest = "";
                 ScreensCenter.setLayout(mnode.destKey, snapped.x, snapped.y, mnode.d?.transform ?? 0);
             }
 
-            onCanceled: mnode.dragging = false
+            onCanceled: {
+                if (root.draggingDest === mnode.destKey)
+                    root.draggingDest = "";
+            }
         }
     }
 
@@ -764,6 +778,7 @@ StyledRect {
                 text: dtab.label
                 font: Tokens.font.label.small
                 color: dtab.selected ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
+                elide: Text.ElideRight
             }
         }
     }
@@ -839,7 +854,7 @@ StyledRect {
 
         signal clicked
 
-        implicitWidth: achipRow.implicitWidth + 28
+        implicitWidth: achipRow.implicitWidth + 22
         implicitHeight: 34
         radius: achip.active ? Tokens.rounding.small : Tokens.rounding.full
         color: achip.active ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainerHigh
