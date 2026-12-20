@@ -75,11 +75,7 @@ Column {
         id: reboot
 
         icon: Config.session.icons.reboot
-        command: []
-        onClicked: {
-            root.screenState.session = false;
-            ShellState.rebootMenu?.open();
-        }
+        action: () => ShellState.rebootMenu?.open()
 
         KeyNavigation.up: suspend
         KeyNavigation.down: rebootWindows
@@ -97,10 +93,17 @@ Column {
     component SessionButton: IconButton {
         id: button
 
-        required property list<string> command
+        property list<string> command: []
+        property var action: null
 
         function exec(): void {
             root.screenState.session = false;
+            if (action) {
+                action();
+                return;
+            }
+            if (command.length === 0)
+                return;
             if (!SessionManager.exec(command))
                 Quickshell.execDetached(command);
         }
