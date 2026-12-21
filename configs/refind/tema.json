@@ -4,7 +4,7 @@
     1080
   ],
   "iconos": {
-    "grande": 334,
+    "grande": 276,
     "pequeno": 48
   },
   "agujero": {
@@ -52,6 +52,11 @@
       "glifo": "cachyos"
     },
     {
+      "id": "rendimiento",
+      "nombre": "Rendimiento",
+      "glifo": "rendimiento"
+    },
+    {
       "id": "eac",
       "nombre": "Juegos EAC",
       "glifo": "mando"
@@ -96,7 +101,7 @@
   },
   "simbolos": {
     "tamano": 98,
-    "base_texto": 740,
+    "base_texto": 698,
     "herramienta": 30
   },
   "espera": 8

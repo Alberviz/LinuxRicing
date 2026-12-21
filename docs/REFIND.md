@@ -10,6 +10,7 @@ respaldo y el menú de «Rescate».
 | Entrada | Qué hace | Por qué así |
 |---|---|---|
 | **CachyOS** | Arranca `linux-cachyos` directamente. Con `Tab` salen LTS y «mostrando mensajes» | Es el de por defecto, a los 8 s |
+| **Rendimiento** | El mismo kernel que CachyOS con `linuxricing.gpu=nvidia` | La NVIDIA pasa a gráfica principal |
 | **Juegos EAC** | Reinicia y entra por la entrada UEFI «CachyOS EAC» | EAC exige una cadena firmada solo por CachyOS; un gestor firmado con la clave propia en medio la invalida |
 | **Windows** | Reinicia y entra por la entrada UEFI de Windows | Windows tiene BitLocker: lanzarlo desde otro gestor cambia las medidas del TPM y pide la clave de recuperación |
 | **Rescate** | Abre Limine | Ahí están LTS, los fallback y las instantáneas de snapper, que Limine ya mantiene |
@@ -23,6 +24,8 @@ sudo refind-sync limine     # volver a Limine como primero
 sudo refind-sync activar    # volver a rEFInd como primero
 sudo refind-sync estado     # orden UEFI y firmas
 sudo refind-sync            # regenerar y firmar si algo cambió
+sudo refind-sync proxima rendimiento   # próximo arranque directo a Rendimiento (se limpia al arrancar Linux)
+sudo refind-sync proxima limpiar       # cancelar arranque puntual
 ```
 
 Si el portátil no llegara a Linux: en el menú de arranque del firmware (F12 en Lenovo) sigue la entrada «Limine».
@@ -80,6 +83,7 @@ desaparece, hay que quitarla también de `tema.json` y regenerar. rEFInd no admi
 
 ## Rarezas de rEFInd 0.14.2
 
+- Los iconos grandes deben cumplir `ancho // ((big_icon_size * 9 // 8) + 8) - 1 >= len(mundos)` (fórmula real del binario rEFInd 0.14.2); con 5 entradas en 1920 px el máximo es `278` y se usa `276` para que salgan todas a la vez.
 - `showtools` no borra la lista de fábrica en el binario empaquetado: sobran iconos si no se llenan los 12 huecos. Se
   rellenan con `gdisk`, que no se dibuja si no existe.
 - Las entradas `firmware_bootnum` pintan siempre la insignia `vol_efi`, aunque se oculten las insignias:

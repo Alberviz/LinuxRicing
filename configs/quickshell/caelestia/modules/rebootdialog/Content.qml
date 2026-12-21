@@ -34,9 +34,12 @@ StyledRect {
             root.rebootLinux();
             event.accepted = true;
         } else if (event.key === Qt.Key_2) {
-            root.rebootWindows();
+            root.rebootRendimiento();
             event.accepted = true;
         } else if (event.key === Qt.Key_3) {
+            root.rebootWindows();
+            event.accepted = true;
+        } else if (event.key === Qt.Key_4) {
             root.rebootBios();
             event.accepted = true;
         }
@@ -45,6 +48,11 @@ StyledRect {
     function rebootLinux(): void {
         root.close();
         Quickshell.execDetached(["systemctl", "reboot"]);
+    }
+
+    function rebootRendimiento(): void {
+        root.close();
+        Quickshell.execDetached(["/home/alberviz/.local/bin/reboot-to-rendimiento"]);
     }
 
     function rebootWindows(): void {
@@ -146,25 +154,37 @@ StyledRect {
             onClicked: root.rebootLinux()
         }
 
-        // Option 2: Windows
+        // Option 2: Rendimiento
+        RebootCard {
+            Layout.fillWidth: true
+            icon: "speed"
+            title: qsTr("Modo rendimiento")
+            description: qsTr("CachyOS con la NVIDIA como gráfica principal")
+            shortcutKey: "2"
+            iconColor: "#ef4444"
+            iconBgColor: Qt.alpha("#ef4444", 0.2)
+            onClicked: root.rebootRendimiento()
+        }
+
+        // Option 3: Windows
         RebootCard {
             Layout.fillWidth: true
             icon: "desktop_windows"
             title: qsTr("Windows")
             description: qsTr("Arranque directo UEFI a Windows")
-            shortcutKey: "2"
+            shortcutKey: "3"
             iconColor: "#00a4ef"
             iconBgColor: Qt.alpha("#00a4ef", 0.2)
             onClicked: root.rebootWindows()
         }
 
-        // Option 3: BIOS
+        // Option 4: BIOS
         RebootCard {
             Layout.fillWidth: true
             icon: "settings"
             title: qsTr("Configuración BIOS / UEFI")
             description: qsTr("Acceder a los ajustes del firmware")
-            shortcutKey: "3"
+            shortcutKey: "4"
             iconColor: "#f59e0b"
             iconBgColor: Qt.alpha("#f59e0b", 0.2)
             onClicked: root.rebootBios()

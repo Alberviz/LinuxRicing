@@ -12,6 +12,8 @@ sudo install -Dm644 -t "$DATOS/tema" "$AQUI"/tema/*.png
 sudo install -Dm644 "$AQUI/tema.json" "$DATOS/tema.json"
 sudo install -Dm755 "$SISTEMA/refind-sync" /usr/local/bin/refind-sync
 sudo install -Dm644 "$SISTEMA/95-refind-sync.hook" /etc/pacman.d/hooks/95-refind-sync.hook
+sudo install -Dm644 "$SISTEMA/refind-proxima-limpiar.service" /etc/systemd/system/refind-proxima-limpiar.service
+sudo systemctl enable refind-proxima-limpiar.service
 sudo install -d /etc/boot/hooks/post.d
 sudo ln -sfn /usr/local/bin/refind-sync /etc/boot/hooks/post.d/95-refind-sync
 sudo refind-sync "$ACCION"

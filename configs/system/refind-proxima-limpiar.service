@@ -1,0 +1,10 @@
+[Unit]
+Description=Limpia el arranque puntual de rEFInd (proxima.conf)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/refind-sync proxima limpiar
+
+[Install]
+WantedBy=multi-user.target

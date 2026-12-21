@@ -16,6 +16,12 @@ SELLO = Path("/var/lib/refind-gargantua/origen.sha256")
 HERRAMIENTAS = ["firmware", "reboot", "shutdown"]
 HUECOS_HERRAMIENTAS = 12
 RUTA_EFI = r"\EFI\refind\refind_x64.efi"
+RENDIMIENTO = "linuxricing.gpu=nvidia"
+PROXIMA_VACIA = "# sin arranque puntual\n"
+PROXIMAS = {
+    "rendimiento": 'default_selection "Rendimiento"\ntimeout 1\n',
+    "limpiar": PROXIMA_VACIA,
+}
 FIRMWARE = {
     "eac": r"\EFI\cachyos-eac\systemd-bootx64.efi",
     "windows": r"\EFI\Microsoft\Boot\bootmgfw.efi",
@@ -105,11 +111,13 @@ def configuracion(esp, tema, firmware):
         "showtools " + ",".join(HERRAMIENTAS + ["gdisk"] * (HUECOS_HERRAMIENTAS - len(HERRAMIENTAS))),
         "scanfor manual",
         'default_selection "CachyOS"',
+        "include proxima.conf",
     ]
     normal = ks["linux-cachyos"]
     mudo = {"quiet", "splash"}
     detalle = " ".join(p for p in normal["cmdline"].split() if p not in mudo)
-    cuerpos = {"cachyos": arranque_linux(normal, "    ")}
+    cuerpos = {"cachyos": arranque_linux(normal, "    "),
+               "rendimiento": arranque_linux(normal, "    ", f"{normal['cmdline']} {RENDIMIENTO}")}
     if "linux-cachyos-lts" in ks:
         cuerpos["cachyos"] += ['    submenuentry "CachyOS LTS" {',
                                *arranque_linux(ks["linux-cachyos-lts"], "        "), "    }"]
@@ -159,6 +167,10 @@ def sincronizar(args, firmware):
         cambios.append("refind_x64.efi (firmado)")
     if escribir(destino / "refind.conf", conf.encode()):
         cambios.append("refind.conf")
+    proxima = destino / "proxima.conf"
+    if not proxima.exists():
+        escribir(proxima, PROXIMA_VACIA.encode())
+        cambios.append("proxima.conf")
     os.sync()
     print("rEFInd al día" if not cambios else "rEFInd actualizado: " + ", ".join(cambios))
 
@@ -178,9 +190,18 @@ def crear_entrada(esp):
     orden("efibootmgr", "--create", "--disk", disco, "--part", numero, "--label", "rEFInd", "--loader", RUTA_EFI)
 
 
+def escribir_proxima(esp, destino_modo):
+    destino = esp / "EFI/refind"
+    destino.mkdir(parents=True, exist_ok=True)
+    escribir(destino / "proxima.conf", PROXIMAS[destino_modo].encode())
+    os.sync()
+
+
 def main():
     p = argparse.ArgumentParser(description="Despliega rEFInd con el tema Gargantua. Ver docs/REFIND.md")
-    p.add_argument("accion", nargs="?", default="sincronizar", choices=["sincronizar", "activar", "limine", "estado"])
+    p.add_argument("accion", nargs="?", default="sincronizar",
+                   choices=["sincronizar", "activar", "limine", "estado", "proxima"])
+    p.add_argument("modo", nargs="?", choices=sorted(PROXIMAS))
     p.add_argument("--esp", type=Path, default=Path("/boot"))
     p.add_argument("--datos", type=Path, default=DATOS)
     p.add_argument("--binario", type=Path, default=BINARIO)
@@ -188,6 +209,10 @@ def main():
     args = p.parse_args()
     if os.geteuid():
         sys.exit("refind-sync: hace falta sudo")
+    if args.accion == "proxima":
+        if not args.modo:
+            sys.exit("refind-sync: indica el modo (rendimiento o limpiar)")
+        return escribir_proxima(args.esp, args.modo)
     firmware, secuencia = entradas_firmware()
     if args.accion == "limine":
         return primero("limine", firmware, secuencia)

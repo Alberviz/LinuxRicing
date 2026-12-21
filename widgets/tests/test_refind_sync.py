@@ -52,6 +52,28 @@ class Configuracion(unittest.TestCase):
         self.assertNotIn("linux-cachyos-eac", conf)
         self.assertNotIn("bootmgfw", conf)
 
+    def test_rendimiento_es_el_kernel_normal_con_la_marca_de_la_nvidia(self):
+        conf, _ = modulo.configuracion(self.esp, TEMA, {})
+        bloque = conf.split('menuentry "Rendimiento" {', 1)[1].split("\n}", 1)[0]
+        self.assertIn("loader /id/linux-cachyos/vmlinuz", bloque)
+        self.assertIn('options "quiet splash rw root=UUID=1 linuxricing.gpu=nvidia"', bloque)
+        self.assertNotIn("linuxricing.gpu", conf.split('menuentry "Rendimiento"', 1)[0])
+
+    def test_incluye_proxima_conf_para_arranque_puntual(self):
+        conf, _ = modulo.configuracion(self.esp, TEMA, {})
+        self.assertIn("include proxima.conf", conf)
+        modulo.escribir_proxima(self.esp, "rendimiento")
+        contenido = (self.esp / "EFI/refind/proxima.conf").read_text()
+        self.assertIn('default_selection "Rendimiento"', contenido)
+        modulo.escribir_proxima(self.esp, "limpiar")
+        self.assertNotIn("default_selection", (self.esp / "EFI/refind/proxima.conf").read_text())
+
+    def test_todos_los_mundos_caben_a_la_vez_en_refind(self):
+        ancho = TEMA["pantalla"][0]
+        t0 = TEMA["iconos"]["grande"] * 9 // 8
+        visibles = ancho // (t0 + 8) - 1
+        self.assertGreaterEqual(visibles, len(TEMA["mundos"]))
+
     def test_sin_entrada_uefi_no_hay_mundo(self):
         conf, _ = modulo.configuracion(self.esp, TEMA, {})
         self.assertNotIn('menuentry "Windows"', conf)
